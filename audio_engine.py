@@ -105,7 +105,15 @@ class AudioEngine:
         )
         self.stream.start()
         self.is_active = True
-        self.is_playing = True
+        # NOTE: mounting the engine only starts the audio *stream* (I/O and
+        # monitoring). It deliberately does NOT start the transport - the
+        # playhead stays put until the user presses PLAY. Setting this True
+        # here would silently start the transport out from under the PLAY
+        # button (which still displays "PLAY"), so the very first press of
+        # PLAY would actually stop it instead of starting it. Keeping
+        # transport state decoupled from stream state keeps the UI and
+        # engine in sync.
+        self.is_playing = False
 
     def close_stream(self):
         if self.stream is not None:
@@ -140,6 +148,24 @@ class AudioEngine:
                 self.tracks.remove(track)
             self._recompute_loop_end()
 
+    def clear_all_tracks(self):
+        """Used by 'NEW PROJECT'. Atomically drops every track and resets
+        the transport, so the realtime callback never sees a half-emptied
+        track list."""
+        with self.lock:
+            self.tracks = []
+            self.playhead = 0
+            self.loop_start = 0
+            self.loop_end = 0
+            self.is_playing = False
+
+    def snapshot_tracks(self):
+        """A stable, point-in-time copy of the track list for use by
+        background threads (export, save) that must not race against the
+        realtime callback adding/removing tracks mid-iteration."""
+        with self.lock:
+            return list(self.tracks)
+
     def arrangement_length(self):
         with self.lock:
             if not self.tracks:
@@ -167,24 +193,48 @@ class AudioEngine:
         with self.lock:
             self.playhead = max(0, int(seconds * self.sample_rate))
 
+    def sync_master_fx(self):
+        """The master bus keeps two independent EffectsChain instances (one
+        per channel) so their filter/delay/reverb state never crosses
+        between L and R. The Master FX rack edits master_fx_l directly;
+        call this after any parameter change so master_fx_r picks up the
+        same settings (state stays independent, parameters stay identical)."""
+        with self.lock:
+            self.master_fx_r.from_dict(self.master_fx_l.to_dict())
+
     def set_loop_enabled(self, enabled):
         self.loop_enabled = enabled
         if enabled:
             self._recompute_loop_end()
 
     def arm_track(self, track, armed=True):
+        """Arm (or unarm) a track. If another track was mid-recording when
+        this is called, its take is properly committed via stop_recording()
+        rather than silently discarded - arming a different track (or
+        unarming one) while it was recording used to wipe the captured
+        audio with no way to recover it."""
         with self.lock:
             if armed:
                 for t in self.tracks:
                     if t is not track:
                         t.armed = False
-                        t.recording = False
+                        if t.recording:
+                            t.stop_recording()
             track.armed = armed
-            if not armed:
-                track.recording = False
+            if not armed and track.recording:
+                track.stop_recording()
+            self._recompute_loop_end()
 
     def start_recording_armed(self):
+        """Arming + recording also makes sure the transport is rolling, so
+        any already-recorded tracks play back while the new take is
+        captured (classic overdub behaviour). Previously you could hit
+        RECORD without ever pressing PLAY first: the take would still be
+        captured, but the playhead never advanced, so it silently recorded
+        in isolation with no way to hear or record over what was already on
+        the timeline."""
         with self.lock:
+            self.is_playing = True
             for t in self.tracks:
                 if t.armed:
                     t.start_recording(self.playhead)
@@ -251,9 +301,12 @@ class AudioEngine:
                 mix_l += mono_in
                 mix_r += mono_in
 
-            # Master bus: EQ + soft limiter
-            mix_l = self.master_fx_l.eq.process(mix_l) * self.master_gain
-            mix_r = self.master_fx_r.eq.process(mix_r) * self.master_gain
+            # Master bus: full FX chain (EQ / comp / distortion / delay /
+            # reverb, editable from the "MASTER FX" button) then a soft
+            # safety limiter. Every stage is fully modeled, saved, and
+            # loaded, so all of it must actually run here - not just EQ.
+            mix_l = self.master_fx_l.process(mix_l) * self.master_gain
+            mix_r = self.master_fx_r.process(mix_r) * self.master_gain
             mix_l = np.tanh(mix_l)
             mix_r = np.tanh(mix_r)
 

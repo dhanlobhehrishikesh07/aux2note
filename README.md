@@ -4,6 +4,10 @@ A full multi-track live looper / mini DAW. No forced "master loop" — every
 track is an independent clip you can record, import, drag along a shared
 timeline, loop on its own, mix, EQ, and effect however you want.
 
+> **v1.1 — production/UX pass.** This revision fixes several bugs that made
+> the app feel broken and adds a handful of quality-of-life features. See
+> [`CHANGELOG.md`](CHANGELOG.md) for the full list.
+
 ## 1. Install
 
 ```bash
@@ -37,12 +41,19 @@ output device, then "MOUNT AUDIO ENGINE".
 
 **[2] Transport bar**
 - `PLAY` / `STOP` — moves the shared playhead across the timeline.
+- `REWIND` — jumps the playhead back to the start (or loop start).
 - `RECORD ARMED` — records into every track whose `ARM` checkbox is on,
   starting exactly at the current playhead so it lines up automatically.
+  This also starts the transport automatically if it wasn't already
+  rolling, so any previously recorded tracks play back while you overdub.
 - `+ ADD TRACK` — creates a new empty track strip, ready to arm & record.
 - `IMPORT AUDIO` — load a wav/mp3/flac/ogg/aiff file in as its own track.
-- `SAVE PROJECT` / `OPEN PROJECT` — full project state, re-editable later.
 - `EXPORT MIX` — renders everything down to a single MP3 or WAV file.
+- `MASTER FX` — the same 5-stage rack (EQ/Comp/Distortion/Delay/Reverb) as
+  a track, but applied to the final stereo mix.
+- `NEW PROJECT` — clears every track and resets the transport (confirms
+  first if you have unsaved recorded audio).
+- `SAVE PROJECT` / `OPEN PROJECT` — full project state, re-editable later.
 - `ZOOM -/+` — timeline zoom.
 - The green checkbox at the bottom of this bar — **"LOOP ARRANGEMENT"** —
   is the one master on/off switch for whether the whole timeline repeats
@@ -103,7 +114,15 @@ fx_dialog.py             per-track effects rack window
 project_io.py            save/load .llproj, offline mixdown, WAV/MP3 export
 ```
 
-## 6. Known limitations
+## 6. Keyboard shortcuts
+
+- `Space` — Play / Stop
+- `R` — Record armed tracks / stop recording
+- `Home` — Rewind to start
+
+(Disabled automatically while you're typing in a track name field.)
+
+## 7. Known limitations
 
 - The DSP is pure Python/NumPy/SciPy. With very small buffer sizes and many
   tracks with several effects each enabled, you may hear crackling on

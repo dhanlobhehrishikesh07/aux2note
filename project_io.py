@@ -24,32 +24,40 @@ RENDER_BLOCK = 2048
 # Project save / load
 # --------------------------------------------------------------------------- #
 def save_project(path, engine):
-    data = {
-        "version": PROJECT_VERSION,
-        "sample_rate": engine.sample_rate,
-        "loop_enabled": engine.loop_enabled,
-        "loop_start": engine.loop_start,
-        "loop_end": engine.loop_end,
-        "master_gain": engine.master_gain,
-        "master_fx": engine.master_fx_l.to_dict(),
-        "input_monitor_enabled": engine.input_monitor_enabled,
-        "record_with_output_enabled": engine.record_with_output_enabled,
-        "monitor_gain": engine.monitor_gain,
-        "tracks": [],
-    }
-
-    with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as zf:
-        for i, t in enumerate(engine.tracks):
+    """Snapshots engine state under the engine lock before writing to disk,
+    so a save can never race against the realtime callback mutating tracks
+    (e.g. a recording committing its buffer) mid-write."""
+    with engine.lock:
+        tracks_snapshot = list(engine.tracks)
+        data = {
+            "version": PROJECT_VERSION,
+            "sample_rate": engine.sample_rate,
+            "loop_enabled": engine.loop_enabled,
+            "loop_start": engine.loop_start,
+            "loop_end": engine.loop_end,
+            "master_gain": engine.master_gain,
+            "master_fx": engine.master_fx_l.to_dict(),
+            "input_monitor_enabled": engine.input_monitor_enabled,
+            "record_with_output_enabled": engine.record_with_output_enabled,
+            "monitor_gain": engine.monitor_gain,
+            "tracks": [],
+        }
+        track_audio = []
+        for i, t in enumerate(tracks_snapshot):
             wav_name = f"track_{i:02d}_{t.id}.wav"
-            buf = io.BytesIO()
-            audio = t.buffer if t.length > 0 else np.zeros(1, dtype=np.float32)
-            sf.write(buf, audio, engine.sample_rate, format="WAV", subtype="FLOAT")
-            zf.writestr(wav_name, buf.getvalue())
-
+            audio = t.buffer.copy() if t.length > 0 else np.zeros(1, dtype=np.float32)
+            track_audio.append((wav_name, audio))
             meta = t.to_meta_dict()
             meta["audio_file"] = wav_name
             data["tracks"].append(meta)
 
+    # The actual (potentially slow) disk I/O happens outside the lock so we
+    # don't block the realtime audio thread any longer than necessary.
+    with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as zf:
+        for wav_name, audio in track_audio:
+            buf = io.BytesIO()
+            sf.write(buf, audio, engine.sample_rate, format="WAV", subtype="FLOAT")
+            zf.writestr(wav_name, buf.getvalue())
         zf.writestr("project.json", json.dumps(data, indent=2))
 
 
@@ -88,6 +96,10 @@ def load_project(path, sample_rate_hint=48000):
 # Offline mixdown rendering (does not touch the live realtime effect state)
 # --------------------------------------------------------------------------- #
 def render_mix(tracks, sample_rate, loop_count=1, master_gain=1.0, master_fx=None, extra_tail_sec=1.5):
+    """`tracks` should be a stable snapshot (see AudioEngine.snapshot_tracks)
+    taken by the caller, not a live reference to engine.tracks, since this
+    runs on a background thread while the realtime thread may still be
+    adding/removing tracks."""
     if not tracks:
         return np.zeros((sample_rate, 2), dtype=np.float32)
 
@@ -98,6 +110,11 @@ def render_mix(tracks, sample_rate, loop_count=1, master_gain=1.0, master_fx=Non
     chains = [t.effects.clone() for t in tracks]
     fx_l = master_fx.clone() if master_fx is not None else None
     fx_r = master_fx.clone() if master_fx is not None else None
+
+    # Respect SOLO exactly the way the live engine does: if any track is
+    # soloed, only soloed (and unmuted) tracks are audible. The exported
+    # mixdown must match what was actually monitored during playback.
+    any_solo = any(t.solo for t in tracks)
 
     out_l = np.zeros(total_len, dtype=np.float32)
     out_r = np.zeros(total_len, dtype=np.float32)
@@ -113,7 +130,8 @@ def render_mix(tracks, sample_rate, loop_count=1, master_gain=1.0, master_fx=Non
             if timeline_pos + n <= 0 or timeline_pos >= arrangement_len:
                 continue
             for t, chain in zip(tracks, chains):
-                if t.mute:
+                active = (not t.mute) and (not any_solo or t.solo)
+                if not active:
                     continue
                 samples = t.get_samples(timeline_pos, n)
                 if np.any(samples):
@@ -124,9 +142,12 @@ def render_mix(tracks, sample_rate, loop_count=1, master_gain=1.0, master_fx=Non
                 block_l += samples * l_gain
                 block_r += samples * r_gain
 
+        # Full master chain (EQ / compressor / distortion / delay / reverb),
+        # matching what the live engine applies - an exported file must
+        # sound identical to what was actually monitored during playback.
         if fx_l is not None:
-            block_l = fx_l.eq.process(block_l)
-            block_r = fx_r.eq.process(block_r)
+            block_l = fx_l.process(block_l)
+            block_r = fx_r.process(block_r)
 
         out_l[pos:pos + n] = block_l * master_gain
         out_r[pos:pos + n] = block_r * master_gain

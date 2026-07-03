@@ -8,7 +8,7 @@ callback without clicks or discontinuities.
 """
 
 import numpy as np
-from scipy.signal import lfilter, lfilter_zi
+from scipy.signal import lfilter
 
 
 # --------------------------------------------------------------------------- #

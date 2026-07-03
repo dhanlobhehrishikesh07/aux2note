@@ -3,14 +3,21 @@ app.py
 Live Looper Pro - main application window.
 
 Layout:
+  [0] Getting-started hint banner (first-run guidance, dismissible)
   [1] Hardware routing (input/output device + mount button)
-  [2] Transport bar (Play/Stop, Add Track, Import Audio, Save/Load Project,
-      Export Mixdown, master volume) with the global LOOP checkbox at the
-      bottom of that bar.
-  [3] Scrollable multi-track timeline: a ruler plus one draggable waveform
-      strip per track, each with its own Arm/Mute/Solo/Loop-clip controls,
-      volume/pan, and an FX button opening the full effects rack.
+  [2] Transport bar (Play/Stop, Rewind, New Project, Add Track, Import
+      Audio, Save/Load Project, Export Mixdown, master volume, Master FX)
+      with the global LOOP checkbox and loopback toggles at the bottom.
+  [3] Scrollable multi-track timeline: a FROZEN header column (name / arm /
+      mute / solo / loop / FX / vol / pan - always visible) next to a
+      timeline area that scrolls both ways, topped by a ruler that stays in
+      sync with it (click the ruler to seek).
   [4] Diagnostic log console.
+
+Keyboard shortcuts (ignored while typing in a text field):
+  Space  - Play / Stop
+  R      - Record armed tracks / stop recording
+  Home   - Rewind to start
 """
 
 import os
@@ -21,8 +28,8 @@ from tkinter import ttk, filedialog, messagebox
 
 from audio_engine import AudioEngine
 from track import Track
-from waveform_widget import TimelineView, TimelineRuler, TrackStrip, TRACK_ROW_HEIGHT
-from fx_dialog import FxDialog
+from waveform_widget import TimelineView, TimelineRuler, TrackStrip, CONTROL_COL_WIDTH
+from fx_dialog import FxDialog, MasterFxDialog
 import project_io
 
 TIMELINE_WIDTH_PX = 3000
@@ -32,22 +39,24 @@ class LiveLooperApp:
     def __init__(self, root):
         self.root = root
         self.root.title("Live Looper Pro")
-        self.root.geometry("1180x860")
+        self.root.geometry("1180x900")
         self.root.configure(bg="#121212")
 
         self.engine = AudioEngine(sample_rate=48000, block_size=256, log=self.log)
         self.view = TimelineView(px_per_sec=80.0)
         self.track_strips = {}
         self.current_project_path = None
+        self.export_in_progress = False
 
         self.log_queue = queue.Queue()
 
         self.setup_styles()
         self.build_ui()
+        self.bind_shortcuts()
 
         self.root.after(30, self.process_logs)
-        self.root.after(100, self.tick_playhead)
-        self.root.after(300, self.update_telemetry)
+        self.root.after(60, self.tick_playhead)
+        self.root.after(150, self.update_telemetry)
 
         self.refresh_devices()
 
@@ -68,23 +77,53 @@ class LiveLooperApp:
         style.configure("Stop.TButton", background="#FF3333", foreground="#FFFFFF",
                          font=("Segoe UI", 10, "bold"), borderwidth=0)
         style.map("Stop.TButton", background=[("active", "#CC0000")])
+        style.configure("Fx.TButton", background="#B266FF", foreground="#121212",
+                         font=("Segoe UI", 10, "bold"), borderwidth=0)
+        style.map("Fx.TButton", background=[("active", "#9A4DFF")])
+        style.configure("Neutral.TButton", background="#333333", foreground="#E0E0E0",
+                         font=("Segoe UI", 9), borderwidth=0)
+        style.map("Neutral.TButton", background=[("active", "#444444")])
         style.configure("TCombobox", fieldbackground="#2D2D2D", background="#333333",
                          foreground="#E0E0E0", arrowcolor="#E0E0E0")
 
     # ------------------------------------------------------------------ #
     def build_ui(self):
         self.root.columnconfigure(0, weight=1)
-        self.root.rowconfigure(2, weight=1)
+        self.root.rowconfigure(3, weight=1)
 
+        self._build_hint_banner()
         self._build_hardware_panel()
         self._build_transport_bar()
         self._build_timeline_area()
         self._build_log_panel()
 
     # ------------------------------------------------------------------ #
+    def _build_hint_banner(self):
+        """First-run guidance: a single always-visible strip that spells out
+        the exact click order a brand-new user needs, since nothing else in
+        the UI states the required sequence up front. Dismissible so it
+        doesn't get in the way once someone's used the app before."""
+        self.hint_frame = tk.Frame(self.root, bg="#0D2B17")
+        self.hint_frame.grid(row=0, column=0, sticky="ew")
+        self.hint_frame.columnconfigure(0, weight=1)
+
+        text = ("Quick start:  1) Pick an Input + Output device below  \u2192  "
+                "2) MOUNT AUDIO ENGINE  \u2192  3) + ADD TRACK  \u2192  "
+                "4) tick ARM on that track  \u2192  5) RECORD ARMED to capture audio.")
+        lbl = tk.Label(self.hint_frame, text=text, bg="#0D2B17", fg="#8CFFB0",
+                        font=("Segoe UI", 9), anchor="w", justify="left", wraplength=1080)
+        lbl.grid(row=0, column=0, sticky="ew", padx=12, pady=6)
+
+        def dismiss():
+            self.hint_frame.grid_remove()
+
+        ttk.Button(self.hint_frame, text="Got it", style="Neutral.TButton", command=dismiss).grid(
+            row=0, column=1, padx=10, pady=6)
+
+    # ------------------------------------------------------------------ #
     def _build_hardware_panel(self):
         hw = ttk.LabelFrame(self.root, text=" [1] HARDWARE ROUTING (INPUT / OUTPUT) ", padding=12)
-        hw.grid(row=0, column=0, padx=16, pady=8, sticky="ew")
+        hw.grid(row=1, column=0, padx=16, pady=8, sticky="ew")
         hw.columnconfigure((0, 1), weight=1)
 
         ttk.Label(hw, text="Input Device:").grid(row=0, column=0, sticky="w")
@@ -104,7 +143,7 @@ class LiveLooperApp:
     # ------------------------------------------------------------------ #
     def _build_transport_bar(self):
         bar = ttk.LabelFrame(self.root, text=" [2] TRANSPORT & PROJECT ", padding=12)
-        bar.grid(row=1, column=0, padx=16, pady=4, sticky="ew")
+        bar.grid(row=2, column=0, padx=16, pady=4, sticky="ew")
         for c in range(8):
             bar.columnconfigure(c, weight=1)
 
@@ -112,20 +151,30 @@ class LiveLooperApp:
                                     command=self.toggle_play, state="disabled")
         self.play_btn.grid(row=0, column=0, sticky="ew", padx=3, pady=3)
 
+        self.rewind_btn = ttk.Button(bar, text="\u23EE REWIND", style="Neutral.TButton",
+                                      command=self.rewind, state="disabled")
+        self.rewind_btn.grid(row=0, column=1, sticky="ew", padx=3, pady=3)
+
         self.rec_btn = ttk.Button(bar, text="\u25CF RECORD ARMED", style="Stop.TButton",
                                    command=self.toggle_record, state="disabled")
-        self.rec_btn.grid(row=0, column=1, sticky="ew", padx=3, pady=3)
+        self.rec_btn.grid(row=0, column=2, sticky="ew", padx=3, pady=3)
 
         ttk.Button(bar, text="+ ADD TRACK", command=self.add_empty_track).grid(
-            row=0, column=2, sticky="ew", padx=3, pady=3)
-        ttk.Button(bar, text="IMPORT AUDIO", command=self.import_audio).grid(
             row=0, column=3, sticky="ew", padx=3, pady=3)
-        ttk.Button(bar, text="SAVE PROJECT", command=self.save_project).grid(
+        ttk.Button(bar, text="IMPORT AUDIO", command=self.import_audio).grid(
             row=0, column=4, sticky="ew", padx=3, pady=3)
-        ttk.Button(bar, text="OPEN PROJECT", command=self.load_project).grid(
-            row=0, column=5, sticky="ew", padx=3, pady=3)
-        ttk.Button(bar, text="EXPORT MIX \u2193", style="Action.TButton", command=self.export_mix).grid(
+        self.export_btn = ttk.Button(bar, text="EXPORT MIX \u2193", style="Action.TButton",
+                                      command=self.export_mix)
+        self.export_btn.grid(row=0, column=5, sticky="ew", padx=3, pady=3)
+        ttk.Button(bar, text="MASTER FX", style="Fx.TButton", command=self.open_master_fx).grid(
             row=0, column=6, sticky="ew", padx=3, pady=3)
+        ttk.Button(bar, text="NEW PROJECT", style="Neutral.TButton", command=self.new_project).grid(
+            row=0, column=7, sticky="ew", padx=3, pady=3)
+
+        ttk.Button(bar, text="SAVE PROJECT", command=self.save_project).grid(
+            row=1, column=4, sticky="ew", padx=3, pady=3)
+        ttk.Button(bar, text="OPEN PROJECT", command=self.load_project).grid(
+            row=1, column=5, sticky="ew", padx=3, pady=3)
         ttk.Button(bar, text="ZOOM -", command=lambda: self.view.zoom(0.8)).grid(
             row=1, column=6, sticky="ew", padx=3, pady=3)
         ttk.Button(bar, text="ZOOM +", command=lambda: self.view.zoom(1.25)).grid(
@@ -140,7 +189,7 @@ class LiveLooperApp:
 
         self.status_lbl = tk.Label(bar, text="ENGINE IDLE", bg="#1E1E1E", fg="#888888",
                                     font=("Segoe UI", 10, "bold"))
-        self.status_lbl.grid(row=1, column=3, columnspan=2, sticky="ew", padx=3)
+        self.status_lbl.grid(row=1, column=3, sticky="ew", padx=3)
 
         # Bottom row: global loop + the two loopback checkboxes, plus a
         # simple input/output level meter.
@@ -176,6 +225,9 @@ class LiveLooperApp:
         tk.Label(meter_row, text="OUT", bg="#121212", fg="#888888", font=("Consolas", 8)).pack(side="left")
         self.out_meter = tk.Canvas(meter_row, width=160, height=10, bg="#0A0A0A", highlightthickness=0)
         self.out_meter.pack(side="left", padx=4)
+        self.track_count_lbl = tk.Label(meter_row, text="0 tracks", bg="#121212", fg="#666666",
+                                         font=("Consolas", 8))
+        self.track_count_lbl.pack(side="right", padx=8)
 
     def _on_master_vol(self, val):
         self.engine.master_gain = float(val)
@@ -193,51 +245,126 @@ class LiveLooperApp:
         state = "ON" if self.rec_output_var.get() else "OFF"
         self.log(f"Output loopback into recordings {state}.", "SYS")
 
+    def open_master_fx(self):
+        MasterFxDialog.open_for_master(self.root, self.engine)
+
+    # ------------------------------------------------------------------ #
+    # Keyboard shortcuts
+    # ------------------------------------------------------------------ #
+    def bind_shortcuts(self):
+        self.root.bind_all("<space>", self._shortcut_play)
+        self.root.bind_all("r", self._shortcut_record)
+        self.root.bind_all("R", self._shortcut_record)
+        self.root.bind_all("<Home>", self._shortcut_rewind)
+
+    def _typing_in_entry(self, event):
+        widget = event.widget
+        return isinstance(widget, (tk.Entry, tk.Text))
+
+    def _shortcut_play(self, event):
+        if self._typing_in_entry(event):
+            return
+        if str(self.play_btn["state"]) != "disabled":
+            self.toggle_play()
+        return "break"
+
+    def _shortcut_record(self, event):
+        if self._typing_in_entry(event):
+            return
+        if str(self.rec_btn["state"]) != "disabled":
+            self.toggle_record()
+
+    def _shortcut_rewind(self, event):
+        if self._typing_in_entry(event):
+            return
+        if str(self.rewind_btn["state"]) != "disabled":
+            self.rewind()
+
+    # ------------------------------------------------------------------ #
+    # Timeline: frozen header column (never scrolls horizontally) + a
+    # waveform area that scrolls both ways, topped by a ruler kept in sync.
     # ------------------------------------------------------------------ #
     def _build_timeline_area(self):
-        outer = ttk.LabelFrame(self.root, text=" [3] TRACKS - TIMELINE (drag clips to line them up) ", padding=6)
-        outer.grid(row=2, column=0, padx=16, pady=4, sticky="nsew")
+        outer = ttk.LabelFrame(
+            self.root,
+            text=" [3] TRACKS - TIMELINE (drag clips to line them up, click ruler to seek) ",
+            padding=6)
+        outer.grid(row=3, column=0, padx=16, pady=4, sticky="nsew")
         outer.rowconfigure(1, weight=1)
-        outer.columnconfigure(0, weight=1)
+        outer.columnconfigure(1, weight=1)
 
-        # Ruler row (offset by control column width, handled inside canvas via left padding trick)
-        ruler_holder = tk.Frame(outer, bg="#121212")
-        ruler_holder.grid(row=0, column=0, sticky="ew")
-        tk.Frame(ruler_holder, width=230, bg="#121212").pack(side="left")
-        self.ruler = TimelineRuler(ruler_holder, self.view, self.engine.sample_rate, width_px=TIMELINE_WIDTH_PX)
-        self.ruler.pack(side="left")
+        # Corner spacer above the frozen header column.
+        tk.Frame(outer, width=CONTROL_COL_WIDTH, height=28, bg="#121212").grid(
+            row=0, column=0, sticky="nsew")
 
-        canvas_holder = tk.Frame(outer, bg="#121212")
-        canvas_holder.grid(row=1, column=0, sticky="nsew")
-        canvas_holder.rowconfigure(0, weight=1)
-        canvas_holder.columnconfigure(0, weight=1)
+        self.ruler = TimelineRuler(outer, self.view, self.engine.sample_rate, width_px=TIMELINE_WIDTH_PX)
+        self.ruler.grid(row=0, column=1, sticky="ew")
+        self.ruler.bind("<Button-1>", self._on_ruler_click)
 
-        self.tracks_canvas = tk.Canvas(canvas_holder, bg="#121212", highlightthickness=0)
-        vscroll = ttk.Scrollbar(canvas_holder, orient="vertical", command=self.tracks_canvas.yview)
-        hscroll = ttk.Scrollbar(outer, orient="horizontal", command=self._sync_hscroll)
-        hscroll.grid(row=2, column=0, sticky="ew")
-        self.tracks_canvas.configure(yscrollcommand=vscroll.set, xscrollcommand=self._sync_hscroll_from_canvas)
-        self.tracks_canvas.grid(row=0, column=0, sticky="nsew")
-        vscroll.grid(row=0, column=1, sticky="ns")
+        # Frozen header column: vertical scroll only.
+        self.header_canvas = tk.Canvas(outer, width=CONTROL_COL_WIDTH, bg="#121212", highlightthickness=0)
+        self.header_canvas.grid(row=1, column=0, sticky="ns")
+        self.header_frame = tk.Frame(self.header_canvas, bg="#121212")
+        self.header_canvas.create_window((0, 0), window=self.header_frame, anchor="nw")
+        self.header_frame.bind("<Configure>", lambda e: self.header_canvas.configure(
+            scrollregion=self.header_canvas.bbox("all")))
 
+        # Waveform area: scrolls both ways.
+        self.tracks_canvas = tk.Canvas(outer, bg="#121212", highlightthickness=0)
+        self.tracks_canvas.grid(row=1, column=1, sticky="nsew")
         self.tracks_frame = tk.Frame(self.tracks_canvas, bg="#121212")
-        self.tracks_window = self.tracks_canvas.create_window((0, 0), window=self.tracks_frame, anchor="nw")
+        self.tracks_canvas.create_window((0, 0), window=self.tracks_frame, anchor="nw")
         self.tracks_frame.bind("<Configure>", lambda e: self.tracks_canvas.configure(
             scrollregion=self.tracks_canvas.bbox("all")))
 
-        self._hscroll_widget = hscroll
+        # Empty-state placeholder shown until the first track exists.
+        self.empty_state_lbl = tk.Label(
+            self.tracks_frame, bg="#121212", fg="#555555", font=("Segoe UI", 11),
+            text="No tracks yet - click '+ ADD TRACK' or 'IMPORT AUDIO' above to get started.")
+        self.empty_state_lbl.pack(pady=40)
 
-    def _sync_hscroll(self, *args):
+        vscroll = ttk.Scrollbar(outer, orient="vertical", command=self._on_vscroll)
+        vscroll.grid(row=1, column=2, sticky="ns")
+        hscroll = ttk.Scrollbar(outer, orient="horizontal", command=self._on_hscroll)
+        hscroll.grid(row=2, column=1, sticky="ew")
+
+        self.tracks_canvas.configure(
+            yscrollcommand=lambda a, b: vscroll.set(a, b),
+            xscrollcommand=lambda a, b: hscroll.set(a, b))
+
+        for widget in (self.header_canvas, self.tracks_canvas):
+            widget.bind("<MouseWheel>", self._on_mousewheel)
+            widget.bind("<Button-4>", self._on_mousewheel)
+            widget.bind("<Button-5>", self._on_mousewheel)
+
+    def _on_vscroll(self, *args):
+        self.header_canvas.yview(*args)
+        self.tracks_canvas.yview(*args)
+
+    def _on_hscroll(self, *args):
+        self.ruler.xview(*args)
         self.tracks_canvas.xview(*args)
-        self.ruler.xview(*args) if hasattr(self.ruler, "xview") else None
 
-    def _sync_hscroll_from_canvas(self, *args):
-        self._hscroll_widget.set(*args)
+    def _on_mousewheel(self, event):
+        if getattr(event, "num", None) == 4:
+            delta = -1
+        elif getattr(event, "num", None) == 5:
+            delta = 1
+        else:
+            delta = -1 if event.delta > 0 else 1
+        self.header_canvas.yview_scroll(delta, "units")
+        self.tracks_canvas.yview_scroll(delta, "units")
+        return "break"
+
+    def _on_ruler_click(self, event):
+        sec = self.ruler.x_to_seconds(event.x)
+        self.engine.set_playhead_seconds(sec)
+        self.ruler.set_playhead_seconds(sec)
 
     # ------------------------------------------------------------------ #
     def _build_log_panel(self):
         diag = ttk.LabelFrame(self.root, text=" [4] DIAGNOSTIC LOG ", padding=8)
-        diag.grid(row=3, column=0, padx=16, pady=8, sticky="ew")
+        diag.grid(row=4, column=0, padx=16, pady=8, sticky="ew")
         diag.columnconfigure(0, weight=1)
         self.console = tk.Text(diag, height=7, bg="#0A0A0A", fg="#00FF66",
                                 insertbackground="white", font=("Consolas", 9))
@@ -257,6 +384,8 @@ class LiveLooperApp:
             self.console.insert(tk.END, msg + "\n")
             self.console.see(tk.END)
             self.console.configure(state="disabled")
+        if not self.export_in_progress and self.export_btn["state"] == "disabled":
+            self.export_btn.config(state="normal", text="EXPORT MIX \u2193")
         self.root.after(30, self.process_logs)
 
     # ------------------------------------------------------------------ #
@@ -292,6 +421,9 @@ class LiveLooperApp:
                 self.in_combo.current(0)
             if outputs:
                 self.out_combo.current(0)
+            if not inputs or not outputs:
+                self.log("No usable input/output device(s) found - the engine cannot mount "
+                          "until at least one of each is available on this system.", "WARN")
             self.log(f"{len(rows)} device(s) total | {len(inputs)} usable input(s), "
                       f"{len(outputs)} usable output(s). Select devices and MOUNT AUDIO ENGINE.", "SYS")
         except Exception as e:
@@ -314,18 +446,24 @@ class LiveLooperApp:
             out_id = int(out_sel.split(":")[0].split(" ")[1])
             self.engine.open_stream(in_id, out_id)
             self.mount_btn.config(text="UNMOUNT AUDIO ENGINE", style="Stop.TButton")
-            self.play_btn.config(state="normal")
+            self.play_btn.config(state="normal", text="\u25B6 PLAY", style="Action.TButton")
+            self.rewind_btn.config(state="normal")
             self.rec_btn.config(state="normal")
-            self.status_lbl.config(text="ENGINE RUNNING", fg="#00FF66")
-            self.log("Audio engine mounted and streaming.", "SUCCESS")
+            self.status_lbl.config(text="ENGINE RUNNING (transport stopped)", fg="#00FF66")
+            self.log("Audio engine mounted and streaming. Press PLAY to start the transport.", "SUCCESS")
         except Exception as e:
             self.log(f"Failed to mount audio engine: {e}", "CRIT")
+            messagebox.showerror(
+                "Could not mount audio engine",
+                f"{e}\n\nCheck that the selected input/output devices support the "
+                "engine's sample rate and aren't already in use by another app.")
 
     def _unmount(self):
         self.engine.close_stream()
         self.mount_btn.config(text="MOUNT AUDIO ENGINE", style="Action.TButton")
-        self.play_btn.config(state="disabled")
-        self.rec_btn.config(state="disabled")
+        self.play_btn.config(state="disabled", text="\u25B6 PLAY", style="Action.TButton")
+        self.rewind_btn.config(state="disabled")
+        self.rec_btn.config(state="disabled", text="\u25CF RECORD ARMED")
         self.status_lbl.config(text="ENGINE IDLE", fg="#888888")
         self.log("Audio engine unmounted.", "SYS")
 
@@ -340,6 +478,11 @@ class LiveLooperApp:
             self.engine.play()
             self.play_btn.config(text="\u23F8 STOP", style="Stop.TButton")
 
+    def rewind(self):
+        self.engine.rewind()
+        sec = self.engine.playhead / float(self.engine.sample_rate)
+        self.ruler.set_playhead_seconds(sec)
+
     def toggle_record(self):
         armed_tracks = [t for t in self.engine.tracks if t.armed]
         if not armed_tracks:
@@ -347,12 +490,33 @@ class LiveLooperApp:
             return
         any_recording = any(t.recording for t in self.engine.tracks)
         if not any_recording:
+            overwriting = [t for t in armed_tracks if t.length > 0]
+            if overwriting:
+                names = ", ".join(t.name for t in overwriting)
+                ok = messagebox.askyesno(
+                    "Overwrite existing take?",
+                    f"'{names}' already has recorded audio. Recording now will replace "
+                    "it entirely and cannot be undone. Continue?")
+                if not ok:
+                    return
+            # start_recording_armed() also starts the transport (see
+            # AudioEngine) so existing tracks play back while overdubbing;
+            # reflect that in the PLAY button immediately.
             self.engine.start_recording_armed()
+            self.play_btn.config(text="\u23F8 STOP", style="Stop.TButton")
             self.rec_btn.config(text="\u25A0 STOP RECORDING")
+            self.refresh_track_ui_states()
             self.log(f"Recording started on {len(armed_tracks)} armed track(s).", "LOOPER")
         else:
             self.engine.stop_recording_armed()
             self.rec_btn.config(text="\u25CF RECORD ARMED")
+            # Explicit refresh, not just a wait for the next tick_playhead()
+            # pass: tick_playhead only redraws strips that are still
+            # `recording`, and that flag is now False, so without this the
+            # strip would freeze on its last "RECORDING..." frame forever -
+            # no waveform, no drag handles, looking exactly like the app
+            # never actually stopped. See refresh_track_ui_states().
+            self.refresh_track_ui_states()
             self.log("Recording stopped and committed to track buffer.", "LOOPER")
 
     # ------------------------------------------------------------------ #
@@ -390,23 +554,54 @@ class LiveLooperApp:
         self.log(f"Removed track '{track.name}'.", "SYS")
 
     def open_fx(self, track):
-        FxDialog(self.root, track)
+        FxDialog.open_for(self.root, track, key=track.id)
 
     def _add_track_strip(self, track):
-        strip = TrackStrip(self.tracks_frame, track, self.engine, self.view,
+        self.empty_state_lbl.pack_forget()
+        strip = TrackStrip(self.header_frame, self.tracks_frame, track, self.engine, self.view,
                             on_change=self._on_track_changed, on_remove=self.remove_track,
                             on_open_fx=self.open_fx, width_px=TIMELINE_WIDTH_PX)
-        strip.pack(fill="x", pady=2)
+        strip.pack()
         self.track_strips[track.id] = strip
+        self._update_track_count()
 
     def _relayout_strips(self):
         for strip in self.track_strips.values():
-            strip.pack_forget()
+            strip.header.pack_forget()
+            strip.waveform.pack_forget()
         for track in self.engine.tracks:
-            self.track_strips[track.id].pack(fill="x", pady=2)
+            self.track_strips[track.id].pack()
+        if not self.engine.tracks:
+            self.empty_state_lbl.pack(pady=40)
+        self._update_track_count()
+
+    def _update_track_count(self):
+        n = len(self.engine.tracks)
+        self.track_count_lbl.config(text=f"{n} track{'s' if n != 1 else ''}")
 
     def _on_track_changed(self):
         self.engine._recompute_loop_end()
+        self.refresh_track_ui_states()
+
+    def refresh_track_ui_states(self):
+        """Re-sync every visible strip's checkboxes/sliders with the model,
+        AND redraw its waveform canvas.
+
+        The waveform redraw matters just as much as the checkbox sync here:
+        tick_playhead() only redraws a strip's canvas while its track is
+        still `recording` (so the "RECORDING..." placeholder updates live
+        without redrawing every idle track 16x/sec). The instant recording
+        stops - whether via the RECORD button or because arming a different
+        track auto-stopped this one - `track.recording` flips to False
+        *before* this function runs, so tick_playhead's own `if
+        strip.track.recording` check now excludes it and would never draw
+        it again. Without the explicit redraw() here, the strip stays
+        stuck on its last "RECORDING..." frame forever: no waveform, no
+        drag handles, nothing - exactly as if the recording never stopped,
+        even though the engine and button state are correct underneath."""
+        for strip in self.track_strips.values():
+            strip.sync_from_model()
+            strip.redraw()
 
     def rebuild_all_strips(self):
         for strip in list(self.track_strips.values()):
@@ -414,6 +609,24 @@ class LiveLooperApp:
         self.track_strips = {}
         for track in self.engine.tracks:
             self._add_track_strip(track)
+        if not self.engine.tracks:
+            self.empty_state_lbl.pack(pady=40)
+        self._update_track_count()
+
+    def new_project(self):
+        has_audio = any(t.length > 0 for t in self.engine.tracks)
+        if self.engine.tracks:
+            msg = ("Start a new, empty project? All current tracks will be removed."
+                   + ("\n\nUnsaved recorded audio will be lost." if has_audio else ""))
+            if not messagebox.askyesno("New project", msg):
+                return
+        self.engine.clear_all_tracks()
+        self.rebuild_all_strips()
+        self.current_project_path = None
+        self.loop_var.set(False)
+        self.play_btn.config(text="\u25B6 PLAY", style="Action.TButton")
+        self.rec_btn.config(text="\u25CF RECORD ARMED")
+        self.log("New project started.", "SYS")
 
     # ------------------------------------------------------------------ #
     # Periodic UI refresh
@@ -431,9 +644,17 @@ class LiveLooperApp:
             lat = self.engine.latency_ms()
             peak = max(self.engine.peak_l, self.engine.peak_r)
             color = "#00FF66" if peak < 0.85 else "#FF3333"
-            self.status_lbl.config(text=f"RUNNING | {lat:.1f} ms | peak {peak:.2f}", fg=color)
+            transport = "PLAYING" if self.engine.is_playing else "STOPPED"
+            self.status_lbl.config(text=f"RUNNING [{transport}] | {lat:.1f} ms | peak {peak:.2f}", fg=color)
             self._draw_meter(self.in_meter, self.engine.input_peak)
             self._draw_meter(self.out_meter, peak)
+            # Keep the PLAY button honest if the transport was started by
+            # something other than the button itself (e.g. auto-play on
+            # record), or stopped by unmounting.
+            want_text = "\u23F8 STOP" if self.engine.is_playing else "\u25B6 PLAY"
+            if self.play_btn["text"] != want_text:
+                style = "Stop.TButton" if self.engine.is_playing else "Action.TButton"
+                self.play_btn.config(text=want_text, style=style)
         else:
             self._draw_meter(self.in_meter, 0.0)
             self._draw_meter(self.out_meter, 0.0)
@@ -502,6 +723,8 @@ class LiveLooperApp:
     # Export
     # ------------------------------------------------------------------ #
     def export_mix(self):
+        if self.export_in_progress:
+            return
         if not self.engine.tracks:
             messagebox.showinfo("Nothing to export", "Add or record at least one track first.")
             return
@@ -510,15 +733,26 @@ class LiveLooperApp:
             filetypes=[("MP3 Audio", "*.mp3"), ("WAV Audio", "*.wav")])
         if not path:
             return
+        self.export_in_progress = True
+        self.export_btn.config(state="disabled", text="RENDERING\u2026")
         self.log("Rendering mixdown...", "SYS")
-        threading.Thread(target=self._export_worker, args=(path,), daemon=True).start()
+        # Snapshot everything the render needs under the engine lock before
+        # handing off to the worker thread, so a track being added/removed
+        # or a recording committing mid-export can't race the renderer.
+        tracks_snapshot = self.engine.snapshot_tracks()
+        with self.engine.lock:
+            master_gain = self.engine.master_gain
+            master_fx_snapshot = self.engine.master_fx_l.clone()
+        threading.Thread(target=self._export_worker,
+                          args=(path, tracks_snapshot, master_gain, master_fx_snapshot),
+                          daemon=True).start()
 
-    def _export_worker(self, path):
+    def _export_worker(self, path, tracks_snapshot, master_gain, master_fx_snapshot):
         try:
             stereo = project_io.render_mix(
-                self.engine.tracks, self.engine.sample_rate,
-                loop_count=1, master_gain=self.engine.master_gain,
-                master_fx=self.engine.master_fx_l)
+                tracks_snapshot, self.engine.sample_rate,
+                loop_count=1, master_gain=master_gain,
+                master_fx=master_fx_snapshot)
             if path.lower().endswith(".mp3"):
                 try:
                     project_io.export_mp3(path, stereo, self.engine.sample_rate)
@@ -533,6 +767,8 @@ class LiveLooperApp:
             self.log(f"Mixdown exported: {path}", "SUCCESS")
         except Exception as e:
             self.log(f"Export failed: {e}", "ERROR")
+        finally:
+            self.export_in_progress = False
 
     # ------------------------------------------------------------------ #
     def on_close(self):
