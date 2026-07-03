@@ -1,0 +1,50 @@
+{
+  "meta": {
+    "when": "2026-11-06 21:37:51",
+    "os": "Windows 10.0.19041",
+    "python": "3.10.0",
+    "sounddevice": "0.5.1",
+    "portaudio": "PortAudio V19.7.0-devel, revision unknown",
+    "dsp": "none",
+    "dsp_chains": 1,
+    "level": 0.35
+  },
+  "results": [
+    {
+      "api": "Windows WASAPI",
+      "in_id": 12,
+      "out_id": 10,
+      "in_name": "Line In (Realtek High Definition Audio)",
+      "out_name": "Speakers (Realtek High Definition Audio)",
+      "in_ch": 2,
+      "out_ch": 2,
+      "rate": 48000,
+      "block": 32,
+      "latency_mode": "low",
+      "exclusive": false,
+      "expected_bursts": 4,
+      "detected": 4,
+      "measured_ms": 37.0146506320707,
+      "median_ms": 37.01465072818337,
+      "min_ms": 37.014650123808075,
+      "max_ms": 37.01465094810798,
+      "jitter_ms": 3.1674524583243543e-07,
+      "spread_ms": 0.0,
+      "measured_samples": 1776.7032303393935,
+      "reported_ms": 44.66666666666666,
+      "xruns": 0,
+      "cpu_load": 0.04839052608072339,
+      "cb_avg_ms": 0.02704496217839167,
+      "cb_max_ms": 0.1249999986612238,
+      "block_ms": 0.6666666666666666,
+      "peak_dbfs": 0.0,
+      "noise_dbfs": -67.09601698402076,
+      "ncc_min": 0.9942050810078809,
+      "snr_db": 67.09601698402076,
+      "gap_ms": -7.65201603459596,
+      "status": "UNSTABLE",
+      "note": "input clipping",
+      "feel": "noticeable lag"
+    }
+  ]
+}

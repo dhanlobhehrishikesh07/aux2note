@@ -1,5 +1,11 @@
 # Change log (reconstructed from saved folders)
 
+## M03
+
+Adds a latency lab tool. No notes were added, so this comes from the code.
+
+[Details](versions/M03.md)
+
 ## M02
 
 v1.1 production pass. Fixes recording loss when arming another track, mostly inactive master effects and playback starting on mount.

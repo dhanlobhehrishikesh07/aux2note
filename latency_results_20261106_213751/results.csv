@@ -1,0 +1,2 @@
+status,api,exclusive,rate,block,latency_mode,measured_ms,median_ms,min_ms,max_ms,jitter_ms,spread_ms,reported_ms,gap_ms,xruns,cpu_load,cb_avg_ms,cb_max_ms,block_ms,peak_dbfs,noise_dbfs,snr_db,feel,in_name,out_name,note
+UNSTABLE,Windows WASAPI,False,48000,32,low,37.015,37.015,37.015,37.015,0.0,0.0,44.667,-7.652,0,0.048,0.027,0.125,0.667,0.0,-67.096,67.096,noticeable lag,Line In (Realtek High Definition Audio),Speakers (Realtek High Definition Audio),input clipping
