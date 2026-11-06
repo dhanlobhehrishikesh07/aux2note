@@ -125,10 +125,39 @@ class Equalizer:
             band._design()
 
 
+
 # --------------------------------------------------------------------------- #
-# Feedback delay / echo
+# Circular-buffer helpers (slice reads / writes, no per-sample Python loop)
+# --------------------------------------------------------------------------- #
+def _circ_read(buf, start, n):
+    """Return a COPY of n samples starting at `start`, wrapping at len(buf)."""
+    end = start + n
+    if end <= len(buf):
+        return buf[start:end].copy()
+    k = len(buf) - start
+    out = np.empty(n, dtype=buf.dtype)
+    out[:k] = buf[start:]
+    out[k:] = buf[:end - len(buf)]
+    return out
+
+
+def _circ_write(buf, start, data):
+    n = len(data)
+    end = start + n
+    if end <= len(buf):
+        buf[start:end] = data
+        return
+    k = len(buf) - start
+    buf[start:] = data[:k]
+    buf[:end - len(buf)] = data[k:]
+
+
+# --------------------------------------------------------------------------- #
+# Feedback delay / echo (vectorized)
 # --------------------------------------------------------------------------- #
 class Delay:
+    MAX_FEEDBACK = 0.98          # safety clamp so extreme settings cannot blow up
+
     def __init__(self, sample_rate, time_sec=0.35, feedback=0.35, mix=0.25, max_seconds=3.0):
         self.sample_rate = sample_rate
         self.enabled = False
@@ -144,18 +173,23 @@ class Delay:
         n = len(x)
         buf = self._buf
         blen = len(buf)
-        delay_samples = int(self.time_sec * self.sample_rate)
-        delay_samples = max(1, min(delay_samples, blen - 1))
+        d = int(self.time_sec * self.sample_rate)
+        d = max(1, min(d, blen - 1))
+        fb = min(max(self.feedback, 0.0), self.MAX_FEEDBACK)
+        mix = self.mix
         out = np.empty(n, dtype=np.float32)
         w = self._write
-        fb = self.feedback
-        mix = self.mix
-        for i in range(n):
-            read_idx = (w - delay_samples) % blen
-            delayed = buf[read_idx]
-            out[i] = x[i] + delayed * mix
-            buf[w] = x[i] + delayed * fb
-            w = (w + 1) % blen
+        # A chunk may be as long as the delay: inside one chunk the samples we
+        # read were all written before it started, so slices are exact.
+        pos = 0
+        while pos < n:
+            m = min(d, n - pos)
+            xs = x[pos:pos + m]
+            delayed = _circ_read(buf, (w - d) % blen, m)
+            out[pos:pos + m] = xs + delayed * mix
+            _circ_write(buf, w, xs + delayed * fb)
+            w = (w + m) % blen
+            pos += m
         self._write = w
         return out
 
@@ -170,7 +204,7 @@ class Delay:
 
 
 # --------------------------------------------------------------------------- #
-# Schroeder-style reverb (4 parallel combs -> 2 series allpass)
+# Schroeder-style reverb (4 parallel combs -> 2 series allpass), vectorized
 # --------------------------------------------------------------------------- #
 class _Comb:
     def __init__(self, delay_len, feedback):
@@ -178,10 +212,12 @@ class _Comb:
         self.idx = 0
         self.feedback = feedback
 
-    def process_sample(self, x):
-        out = self.buf[self.idx]
-        self.buf[self.idx] = x + out * self.feedback
-        self.idx = (self.idx + 1) % len(self.buf)
+    def process_chunk(self, x):
+        """x is at most len(buf) samples long."""
+        i, n = self.idx, len(x)
+        out = _circ_read(self.buf, i, n)
+        _circ_write(self.buf, i, x + out * self.feedback)
+        self.idx = (i + n) % len(self.buf)
         return out
 
 
@@ -191,12 +227,12 @@ class _AllPass:
         self.idx = 0
         self.gain = gain
 
-    def process_sample(self, x):
-        buffered = self.buf[self.idx]
-        out = -x * self.gain + buffered
-        self.buf[self.idx] = x + buffered * self.gain
-        self.idx = (self.idx + 1) % len(self.buf)
-        return out
+    def process_chunk(self, x):
+        i, n = self.idx, len(x)
+        buffered = _circ_read(self.buf, i, n)
+        _circ_write(self.buf, i, x + buffered * self.gain)
+        self.idx = (i + n) % len(self.buf)
+        return buffered - x * self.gain
 
 
 class Reverb:
@@ -209,38 +245,65 @@ class Reverb:
         self.room_size = room_size
         self.mix = mix
         self.damping = damping
+        self._fb_dirty = False
         self._build()
+
+    @staticmethod
+    def _feedback_for(room_size):
+        return 0.6 + min(max(room_size, 0.0), 1.0) * 0.38      # 0.6 .. 0.98
 
     def _build(self):
+        """Allocate the delay lines. Only called at start-up and by reset();
+        a UI change never calls it, so a tail is never wiped."""
         sr = self.sample_rate
-        fb = 0.6 + self.room_size * 0.38  # 0.6 .. 0.98
+        fb = self._feedback_for(self.room_size)
         self.combs = [_Comb(max(2, int(sr * ms / 1000.0)), fb) for ms in self.COMB_TUNINGS_MS]
         self.allpasses = [_AllPass(max(2, int(sr * ms / 1000.0)), 0.5) for ms in self.ALLPASS_TUNINGS_MS]
+        self._chunk = min(len(l.buf) for l in self.combs + self.allpasses)
         self._lp_state = 0.0
 
-    def set_room_size(self, val):
-        self.room_size = val
+    def reset(self):
         self._build()
+
+    def set_room_size(self, val):
+        """UI thread. Only a float and a flag change; the audio thread picks the
+        new comb feedback up at the start of its next block (buffers are kept)."""
+        self.room_size = val
+        self._fb_dirty = True
+
+    def _apply_pending(self):
+        self._fb_dirty = False                      # clear first, then read
+        fb = self._feedback_for(self.room_size)
+        for c in self.combs:
+            c.feedback = fb
 
     def process(self, x):
         if not self.enabled:
             return x
+        if self._fb_dirty:
+            self._apply_pending()
         n = len(x)
+        d = min(max(self.damping, 0.0), 1.0)
+        # damping low-pass: y[i] = y[i-1] + d*(x[i]-y[i-1])
+        if d >= 1.0:
+            lp = x.astype(np.float64)
+        else:
+            lp, _ = lfilter([d], [1.0, -(1.0 - d)], x, zi=[(1.0 - d) * self._lp_state])
+        self._lp_state = float(lp[-1])
+        lp = lp.astype(np.float32)
         out = np.empty(n, dtype=np.float32)
-        damp = self.damping
-        lp = self._lp_state
-        for i in range(n):
-            s = x[i]
-            # simple damping low-pass feeding the comb network for a darker tail
-            lp = lp + damp * (s - lp)
-            wet = 0.0
-            for c in self.combs:
-                wet += c.process_sample(lp)
-            wet *= 0.25
+        mix = self.mix
+        step = self._chunk
+        for pos in range(0, n, step):
+            xs = x[pos:pos + step]
+            ls = lp[pos:pos + step]
+            wet = self.combs[0].process_chunk(ls)
+            for c in self.combs[1:]:
+                wet = wet + c.process_chunk(ls)
+            wet = wet * 0.25
             for ap in self.allpasses:
-                wet = ap.process_sample(wet)
-            out[i] = s + wet * self.mix
-        self._lp_state = lp
+                wet = ap.process_chunk(wet)
+            out[pos:pos + step] = xs + wet * mix
         return out
 
     def to_dict(self):
@@ -251,8 +314,7 @@ class Reverb:
         self.room_size = d.get("room_size", self.room_size)
         self.damping = d.get("damping", self.damping)
         self.mix = d.get("mix", self.mix)
-        self._build()
-
+        self._fb_dirty = True                       # no rebuild, tail is kept
 
 # --------------------------------------------------------------------------- #
 # Soft-clip distortion / saturation
@@ -279,10 +341,22 @@ class Distortion:
         self.mix = d.get("mix", self.mix)
 
 
+
+
 # --------------------------------------------------------------------------- #
-# Dynamics compressor (RMS envelope follower + soft-knee gain reduction)
+# Dynamics compressor (vectorized envelope follower + soft-knee gain reduction)
 # --------------------------------------------------------------------------- #
 class Compressor:
+    """Same maths as v1.1. The envelope follower is
+        env[i] = c[i]*env[i-1] + (1-c[i])*|x[i]|,  c = attack if |x|>env else release
+    which depends on its own past, so a plain Python loop was needed. Here the
+    attack/release choice c[i] is first estimated for the whole block, then the
+    recurrence for that c is solved in closed form with cumprod/cumsum, and the
+    choice is refined (REFINE passes). Because env moves only ~0.3% per sample,
+    the estimate is almost always already right; the golden test confirms it."""
+    CHUNK = 256      # keeps cumprod far from float64 underflow
+    REFINE = 2
+
     def __init__(self, sample_rate, threshold_db=-18.0, ratio=3.0, attack_ms=8.0,
                  release_ms=120.0, makeup_db=0.0):
         self.sample_rate = sample_rate
@@ -294,29 +368,43 @@ class Compressor:
         self.makeup_db = makeup_db
         self._env = 1e-6
 
+    def _follow(self, rect, env0, atk, rel):
+        """Envelope for one chunk (float64 in, float64 out)."""
+        env = np.full(len(rect), env0)
+        prev = env
+        for _ in range(self.REFINE + 1):
+            c = np.where(rect > prev, atk, rel)
+            p = np.cumprod(c)
+            env = p * (env0 + np.cumsum((1.0 - c) * rect / p))
+            prev = np.empty_like(env)
+            prev[0] = env0
+            prev[1:] = env[:-1]
+        return env
+
     def process(self, x):
         if not self.enabled:
             return x
         sr = self.sample_rate
-        atk = np.exp(-1.0 / (0.001 * self.attack_ms * sr + 1))
-        rel = np.exp(-1.0 / (0.001 * self.release_ms * sr + 1))
+        atk = np.exp(-1.0 / (0.001 * max(self.attack_ms, 0.0) * sr + 1))
+        rel = np.exp(-1.0 / (0.001 * max(self.release_ms, 0.0) * sr + 1))
+        rect = np.abs(x).astype(np.float64)
+        n = len(rect)
+        if n <= self.CHUNK:
+            env_arr = self._follow(rect, self._env, atk, rel)
+        else:
+            env_arr = np.empty(n, dtype=np.float64)
+            e = self._env
+            for s in range(0, n, self.CHUNK):
+                seg = self._follow(rect[s:s + self.CHUNK], e, atk, rel)
+                env_arr[s:s + len(seg)] = seg
+                e = float(seg[-1])
+        self._env = float(env_arr[-1])
         thresh = 10 ** (self.threshold_db / 20.0)
         makeup = 10 ** (self.makeup_db / 20.0)
-        out = np.empty_like(x)
-        env = self._env
-        for i in range(len(x)):
-            rect = abs(x[i])
-            coeff = atk if rect > env else rel
-            env = coeff * env + (1 - coeff) * rect
-            if env > thresh and env > 1e-9:
-                over_db = 20 * np.log10(env / thresh)
-                reduction_db = over_db * (1 - 1.0 / self.ratio)
-                gain = 10 ** (-reduction_db / 20.0)
-            else:
-                gain = 1.0
-            out[i] = x[i] * gain * makeup
-        self._env = env
-        return out.astype(np.float32)
+        k = 1.0 - 1.0 / max(self.ratio, 1.0)       # 0 .. 1  (ratio < 1 would expand)
+        over = np.maximum(env_arr, thresh) / thresh
+        gain = np.where(env_arr > 1e-9, over ** (-k), 1.0)
+        return (x * (gain * makeup)).astype(np.float32)
 
     def to_dict(self):
         return {
@@ -380,3 +468,43 @@ class EffectsChain:
             self.delay.from_dict(d["delay"])
         if "reverb" in d:
             self.reverb.from_dict(d["reverb"])
+
+
+# --------------------------------------------------------------------------- #
+# Quick benchmark (used by tools/dsp_bench.py and the FX dialog cost labels)
+# --------------------------------------------------------------------------- #
+def benchmark_costs(sample_rate=48000, block=64, reps=300):
+    """Cost of each effect (and of the whole chain with everything on) as a
+    percent of one audio block's duration. Takes well under a second."""
+    import time
+    rs = np.random.RandomState(0)
+    x = (0.3 * rs.randn(block)).astype(np.float32)
+    budget = block / float(sample_rate)
+
+    def cost(chain):
+        for _ in range(20):                       # warm-up
+            chain.process(x)
+        best = float("inf")
+        for _ in range(3):                        # best of 3 rejects OS hiccups
+            t0 = time.perf_counter()
+            for _ in range(reps):
+                chain.process(x)
+            best = min(best, (time.perf_counter() - t0) / reps)
+        return 100.0 * best / budget
+
+    def chain_with(**on):
+        c = EffectsChain(sample_rate)
+        for name in on:
+            if name == "eq":
+                for b in c.eq.bands:
+                    b.set_gain(3.0)
+            else:
+                getattr(c, name).enabled = True
+        return c
+
+    out = {}
+    for label, key in (("EQ (5 band)", "eq"), ("Compressor", "compressor"),
+                       ("Distortion", "distortion"), ("Delay", "delay"), ("Reverb", "reverb")):
+        out[label] = cost(chain_with(**{key: True}))
+    out["ALL (chain)"] = cost(chain_with(eq=1, compressor=1, distortion=1, delay=1, reverb=1))
+    return out

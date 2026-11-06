@@ -130,3 +130,15 @@ project_io.py            save/load .llproj, offline mixdown, WAV/MP3 export
   `main.py`/`app.py` if that happens.
 - Recording and a track's own "LOOP CLIP" are mutually exclusive at the
   same time by design — record first, then flip LOOP CLIP on afterward.
+
+
+## Running the tests (no sound card needed)
+
+    python -m unittest discover -s tests -t . -v
+
+or, if you installed pytest (`pip install -r requirements-dev.txt`):
+
+    python -m pytest -q
+
+Save/load tests are skipped automatically if `soundfile` is not installed.
+`tools/golden.py` writes the DSP reference file used by `tests/test_golden.py`.

@@ -1,5 +1,79 @@
 # Changelog
 
+## Phase 6 - Debug Center and logging
+- New `debug_log.py` (pure Python): levels DEBUG/INFO/WARN/ERROR/CRIT, ring buffer (last 2,000 lines), rotating file `logs/looper.log`, `log_rt()` for the audio callback (only counts; the GUI turns counts into lines), debug report builder, global exception handler, test-signal generator.
+- New `debug_center.py`: panel [4] is now a DEBUG CENTER with tabs Log (level filter + search, coloured), Engine (live values), Devices (inventory + Rescan), Tracks (length, offset, effects on, estimated CPU).
+- COPY DEBUG REPORT: clipboard + `logs/report_<time>.txt` (versions, settings, engine, telemetry, calibration, devices, last 100 log lines).
+- Errors in the GUI or in threads are written to the log with traceback and shown as a short message; the app keeps running.
+- F12 shows a test signal bar (sine 440 Hz / noise, level 0.1) that plays instead of the looper mix, no cable needed. It stops on UNMOUNT.
+- `app.log()` keeps its signature; every line now also goes to the file. Audio callback counts PortAudio status flags via `log_rt`.
+- tests/test_phase6.py (16 tests).
+
+## Phase 5 - in-app latency calibration
+- New `latency_core.py`: chirp, analysis and verdict code moved out of `latency_lab.py` (CLI now imports it: one copy).
+- `AudioEngine.run_calibration()`, `set_calibration()`, `measured_rtt_ms()`; log lines `[CALIB] ...`.
+- Panel [1]: CALIBRATE LATENCY button + result card (RTT, jitter, level dBFS, status OK / TOO QUIET / CLIPPING / NO SIGNAL).
+- Good result is saved in settings.json (`calibration`), fills Record offset and `engine.record_latency_samples`.
+- Status line: `RTT x ms (measured)` in blue when calibrated for the running mode, else grey `(reported, not measured)`.
+- tests/test_phase5.py (14 tests). 4a status-text test updated for the new label.
+
+## v1.2-dev — Phase 4b (audio settings panel + settings.json)
+
+- New panel [1] `audio_settings_panel.py`: Driver, Exclusive/Shared, sample rate (44100/48000), block size (32-512), input/output lists filtered by the chosen driver, **Record offset (ms)**, **AUTO (recommended)** button (WASAPI exclusive 48000 / 64 + Windows default devices), MOUNT button. Exclusive is only offered on WASAPI. The sample-rate box is locked while tracks exist.
+- Changing a setting while mounted asks "unmount and mount again now?"; "No" puts the old value back. Changing only the record offset never asks.
+- Record offset (ms) is converted to samples when you press RECORD and feeds `engine.record_latency_samples` (log: `[LOOPER] Record offset compensated by ... ms`).
+- New `settings_store.py` (pure Python): `settings.json` next to `main.py` stores driver, mode, rate, block, record offset and the device NAMES (ids change between boots). Missing or broken files and bad values are ignored per key. Saved on mount, on a settings change and on close; used to preselect everything at start.
+- Project files get an `audio` section (`sample_rate`, `block_size`). Old files load with defaults. Loading a project while unmounted switches the engine rate to the project's rate.
+- Tests: `tests/test_phase4b.py` (21 tests, 4 of them a real-Tk smoke test that is skipped where Tk is missing). Total 107.
+
+## v1.2-dev — Phase 4a (telemetry + status line + load graph)
+
+- New `telemetry.py`: the audio callback times itself (`time.perf_counter`) and stores last / average / worst callback time, a 100-block history, and counters for xruns (input/output underflow/overflow flags from PortAudio) and overruns (callback slower than the block). Plain numbers only, read by the GUI without a lock.
+- The callback no longer writes a log line for stream status (it only counts); the GUI logs at most one `[AUDIO] N dropout(s) ...` line per 150 ms tick.
+- `engine.cpu_load()` (our measure: callback time / block time) and `engine.pa_cpu_load()` (PortAudio's own figure).
+- Status line under the meters: `WASAPI EXCL 48000/64 | RTT 15.2 ms (reported) | CPU 12% | xruns 0 | peak 0.42`. It turns red above 70 % CPU or when the output peak is 0.85+. RTT stays labelled "reported" until Phase 5 measures it.
+- New LOAD graph (beside the meters): one bar per block, full height = 150 % of block time, red line = 100 %, bars above 70 % are red.
+- Tests: `tests/test_phase4a.py` (13 tests). Total 86.
+- Still to do in Phase 4b: audio settings panel, `settings.json`, `audio` section in project files, record-offset field.
+
+## v1.2-dev — Phase 3 (DSP vectorization)
+
+- `Delay`: slice reads/writes on the circular buffer, no per-sample loop (chunked only if the delay is shorter than the block). Output identical to v1.1.
+- `Reverb`: every comb and all-pass line is processed with slices (blocks longer than the shortest line, 81 samples, are split into chunks); the damping low-pass uses `scipy.signal.lfilter` with carried state. Output matches v1.1 to about -145 dBFS.
+- `Reverb.set_room_size()` and `from_dict()` no longer rebuild or zero the buffers (fixes the click when moving the slider and a cut tail). They change a float and set a flag; the audio thread applies the new comb feedback at the start of its next block. `Reverb.reset()` is the only way to clear a tail.
+- `Compressor`: same envelope maths, solved per block with `cumprod`/`cumsum` (attack/release choice estimated, then refined twice) and vectorized gain. Matches v1.1 exactly on the golden test.
+- Safety clamps: delay feedback max 0.98, reverb damping/room size 0..1, compressor ratio at least 1. Extreme settings no longer give NaN/inf.
+- Master bus keeps two chains (L and R); with vectorized effects the extra cost is small.
+- `effects.benchmark_costs()` + new `tools/dsp_bench.py`; FX dialog shows a "CPU cost" line on every tab.
+- Whole chain, all effects on, block 64: about 9.6% of block time (was about 87%). Measured in the build sandbox, re-check on your PC.
+- Tests: `tests/test_phase3.py` (11 tests), `tests/reference_dsp.py` (the old v1.1 loops, tests only). Total 73 tests.
+
+## v1.2-dev — Phase 2 (callback safety + recording compensation)
+
+- Audio callback no longer takes `engine.lock`. It reads one immutable tuple of tracks (`_tracks_view`); add/remove/load swap that tuple. `engine.tracks` still works (returns a list copy; assigning a list swaps the snapshot).
+- Recording buffer is pre-allocated (5 min) when RECORD starts; stopping a take trims it (no `np.concatenate`). `engine.housekeeping()` (called by the UI timer) enlarges it by doubling off the audio thread; the callback only grows it as a last resort, losing no audio.
+- Callback scratch arrays (`mix_l`, `mix_r`, input copy) are allocated once per block size.
+- New `engine.record_latency_samples`: new takes are anchored `latency` samples earlier on the timeline (head trimmed if that is before time 0). Log: `[LOOPER] Record offset compensated by 8.2 ms`. Phase 4 adds the field to type it in, Phase 5 fills it from calibration.
+- Delay/reverb tails keep ringing when a clip's audio ends or goes silent (`track.tail_samples_left`).
+- Tests: `tests/test_phase2.py` (11 tests: lock not needed, 10,000-block stress with UI calls from a second thread, recording buffer, compensation, tails).
+
+## v1.2-dev — Phase 1 (exclusive-mode engine)
+
+- New `stream_config.py`: `StreamConfig` and the fallback ladder (exclusive at chosen rate -> exclusive at other rate -> shared 48000 -> clear error).
+- `AudioEngine.open_stream(in, out, cfg=None)` now opens WASAPI exclusive (`latency="low"`, mono in / stereo out) and logs every step, e.g. `[AUDIO] Trying exclusive 48000/64 ... OK`.
+- Exclusive needs both devices on WASAPI; this is checked first and explained in the log.
+- Engine sample rate only changes when no tracks exist; master FX are rebuilt at the new rate.
+- `engine.mode_name` / `engine.active_config` added; status bar shows the mode. Default block size is now 64.
+- App preselects the WASAPI default devices.
+- Tests: `tests/test_stream_ladder.py` (13 tests, mocked sounddevice).
+
+## v1.2-dev — Phase 0 (test safety net)
+
+- Added `tests/` (38 tests): recording, playback, pan/gain/mute/solo, loop wrap, offline render vs live callback, project save/load, effects behaviour, golden DSP comparison.
+- Added `tests/fake_stream.py` to drive the audio callback with no sound card, and `tests/_stubs.py` to run without PortAudio.
+- Added `tools/golden.py` and `tests/golden/baseline_dsp.npz` (reference output of the v1.1 effects).
+- No application code changed.
+
 ## v1.1 — Production / UX pass
 
 ### Bugs fixed (confirmed with automated regression tests, see below)

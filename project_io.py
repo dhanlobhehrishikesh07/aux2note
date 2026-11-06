@@ -32,6 +32,7 @@ def save_project(path, engine):
         data = {
             "version": PROJECT_VERSION,
             "sample_rate": engine.sample_rate,
+            "audio": {"sample_rate": engine.sample_rate, "block_size": engine.block_size},
             "loop_enabled": engine.loop_enabled,
             "loop_start": engine.loop_start,
             "loop_end": engine.loop_end,
@@ -88,6 +89,13 @@ def load_project(path, sample_rate_hint=48000):
         "record_with_output_enabled": data.get("record_with_output_enabled", False),
         "monitor_gain": data.get("monitor_gain", 1.0),
         "sample_rate": sr,
+        # Phase 4b: old files have no "audio" section -> rate from the file,
+        # block size left to the user's current setting ("present" False).
+        "audio": {
+            "sample_rate": (data.get("audio") or {}).get("sample_rate", sr),
+            "block_size": (data.get("audio") or {}).get("block_size", 64),
+            "present": isinstance(data.get("audio"), dict),
+        },
     }
     return tracks, transport
 

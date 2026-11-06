@@ -14,6 +14,7 @@ switch an effect off again without losing its settings.
 
 import tkinter as tk
 from tkinter import ttk
+from effects import benchmark_costs
 
 
 class FxDialog(tk.Toplevel):
@@ -34,6 +35,11 @@ class FxDialog(tk.Toplevel):
         self._key = key if key is not None else track
         FxDialog._open_dialogs[self._key] = self
         self.protocol("WM_DELETE_WINDOW", self._on_close)
+
+        try:    # quick benchmark, well under 0.2 s
+            self._costs = benchmark_costs(self.track.effects.sample_rate, 64, reps=40)
+        except Exception:
+            self._costs = {}
 
         nb = ttk.Notebook(self)
         nb.pack(fill="both", expand=True, padx=8, pady=8)
@@ -111,9 +117,19 @@ class FxDialog(tk.Toplevel):
             row=row, column=col, sticky="e", padx=6, pady=(10, 4))
 
     # ------------------------------------------------------------------ #
+    def _cost_label(self, frame, key):
+        """Small grey 'CPU cost' line at the bottom of an effect tab."""
+        pct = self._costs.get(key)
+        if pct is None:
+            return
+        tk.Label(frame, text=f"CPU cost: about {pct:.1f}% of one audio block (block 64)",
+                 bg="#121212", fg="#666666", font=("Segoe UI", 8)
+                 ).grid(row=9, column=0, columnspan=2, sticky="w", padx=6, pady=(14, 2))
+
     def _build_eq_tab(self, nb):
         frame = tk.Frame(nb, bg="#121212")
         nb.add(frame, text="Equalizer")
+        self._cost_label(frame, "EQ (5 band)")
 
         eq = self.track.effects.eq
         eq_var = self._check(frame, "EQ Enabled", lambda: eq.enabled, lambda v: setattr(eq, "enabled", v), row=0)
@@ -134,6 +150,7 @@ class FxDialog(tk.Toplevel):
     def _build_comp_tab(self, nb):
         frame = tk.Frame(nb, bg="#121212")
         nb.add(frame, text="Compressor")
+        self._cost_label(frame, "Compressor")
         c = self.track.effects.compressor
         c_var = self._check(frame, "Compressor Enabled", lambda: c.enabled, lambda v: setattr(c, "enabled", v), row=0)
         self._slider(frame, "Threshold (dB)", -60.0, 0.0, lambda: c.threshold_db,
@@ -155,6 +172,7 @@ class FxDialog(tk.Toplevel):
     def _build_dist_tab(self, nb):
         frame = tk.Frame(nb, bg="#121212")
         nb.add(frame, text="Distortion")
+        self._cost_label(frame, "Distortion")
         d = self.track.effects.distortion
         d_var = self._check(frame, "Distortion Enabled", lambda: d.enabled, lambda v: setattr(d, "enabled", v), row=0)
         self._slider(frame, "Drive", 0.0, 1.0, lambda: d.drive, lambda v: setattr(d, "drive", v),
@@ -170,6 +188,7 @@ class FxDialog(tk.Toplevel):
     def _build_delay_tab(self, nb):
         frame = tk.Frame(nb, bg="#121212")
         nb.add(frame, text="Delay / Echo")
+        self._cost_label(frame, "Delay")
         dl = self.track.effects.delay
         dl_var = self._check(frame, "Delay Enabled", lambda: dl.enabled, lambda v: setattr(dl, "enabled", v), row=0)
         self._slider(frame, "Time (sec)", 0.02, 2.0, lambda: dl.time_sec,
@@ -187,6 +206,7 @@ class FxDialog(tk.Toplevel):
     def _build_reverb_tab(self, nb):
         frame = tk.Frame(nb, bg="#121212")
         nb.add(frame, text="Reverb")
+        self._cost_label(frame, "Reverb")
         rv = self.track.effects.reverb
         rv_var = self._check(frame, "Reverb Enabled", lambda: rv.enabled, lambda v: setattr(rv, "enabled", v), row=0)
         self._slider(frame, "Room Size", 0.0, 1.0, lambda: rv.room_size, rv.set_room_size,

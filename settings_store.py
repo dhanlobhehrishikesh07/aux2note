@@ -1,0 +1,178 @@
+"""
+settings_store.py  (Live Looper Pro v2.0, Phase 4b)
+
+Pure Python (no Tk, no sounddevice): everything the audio settings panel
+decides, so it can be tested without a window or a sound card.
+
+  * settings.json  load / save (a missing or broken file is ignored)
+  * device-list helpers (filter by driver, pick defaults, parse "ID 3: ...")
+  * build_config(): panel choices -> StreamConfig
+"""
+
+import json
+import os
+from dataclasses import replace
+
+from stream_config import StreamConfig, WASAPI_NAME, SUPPORTED_RATES
+
+BLOCK_SIZES = (32, 64, 128, 256, 512)
+MAX_OFFSET_MS = 500.0
+
+DEFAULT_SETTINGS = {
+    "driver": WASAPI_NAME,
+    "exclusive": True,
+    "sample_rate": 48000,
+    "block_size": 64,
+    "record_offset_ms": 0.0,
+    "in_device": "",     # device NAME (ids change between boots)
+    "out_device": "",
+    "calibration": None,  # {"rtt_ms": float, "key": "WASAPI EXCL 48000/64"} or None
+}
+
+
+def default_settings_path():
+    return os.path.join(os.path.dirname(os.path.abspath(__file__)), "settings.json")
+
+
+# --------------------------------------------------------------------------- #
+# settings.json
+# --------------------------------------------------------------------------- #
+def sanitize(data):
+    """Return a complete, valid settings dict. Anything wrong falls back to
+    the default for that key; unknown keys are dropped."""
+    out = dict(DEFAULT_SETTINGS)
+    if not isinstance(data, dict):
+        return out
+    d = data
+    if isinstance(d.get("driver"), str) and d["driver"]:
+        out["driver"] = d["driver"]
+    if isinstance(d.get("exclusive"), bool):
+        out["exclusive"] = d["exclusive"]
+    if d.get("sample_rate") in SUPPORTED_RATES and not isinstance(d.get("sample_rate"), bool):
+        out["sample_rate"] = d["sample_rate"]
+    if d.get("block_size") in BLOCK_SIZES and not isinstance(d.get("block_size"), bool):
+        out["block_size"] = d["block_size"]
+    off = d.get("record_offset_ms")
+    if isinstance(off, (int, float)) and not isinstance(off, bool) and 0.0 <= off <= MAX_OFFSET_MS:
+        out["record_offset_ms"] = float(off)
+    for k in ("in_device", "out_device"):
+        if isinstance(d.get(k), str):
+            out[k] = d[k]
+    c = d.get("calibration")
+    if (isinstance(c, dict) and isinstance(c.get("key"), str) and c["key"]
+            and isinstance(c.get("rtt_ms"), (int, float)) and not isinstance(c.get("rtt_ms"), bool)
+            and 0.0 < c["rtt_ms"] <= MAX_OFFSET_MS):
+        out["calibration"] = {"rtt_ms": float(c["rtt_ms"]), "key": c["key"]}
+    return out
+
+
+def load_settings(path=None):
+    path = path or default_settings_path()
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            return sanitize(json.load(f))
+    except Exception:
+        return dict(DEFAULT_SETTINGS)
+
+
+def save_settings(settings, path=None):
+    """Returns True on success. Never raises (settings are best-effort)."""
+    path = path or default_settings_path()
+    try:
+        tmp = path + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(sanitize(settings), f, indent=2)
+        os.replace(tmp, path)
+        return True
+    except Exception:
+        return False
+
+
+# --------------------------------------------------------------------------- #
+# Device lists. Entries are (id, label) with label "ID 3: Name  [Driver]".
+# --------------------------------------------------------------------------- #
+def driver_of(label):
+    return label.rsplit("[", 1)[-1].rstrip("] ").strip() if "[" in label else ""
+
+
+def name_of(label):
+    """'ID 3: Speakers (Realtek)  [Windows WASAPI]' -> 'Speakers (Realtek)'"""
+    body = label.split(":", 1)[1] if ":" in label else label
+    if "[" in body:
+        body = body.rsplit("[", 1)[0]
+    return body.strip()
+
+
+def parse_device_id(label):
+    return int(label.split(":")[0].split(" ")[1])
+
+
+def driver_names(entries):
+    seen = []
+    for _, label in entries:
+        d = driver_of(label)
+        if d and d not in seen:
+            seen.append(d)
+    return seen
+
+
+def filter_by_driver(entries, driver):
+    return [(i, l) for i, l in entries if driver_of(l) == driver]
+
+
+def preferred_index(entries, rows, default_key):
+    """Index of the entry to preselect: the Windows default device if it is
+    in the list, else a device with the same name as the default, else 0."""
+    default_ids = {r["id"] for r in rows if r.get(default_key)}
+    for i, (dev_id, _) in enumerate(entries):
+        if dev_id in default_ids:
+            return i
+    names = {r["name"] for r in rows if r["id"] in default_ids}
+    for i, (_, label) in enumerate(entries):
+        if name_of(label) in names:
+            return i
+    return 0
+
+
+def index_by_name(entries, name):
+    """Index of the entry whose device name matches `name`, or None."""
+    if not name:
+        return None
+    for i, (_, label) in enumerate(entries):
+        if name_of(label) == name:
+            return i
+    return None
+
+
+# --------------------------------------------------------------------------- #
+# Panel choices -> StreamConfig / samples
+# --------------------------------------------------------------------------- #
+def is_wasapi(driver):
+    return driver == WASAPI_NAME
+
+
+def build_config(driver, exclusive, rate, block, in_id, out_id):
+    """Exclusive only exists on WASAPI; on any other driver it is forced off."""
+    return StreamConfig(api=driver, exclusive=bool(exclusive) and is_wasapi(driver),
+                        sample_rate=int(rate), block_size=int(block),
+                        in_device=in_id, out_device=out_id)
+
+
+def parse_offset_ms(text):
+    """Text from the entry box -> ms (0..500). Bad text -> None."""
+    try:
+        v = float(str(text).strip().replace(",", "."))
+    except ValueError:
+        return None
+    if v != v or v < 0.0 or v > MAX_OFFSET_MS:
+        return None
+    return v
+
+
+def ms_to_samples(ms, sample_rate):
+    return max(0, int(round(ms * sample_rate / 1000.0)))
+
+
+def auto_choice():
+    """The AUTO (recommended) button: WASAPI exclusive 48000 / 64."""
+    return dict(driver=WASAPI_NAME, exclusive=True, sample_rate=48000, block_size=64)

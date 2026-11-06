@@ -1,5 +1,11 @@
 # Change log (reconstructed from saved folders)
 
+## M04
+
+Phases up to 6: debug centre, logging, in-app latency calibration and saved audio settings.
+
+[Details](versions/M04.md)
+
 ## M03
 
 Adds a latency lab tool. No notes were added, so this comes from the code.

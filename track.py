@@ -18,6 +18,7 @@ TRACK_COLORS = ["#00FF66", "#00CFFF", "#FF9900", "#FF3388", "#B266FF", "#FFEE33"
 
 class Track:
     _color_cycle = 0
+    REC_INITIAL_SECONDS = 300      # 5 minutes allocated when recording starts
 
     def __init__(self, name, sample_rate):
         self.id = uuid.uuid4().hex[:8]
@@ -40,7 +41,10 @@ class Track:
 
         self.effects = EffectsChain(sample_rate)
 
-        self._rec_chunks = []
+        self._rec_buf = np.zeros(0, dtype=np.float32)   # pre-allocated take buffer
+        self._rec_pos = 0
+        self._rec_skip = 0          # head samples to drop (latency compensation before time 0)
+        self.tail_samples_left = 0  # delay/reverb tail still ringing (audio thread)
         self.peaks_cache = None     # (num_px, min, max) cache for waveform drawing
 
     # ------------------------------------------------------------------ #
@@ -60,23 +64,84 @@ class Track:
     # ------------------------------------------------------------------ #
     # Recording
     # ------------------------------------------------------------------ #
-    def start_recording(self, at_sample):
-        """Begin a brand new recording for this track, anchored at at_sample
-        on the shared timeline (this becomes the track's new offset)."""
+    def start_recording(self, at_sample, latency_samples=0):
+        """Begin a brand new recording for this track.
+
+        at_sample is the playhead position when RECORD was pressed.
+        latency_samples is the measured round-trip delay: the sound that
+        arrives at the input now was played that long ago, so the take is
+        anchored EARLIER on the timeline (offset = at_sample - latency).
+        If that would be before time 0, the head of the take is trimmed
+        instead (see feed_recording).
+
+        The whole recording buffer is allocated HERE (UI thread), so the
+        audio callback never allocates or concatenates."""
+        latency_samples = max(0, int(latency_samples))
+        offset = int(at_sample) - latency_samples
+        self._rec_skip = 0
+        if offset < 0:
+            self._rec_skip = -offset
+            offset = 0
         self.buffer = np.zeros(0, dtype=np.float32)
-        self.offset = at_sample
-        self._rec_chunks = []
-        self.recording = True
+        self.offset = offset
+        self._rec_buf = np.zeros(int(self.sample_rate * self.REC_INITIAL_SECONDS), dtype=np.float32)
+        self._rec_pos = 0
         self.peaks_cache = None
+        self.recording = True      # set last: the callback may see it at once
 
     def feed_recording(self, block):
-        self._rec_chunks.append(block.copy())
+        """Called from the audio thread. Copies into the pre-allocated
+        buffer; no allocation unless the buffer is completely full (the UI
+        normally enlarges it earlier through ensure_capacity)."""
+        if self._rec_skip:
+            k = min(self._rec_skip, len(block))
+            self._rec_skip -= k
+            block = block[k:]
+        n = len(block)
+        if n == 0:
+            return
+        buf = self._rec_buf
+        pos = self._rec_pos
+        end = pos + n
+        if end > len(buf):                       # last-resort emergency growth
+            self._grow(max(end, len(buf) * 2))
+            buf = self._rec_buf
+        buf[pos:end] = block
+        self._rec_pos = end
+
+    def _grow(self, new_len):
+        old = self._rec_buf
+        new = np.zeros(int(new_len), dtype=np.float32)
+        pos0 = self._rec_pos
+        new[:pos0] = old[:pos0]
+        self._rec_buf = new
+        # the audio thread may have written a block into `old` meanwhile
+        pos1 = self._rec_pos
+        if pos1 > pos0:
+            new[pos0:pos1] = old[pos0:pos1]
+
+    def ensure_capacity(self, seconds_ahead=60.0):
+        """UI-thread housekeeping: keep at least `seconds_ahead` of free
+        space by doubling the buffer, so the audio thread never has to."""
+        if not self.recording:
+            return False
+        free = len(self._rec_buf) - self._rec_pos
+        if free < self.sample_rate * seconds_ahead:
+            self._grow(len(self._rec_buf) * 2)
+            return True
+        return False
 
     def stop_recording(self):
+        """Commit the take: trim the pre-allocated buffer, no concatenate."""
         self.recording = False
-        if self._rec_chunks:
-            self.buffer = np.concatenate(self._rec_chunks).astype(np.float32)
-        self._rec_chunks = []
+        pos = self._rec_pos
+        if pos > 0:
+            if pos * 2 >= len(self._rec_buf):
+                self.buffer = self._rec_buf[:pos]          # cheap view
+            else:
+                self.buffer = self._rec_buf[:pos].copy()   # release the big block
+        self._rec_buf = np.zeros(0, dtype=np.float32)
+        self._rec_pos = 0
         self.peaks_cache = None
 
     # ------------------------------------------------------------------ #

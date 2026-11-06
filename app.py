@@ -12,7 +12,7 @@ Layout:
       mute / solo / loop / FX / vol / pan - always visible) next to a
       timeline area that scrolls both ways, topped by a ruler that stays in
       sync with it (click the ruler to seek).
-  [4] Diagnostic log console.
+  [4] Debug Center (log, engine, devices, tracks, report, F12 test signal).
 
 Keyboard shortcuts (ignored while typing in a text field):
   Space  - Play / Stop
@@ -21,15 +21,20 @@ Keyboard shortcuts (ignored while typing in a text field):
 """
 
 import os
-import queue
 import threading
 import tkinter as tk
 from tkinter import ttk, filedialog, messagebox
 
 from audio_engine import AudioEngine
+from audio_settings_panel import AudioSettingsPanel
+import settings_store
+from telemetry import format_status, rtt_text, short_mode, load_color, WARN_LOAD
+import latency_core
 from track import Track
 from waveform_widget import TimelineView, TimelineRuler, TrackStrip, CONTROL_COL_WIDTH
 from fx_dialog import FxDialog, MasterFxDialog
+import debug_log
+from debug_center import DebugCenter
 import project_io
 
 TIMELINE_WIDTH_PX = 3000
@@ -42,21 +47,33 @@ class LiveLooperApp:
         self.root.geometry("1180x900")
         self.root.configure(bg="#121212")
 
-        self.engine = AudioEngine(sample_rate=48000, block_size=256, log=self.log)
+        self.dlog = debug_log.DebugLog()
+        debug_log.install_exception_hooks(self.dlog, root, notify=self._notify_error)
+        self._device_rows = []
+        self._fx_cost = None
+        self.settings = settings_store.load_settings()
+        self._applied_settings = dict(self.settings)
+        self.engine = AudioEngine(sample_rate=self.settings["sample_rate"],
+                                  block_size=self.settings["block_size"], log=self.log)
         self.view = TimelineView(px_per_sec=80.0)
         self.track_strips = {}
         self.current_project_path = None
         self.export_in_progress = False
+        self._last_xruns = 0
+        self._last_overruns = 0
 
-        self.log_queue = queue.Queue()
+        self.engine.debug_rt = self.dlog
 
         self.setup_styles()
         self.build_ui()
+        self._draw_load_graph(None)
         self.bind_shortcuts()
 
         self.root.after(30, self.process_logs)
         self.root.after(60, self.tick_playhead)
         self.root.after(150, self.update_telemetry)
+        self.root.after(500, self._refresh_debug_tab)
+        self.root.bind("<F12>", lambda e: self.debug_center.toggle_test_bar())
 
         self.refresh_devices()
 
@@ -122,23 +139,30 @@ class LiveLooperApp:
 
     # ------------------------------------------------------------------ #
     def _build_hardware_panel(self):
-        hw = ttk.LabelFrame(self.root, text=" [1] HARDWARE ROUTING (INPUT / OUTPUT) ", padding=12)
-        hw.grid(row=1, column=0, padx=16, pady=8, sticky="ew")
-        hw.columnconfigure((0, 1), weight=1)
+        self.audio_panel = AudioSettingsPanel(self.root, on_mount=self.toggle_engine,
+                                              on_change=self._on_settings_changed, log=self.log,
+                                              on_calibrate=self.calibrate_latency)
+        self.audio_panel.grid(row=1, column=0, padx=16, pady=8, sticky="ew")
+        self.mount_btn = self.audio_panel.mount_btn
 
-        ttk.Label(hw, text="Input Device:").grid(row=0, column=0, sticky="w")
-        self.in_var = tk.StringVar()
-        self.in_combo = ttk.Combobox(hw, textvariable=self.in_var, state="readonly")
-        self.in_combo.grid(row=1, column=0, sticky="ew", padx=(0, 6))
-
-        ttk.Label(hw, text="Output Device:").grid(row=0, column=1, sticky="w")
-        self.out_var = tk.StringVar()
-        self.out_combo = ttk.Combobox(hw, textvariable=self.out_var, state="readonly")
-        self.out_combo.grid(row=1, column=1, sticky="ew", padx=(6, 0))
-
-        self.mount_btn = ttk.Button(hw, text="MOUNT AUDIO ENGINE", style="Action.TButton",
-                                     command=self.toggle_engine)
-        self.mount_btn.grid(row=2, column=0, columnspan=2, sticky="ew", pady=(8, 0))
+    def _on_settings_changed(self):
+        """Called when the user changes any audio setting."""
+        new = self.audio_panel.get_settings()
+        if self.engine.is_active:
+            old = self._applied_settings
+            keys = [k for k in new if k not in ("record_offset_ms", "calibration")]
+            if any(new[k] != old.get(k) for k in keys):
+                if messagebox.askyesno(
+                        "Change audio settings",
+                        "The audio engine is running. Unmount and mount again with the "
+                        "new settings now?"):
+                    self._unmount()
+                    self._mount()
+                else:
+                    self.audio_panel.apply_settings(old)
+                return
+        self.settings = new
+        settings_store.save_settings(new)
 
     # ------------------------------------------------------------------ #
     def _build_transport_bar(self):
@@ -225,6 +249,15 @@ class LiveLooperApp:
         tk.Label(meter_row, text="OUT", bg="#121212", fg="#888888", font=("Consolas", 8)).pack(side="left")
         self.out_meter = tk.Canvas(meter_row, width=160, height=10, bg="#0A0A0A", highlightthickness=0)
         self.out_meter.pack(side="left", padx=4)
+        tk.Label(meter_row, text="LOAD", bg="#121212", fg="#888888", font=("Consolas", 8)).pack(side="left", padx=(12, 0))
+        self.load_graph = tk.Canvas(meter_row, width=200, height=24, bg="#0A0A0A", highlightthickness=0)
+        self.load_graph.pack(side="left", padx=4)
+        self.stats_lbl = tk.Label(meter_row, text="engine not mounted", bg="#121212", fg="#666666",
+                                   font=("Consolas", 9))
+        self.stats_lbl.pack(side="left", padx=10)
+        self.rtt_lbl = tk.Label(meter_row, text="", bg="#121212", fg="#888888",
+                                font=("Consolas", 10, "bold"))
+        self.rtt_lbl.pack(side="left", padx=10)
         self.track_count_lbl = tk.Label(meter_row, text="0 tracks", bg="#121212", fg="#666666",
                                          font=("Consolas", 8))
         self.track_count_lbl.pack(side="right", padx=8)
@@ -363,34 +396,80 @@ class LiveLooperApp:
 
     # ------------------------------------------------------------------ #
     def _build_log_panel(self):
-        diag = ttk.LabelFrame(self.root, text=" [4] DIAGNOSTIC LOG ", padding=8)
-        diag.grid(row=4, column=0, padx=16, pady=8, sticky="ew")
-        diag.columnconfigure(0, weight=1)
-        self.console = tk.Text(diag, height=7, bg="#0A0A0A", fg="#00FF66",
-                                insertbackground="white", font=("Consolas", 9))
-        self.console.grid(row=0, column=0, sticky="ew")
-        self.console.configure(state="disabled")
+        self.debug_center = DebugCenter(
+            self.root, self.dlog, self.engine,
+            get_settings=lambda: self.audio_panel.get_settings(),
+            get_device_rows=lambda: self._device_rows,
+            on_rescan=self._rescan_devices, cost_provider=self._get_fx_cost)
+        self.debug_center.grid(row=4, column=0, padx=16, pady=8, sticky="ew")
+        self.console = self.debug_center.console
 
     # ------------------------------------------------------------------ #
-    # Logging
+    # Logging (every line goes to the ring buffer + logs/looper.log at once)
     # ------------------------------------------------------------------ #
     def log(self, text, prefix="INFO"):
-        self.log_queue.put(f"[{prefix}] {text}")
+        self.dlog.add(text, prefix)
 
     def process_logs(self):
-        while not self.log_queue.empty():
-            msg = self.log_queue.get()
-            self.console.configure(state="normal")
-            self.console.insert(tk.END, msg + "\n")
-            self.console.see(tk.END)
-            self.console.configure(state="disabled")
+        self.debug_center.pump()
         if not self.export_in_progress and self.export_btn["state"] == "disabled":
             self.export_btn.config(state="normal", text="EXPORT MIX \u2193")
         self.root.after(30, self.process_logs)
 
+    def _refresh_debug_tab(self):
+        try:
+            self.debug_center.refresh()
+        finally:
+            self.root.after(500, self._refresh_debug_tab)
+
+    def _notify_error(self, title, msg):
+        try:
+            self.root.after(0, lambda: messagebox.showwarning(title, msg))
+        except Exception:
+            pass
+
+    def _get_fx_cost(self):
+        """Per-effect cost in % of a block (quick benchmark, done once)."""
+        if self._fx_cost is None:
+            try:
+                import effects
+                c = effects.benchmark_costs(self.engine.sample_rate, self.engine.block_size, reps=60)
+                names = {"EQ (5 band)": "eq", "Compressor": "compressor", "Distortion": "distortion",
+                         "Delay": "delay", "Reverb": "reverb"}
+                self._fx_cost = {names[k]: v for k, v in c.items() if k in names}
+            except Exception as e:
+                self.log(f"Cost benchmark failed: {e}", "WARN")
+                self._fx_cost = {}
+        return self._fx_cost
+
+    def _rescan_devices(self):
+        if self.engine.is_active:
+            self.log("Unmount the audio engine before rescanning devices.", "WARN")
+            return
+        self.refresh_devices()
+
     # ------------------------------------------------------------------ #
     # Hardware
     # ------------------------------------------------------------------ #
+    @staticmethod
+    def _preferred_index(entries, rows, default_key):
+        """Pick the dropdown entry to preselect: a WASAPI device (needed for
+        exclusive mode), preferring the Windows default device. Falls back
+        to the first entry."""
+        default_ids = {r["id"] for r in rows if r.get(default_key)}
+        wasapi = [i for i, (dev_id, label) in enumerate(entries) if "[Windows WASAPI]" in label]
+        for i in wasapi:
+            if entries[i][0] in default_ids:
+                return i
+        # the default device is often listed under MME/DirectSound: match by name
+        names = {r["name"] for r in rows if r["id"] in default_ids}
+        for i in wasapi:
+            dev_id = entries[i][0]
+            nm = next((r["name"] for r in rows if r["id"] == dev_id), None)
+            if nm in names:
+                return i
+        return wasapi[0] if wasapi else 0
+
     def refresh_devices(self):
         """Startup diagnostic: log every audio driver/device the OS exposes,
         then populate the input/output dropdowns from that same scan."""
@@ -399,6 +478,7 @@ class LiveLooperApp:
         self.log("=" * 78, "BOOT")
         try:
             rows, err = self.engine.probe_all_devices()
+            self._device_rows = rows or []
             if err:
                 self.log(f"Device probe error: {err}", "CRIT")
             for r in rows:
@@ -415,12 +495,7 @@ class LiveLooperApp:
             self.log("=" * 78, "BOOT")
 
             inputs, outputs = self.engine.list_devices()
-            self.in_combo["values"] = [label for _, label in inputs]
-            self.out_combo["values"] = [label for _, label in outputs]
-            if inputs:
-                self.in_combo.current(0)
-            if outputs:
-                self.out_combo.current(0)
+            self.audio_panel.set_devices(inputs, outputs, rows, saved=self.settings)
             if not inputs or not outputs:
                 self.log("No usable input/output device(s) found - the engine cannot mount "
                           "until at least one of each is available on this system.", "WARN")
@@ -437,20 +512,24 @@ class LiveLooperApp:
 
     def _mount(self):
         try:
-            in_sel = self.in_var.get()
-            out_sel = self.out_var.get()
-            if not in_sel or not out_sel:
+            cfg = self.audio_panel.get_config()
+            if cfg.in_device is None or cfg.out_device is None:
                 self.log("Select both an input and output device first.", "ERROR")
                 return
-            in_id = int(in_sel.split(":")[0].split(" ")[1])
-            out_id = int(out_sel.split(":")[0].split(" ")[1])
-            self.engine.open_stream(in_id, out_id)
-            self.mount_btn.config(text="UNMOUNT AUDIO ENGINE", style="Stop.TButton")
+            self.engine.open_stream(cfg.in_device, cfg.out_device, cfg)
+            self._last_xruns = self._last_overruns = 0
+            self.audio_panel.set_mounted(True)
+            self._restore_calibration()
+            self._applied_settings = self.audio_panel.get_settings()
+            self.settings = dict(self._applied_settings)
+            settings_store.save_settings(self.settings)
             self.play_btn.config(state="normal", text="\u25B6 PLAY", style="Action.TButton")
             self.rewind_btn.config(state="normal")
             self.rec_btn.config(state="normal")
-            self.status_lbl.config(text="ENGINE RUNNING (transport stopped)", fg="#00FF66")
-            self.log("Audio engine mounted and streaming. Press PLAY to start the transport.", "SUCCESS")
+            self.status_lbl.config(text="ENGINE RUNNING", fg="#00FF66")
+            self.log(f"Audio engine mounted ({self.engine.mode_name}). Press PLAY to start the transport.", "SUCCESS")
+            if self.engine.active_config is not None and self.engine.active_config.exclusive:
+                self.log("[AUDIO] Exclusive mode: other programs cannot use this sound card until you UNMOUNT.", "WARN")
         except Exception as e:
             self.log(f"Failed to mount audio engine: {e}", "CRIT")
             messagebox.showerror(
@@ -458,13 +537,85 @@ class LiveLooperApp:
                 f"{e}\n\nCheck that the selected input/output devices support the "
                 "engine's sample rate and aren't already in use by another app.")
 
+    # ------------------------------------------------------------------ #
+    # Phase 5: latency calibration
+    # ------------------------------------------------------------------ #
+    def _restore_calibration(self):
+        """After MOUNT: reuse the saved calibration if it was made for the
+        exact mode that is running now (e.g. 'WASAPI EXCL 48000/64')."""
+        cal = self.audio_panel.calibration
+        key = short_mode(self.engine)
+        if cal and cal["key"] == key:
+            self.engine.set_calibration(cal["rtt_ms"], key)
+            self.log(f"[CALIB] Using saved calibration: RTT {cal['rtt_ms']:.1f} ms ({key}).", "SYS")
+        elif cal:
+            self.log(f"[CALIB] Saved calibration is for {cal['key']}, not {key}: press "
+                     "CALIBRATE LATENCY again.", "WARN")
+
+    def calibrate_latency(self):
+        if not self.engine.is_active:
+            self.log("Mount the audio engine before calibrating.", "WARN")
+            return
+        if any(t.recording for t in self.engine.tracks):
+            self.log("Stop recording before calibrating.", "WARN")
+            return
+        if not messagebox.askokcancel(
+                "Calibrate latency",
+                "Connect a cable from Line Out (green) to Line In (blue).\n"
+                "Turn off 'Listen to this device' for the input.\n"
+                "Set the Windows playback volume to about 50%.\n\n"
+                "Test sounds will play for about 6 seconds. Press OK to start."):
+            return
+        self.audio_panel.calib_btn.config(state="disabled", text="CALIBRATING ...")
+        self.log("[CALIB] Started. Do not touch the audio settings for 6 seconds.", "SYS")
+
+        def work():
+            try:
+                res, err = self.engine.run_calibration(), None
+            except Exception as e:
+                res, err = None, str(e)
+            self.root.after(0, lambda: self._calibration_done(res, err))
+        threading.Thread(target=work, daemon=True).start()
+
+    def _calibration_done(self, res, err):
+        self.audio_panel.calib_btn.config(
+            state="normal" if self.engine.is_active else "disabled", text="CALIBRATE LATENCY")
+        if err:
+            self.log(f"[CALIB] Failed: {err}", "ERROR")
+            messagebox.showerror("Calibration failed", err)
+            return
+        ok = res["status"] == latency_core.STATUS_OK
+        if ok:
+            cal = {"rtt_ms": res["rtt_ms"], "key": self.engine.calibration["key"]}
+            self.audio_panel.set_calibration(cal)
+            self.audio_panel.set_offset_ms(res["rtt_ms"])
+            self._applied_settings = self.audio_panel.get_settings()
+            self.settings = dict(self._applied_settings)
+            settings_store.save_settings(self.settings)
+            self.engine.record_latency_samples = settings_store.ms_to_samples(
+                self.audio_panel.record_offset_ms(), self.engine.sample_rate)
+        lines = [f"Status:  {res['status']}"]
+        if res["rtt_ms"] is not None:
+            lines += [f"Round trip (RTT):  {res['rtt_ms']:.2f} ms  ({res['rtt_samples']} samples)",
+                      f"Jitter:  {res['jitter_ms']:.2f} ms"]
+        lines += [f"Signal level:  {res['level_dbfs']:.1f} dBFS",
+                  f"Bursts detected:  {res['bursts_ok']} of {res['bursts']}", "",
+                  latency_core.ADVICE[res["status"]]]
+        if ok:
+            lines += ["Record offset set to the measured RTT."]
+        (messagebox.showinfo if ok else messagebox.showwarning)(
+            "Latency calibration", "\n".join(lines))
+
     def _unmount(self):
         self.engine.close_stream()
-        self.mount_btn.config(text="MOUNT AUDIO ENGINE", style="Action.TButton")
+        self.audio_panel.set_mounted(False)
         self.play_btn.config(state="disabled", text="\u25B6 PLAY", style="Action.TButton")
         self.rewind_btn.config(state="disabled")
         self.rec_btn.config(state="disabled", text="\u25CF RECORD ARMED")
         self.status_lbl.config(text="ENGINE IDLE", fg="#888888")
+        self.stats_lbl.config(text="engine not mounted", fg="#666666")
+        self.rtt_lbl.config(text="")
+        self._draw_load_graph(None)
         self.log("Audio engine unmounted.", "SYS")
 
     # ------------------------------------------------------------------ #
@@ -502,6 +653,8 @@ class LiveLooperApp:
             # start_recording_armed() also starts the transport (see
             # AudioEngine) so existing tracks play back while overdubbing;
             # reflect that in the PLAY button immediately.
+            self.engine.record_latency_samples = settings_store.ms_to_samples(
+                self.audio_panel.record_offset_ms(), self.engine.sample_rate)
             self.engine.start_recording_armed()
             self.play_btn.config(text="\u23F8 STOP", style="Stop.TButton")
             self.rec_btn.config(text="\u25A0 STOP RECORDING")
@@ -578,6 +731,7 @@ class LiveLooperApp:
     def _update_track_count(self):
         n = len(self.engine.tracks)
         self.track_count_lbl.config(text=f"{n} track{'s' if n != 1 else ''}")
+        self.audio_panel.set_rate_locked(n > 0)   # rate is fixed once tracks exist
 
     def _on_track_changed(self):
         self.engine._recompute_loop_end()
@@ -632,6 +786,7 @@ class LiveLooperApp:
     # Periodic UI refresh
     # ------------------------------------------------------------------ #
     def tick_playhead(self):
+        self.engine.housekeeping()
         sec = self.engine.playhead / float(self.engine.sample_rate)
         self.ruler.set_playhead_seconds(sec)
         for strip in self.track_strips.values():
@@ -641,11 +796,18 @@ class LiveLooperApp:
 
     def update_telemetry(self):
         if self.engine.is_active:
-            lat = self.engine.latency_ms()
+            tel = self.engine.telemetry
             peak = max(self.engine.peak_l, self.engine.peak_r)
-            color = "#00FF66" if peak < 0.85 else "#FF3333"
+            load = tel.cpu_load()
+            color = load_color(load, peak)
             transport = "PLAYING" if self.engine.is_playing else "STOPPED"
-            self.status_lbl.config(text=f"RUNNING [{transport}] | {lat:.1f} ms | peak {peak:.2f}", fg=color)
+            self.status_lbl.config(text=f"RUNNING [{transport}]", fg=color)
+            self.stats_lbl.config(text=format_status(self.engine, with_rtt=False), fg=color)
+            measured = self.engine.measured_rtt_ms() is not None
+            self.rtt_lbl.config(text=rtt_text(self.engine),
+                                fg="#00CCFF" if measured else "#888888")
+            self._draw_load_graph(tel)
+            self._log_new_dropouts(tel)
             self._draw_meter(self.in_meter, self.engine.input_peak)
             self._draw_meter(self.out_meter, peak)
             # Keep the PLAY button honest if the transport was started by
@@ -659,6 +821,42 @@ class LiveLooperApp:
             self._draw_meter(self.in_meter, 0.0)
             self._draw_meter(self.out_meter, 0.0)
         self.root.after(150, self.update_telemetry)
+
+    def _log_new_dropouts(self, tel):
+        """One log line per tick at most (never from the audio thread)."""
+        if tel.xruns > self._last_xruns:
+            n = tel.xruns - self._last_xruns
+            self._last_xruns = tel.xruns
+            self.log(f"[AUDIO] {n} dropout(s) reported by the sound card "
+                     f"(total {tel.xruns}). Try a larger block size or fewer effects.", "WARN")
+        if tel.overruns > self._last_overruns:
+            n = tel.overruns - self._last_overruns
+            self._last_overruns = tel.overruns
+            self.log(f"[AUDIO] {n} block(s) took longer than the block time "
+                     f"(total {tel.overruns}, worst {tel.peak_load() * 100:.0f}%).", "WARN")
+
+    def _draw_load_graph(self, tel):
+        """Callback time per block as bars. Full height = 150 % of the block
+        time; the red line marks 100 % (the block time). Bars above 70 % are red."""
+        c = self.load_graph
+        c.delete("all")
+        w = int(c["width"])
+        h = int(c["height"])
+        c.create_rectangle(0, 0, w - 1, h - 1, outline="#333333")
+        if tel is None:
+            return
+        loads = tel.history_loads()
+        n = len(loads)
+        bar_w = max(1.0, w / float(n))
+        for i, v in enumerate(loads):
+            if v <= 0:
+                continue
+            bh = min(h - 2, (v / 1.5) * (h - 2))
+            col = "#FF3333" if v > WARN_LOAD else "#00AA55"
+            x0 = i * bar_w
+            c.create_rectangle(x0, h - 1 - bh, x0 + bar_w, h - 1, fill=col, outline="")
+        y100 = (h - 1) - (1.0 / 1.5) * (h - 2)
+        c.create_line(0, y100, w, y100, fill="#FF3333")
 
     def _draw_meter(self, canvas, level):
         canvas.delete("all")
@@ -697,6 +895,16 @@ class LiveLooperApp:
             self.log(f"Project load failed: {e}", "ERROR")
             return
 
+        audio = transport.get("audio", {})
+        if audio.get("sample_rate") and audio["sample_rate"] != self.engine.sample_rate:
+            if self.engine.is_active:
+                self.log(f"[AUDIO] Project is {audio['sample_rate']} Hz but the engine runs at "
+                         f"{self.engine.sample_rate} Hz. UNMOUNT and load again to switch.", "WARN")
+            else:
+                self.engine._apply_sample_rate(audio["sample_rate"])
+        if not self.engine.is_active:
+            self.audio_panel.set_rate_block(audio.get("sample_rate"),
+                                            audio.get("block_size") if audio.get("present") else None)
         with self.engine.lock:
             self.engine.tracks = tracks
             self.engine.loop_enabled = transport.get("loop_enabled", False)
@@ -772,5 +980,7 @@ class LiveLooperApp:
 
     # ------------------------------------------------------------------ #
     def on_close(self):
+        settings_store.save_settings(self.audio_panel.get_settings())
         self.engine.close_stream()
+        self.dlog.close()
         self.root.destroy()

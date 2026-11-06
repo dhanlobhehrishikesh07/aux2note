@@ -7,11 +7,19 @@ playhead position, and the *engine* only optionally wraps the shared playhead
 around a loop region if the user has switched the transport Loop checkbox on.
 """
 
+import math
 import threading
+import time
 import numpy as np
 import sounddevice as sd
 
+from dataclasses import replace
+
 from effects import EffectsChain
+from stream_config import StreamConfig, build_ladder, check_same_hostapi
+from telemetry import Telemetry, short_mode
+import latency_core
+from debug_log import TestSignal
 
 
 class AudioEngine:
@@ -22,9 +30,23 @@ class AudioEngine:
 
         self.stream = None
         self.is_active = False
+        self.active_config = None
+        self.mode_name = "IDLE"
 
-        self.tracks = []
+        # Phase 2: the audio callback NEVER takes a lock. It reads one
+        # immutable tuple (_tracks_view). UI code builds a new tuple and swaps
+        # the reference (a single atomic assignment in Python). `lock` only
+        # serialises UI-side changes against each other (save, add, arm ...).
+        self._tracks_view = ()
         self.lock = threading.RLock()
+
+        # Latency compensation (samples). Phase 5 fills it from calibration;
+        # Phase 4 adds a field to type it in.
+        self.record_latency_samples = 0
+
+        # Pre-allocated callback scratch arrays (re-made only if `frames` changes)
+        self._scratch_frames = 0
+        self._mix_l = self._mix_r = self._in_buf = None
 
         # Transport state
         self.playhead = 0
@@ -52,6 +74,20 @@ class AudioEngine:
         self.peak_l = 0.0
         self.peak_r = 0.0
         self.input_peak = 0.0
+
+        # Phase 4a: plain-number counters, read by the GUI without a lock.
+        self.telemetry = Telemetry()
+
+        # Phase 5: calibration. `_calib` is set only while a measurement runs
+        # (the callback then plays the chirp train instead of the looper mix).
+        # `calibration` = {"rtt_ms", "rtt_samples", "key"} of the last good run.
+        self._calib = None
+        self.calibration = None
+
+        # Phase 6: F12 test signal (None, or a TestSignal played INSTEAD of the mix)
+        self._test = None
+        self.test_signal_name = None
+        self.debug_rt = None        # optional DebugLog: callback only counts events
 
     # ------------------------------------------------------------------ #
     # Device / stream lifecycle
@@ -93,27 +129,114 @@ class AudioEngine:
             })
         return rows, None
 
-    def open_stream(self, in_device, out_device):
-        self.close_stream()
-        self.stream = sd.Stream(
-            device=(in_device, out_device),
-            samplerate=self.sample_rate,
-            blocksize=self.block_size,
-            channels=(1, 2),
+    # ---- Stream opening (Phase 1: exclusive mode + fallback ladder) ---- #
+    def _build_stream_kwargs(self, cfg):
+        """The ONE place that decides the sounddevice.Stream arguments.
+        Exclusive mode = WasapiSettings(exclusive=True) on input AND output,
+        latency="low", float32, mono in / stereo out."""
+        kwargs = dict(
+            device=(cfg.in_device, cfg.out_device),
+            samplerate=cfg.sample_rate,
+            blocksize=cfg.block_size,
+            channels=(cfg.channels_in, cfg.channels_out),
             dtype="float32",
             callback=self._callback,
         )
-        self.stream.start()
-        self.is_active = True
-        # NOTE: mounting the engine only starts the audio *stream* (I/O and
-        # monitoring). It deliberately does NOT start the transport - the
-        # playhead stays put until the user presses PLAY. Setting this True
-        # here would silently start the transport out from under the PLAY
-        # button (which still displays "PLAY"), so the very first press of
-        # PLAY would actually stop it instead of starting it. Keeping
-        # transport state decoupled from stream state keeps the UI and
-        # engine in sync.
-        self.is_playing = False
+        if cfg.exclusive:
+            kwargs["latency"] = cfg.latency
+            kwargs["extra_settings"] = (sd.WasapiSettings(exclusive=True),
+                                        sd.WasapiSettings(exclusive=True))
+        return kwargs
+
+    def _apply_sample_rate(self, rate):
+        """Change the engine rate. Only legal when no tracks exist."""
+        if rate == self.sample_rate:
+            return
+        self._log(f"[AUDIO] Engine sample rate {self.sample_rate} -> {rate} Hz", "SYS")
+        old = self.master_fx_l.to_dict()
+        self.sample_rate = rate
+        self.master_fx_l = EffectsChain(rate)
+        self.master_fx_r = EffectsChain(rate)
+        self.master_fx_l.from_dict(old)
+        self.master_fx_r.from_dict(old)
+
+    def open_stream(self, in_device, out_device, cfg=None):
+        """Open the audio stream, walking the fallback ladder.
+        Raises RuntimeError (clear message) if every step fails.
+        On success sets self.active_config and self.mode_name."""
+        self.close_stream()
+        if cfg is None:
+            cfg = StreamConfig(sample_rate=self.sample_rate, block_size=self.block_size)
+        cfg = replace(cfg, in_device=in_device, out_device=out_device)
+
+        with self.lock:
+            tracks_exist = len(self.tracks) > 0
+        ladder = build_ladder(cfg, tracks_exist, self.sample_rate)
+        if cfg.exclusive and tracks_exist:
+            self._log("[AUDIO] Tracks exist, so the sample rate stays at "
+                      f"{self.sample_rate} Hz (start a new project to change it).", "WARN")
+
+        # Exclusive needs both devices on WASAPI: check once, up front.
+        exclusive_blocked = None
+        if cfg.exclusive:
+            try:
+                exclusive_blocked = check_same_hostapi(
+                    cfg, sd.query_devices(), sd.query_hostapis())
+            except Exception as e:
+                exclusive_blocked = None  # let PortAudio decide
+                self._log(f"[AUDIO] Host API check skipped ({e})", "WARN")
+
+        orig_rate = self.sample_rate
+        last_error = "no attempt was made"
+        for step in ladder:
+            label = step.short_label()
+            if step.exclusive and exclusive_blocked:
+                self._log(f"[AUDIO] Skipping {label}: {exclusive_blocked}", "WARN")
+                last_error = exclusive_blocked
+                continue
+
+            self._log(f"[AUDIO] Trying {label} ...", "SYS")
+            stream = None
+            try:
+                if step.sample_rate != self.sample_rate:
+                    self._apply_sample_rate(step.sample_rate)
+                stream = sd.Stream(**self._build_stream_kwargs(step))
+                stream.start()
+            except Exception as e:
+                last_error = f"{type(e).__name__}: {e}"
+                self._log(f"[AUDIO] Trying {label} ... FAILED ({last_error})", "WARN")
+                if stream is not None:
+                    try:
+                        stream.close()
+                    except Exception:
+                        pass
+                continue
+
+            self.stream = stream
+            self.sample_rate = step.sample_rate
+            self.block_size = step.block_size
+            self.active_config = step
+            self.mode_name = step.mode_label()
+            self.is_active = True
+            self.telemetry.reset()
+            self._log(f"[AUDIO] Trying {label} ... OK", "SUCCESS")
+            self._log(f"[AUDIO] Running: {self.mode_name}", "SUCCESS")
+            if not step.exclusive:
+                self._log("[AUDIO] Shared mode: expect higher latency (about 37 ms round trip).", "WARN")
+            # NOTE: mounting only starts the audio *stream* (I/O and
+            # monitoring). It deliberately does NOT start the transport,
+            # otherwise the first press of PLAY would stop it instead.
+            self.is_playing = False
+            return step
+
+        if self.sample_rate != orig_rate:
+            self._apply_sample_rate(orig_rate)
+        self.active_config = None
+        self.mode_name = "NONE"
+        hint = ("Close other programs that use the sound card (browsers, Teams, "
+                "music players), check that the selected input and output are the "
+                "WASAPI devices, then try again.")
+        raise RuntimeError(f"No audio mode could be opened. Last error: {last_error}. {hint}")
 
     def close_stream(self):
         if self.stream is not None:
@@ -124,7 +247,10 @@ class AudioEngine:
                 pass
             self.stream = None
         self.is_active = False
+        self._test = None
+        self.test_signal_name = None
         self.is_playing = False
+        self.mode_name = "IDLE"
 
     def latency_ms(self):
         if self.stream is None:
@@ -134,18 +260,103 @@ class AudioEngine:
         except Exception:
             return 0.0
 
+    # ---- Phase 5: measured latency ---- #
+    def measured_rtt_ms(self):
+        """Measured round trip (ms) if a calibration exists for the mode that
+        is running now, else None."""
+        c = self.calibration
+        if c is not None and self.active_config is not None and c.get("key") == short_mode(self):
+            return c["rtt_ms"]
+        return None
+
+    def set_calibration(self, rtt_ms, key=None):
+        """Remember a result (also used to restore one from settings.json)
+        and use it for record compensation."""
+        key = key or short_mode(self)
+        self.calibration = {"rtt_ms": float(rtt_ms), "key": key,
+                            "rtt_samples": int(round(rtt_ms * self.sample_rate / 1000.0))}
+        self.record_latency_samples = self.calibration["rtt_samples"]
+
+    def run_calibration(self, level=latency_core.DEFAULT_LEVEL,
+                        bursts=latency_core.DEFAULT_BURSTS):
+        """Play a chirp train and record it back (cable Line Out -> Line In).
+        BLOCKS for about 6 seconds: call it from a worker thread, never the
+        Tk thread. Returns latency_core.summarize() dict. On status OK the
+        result is stored via set_calibration()."""
+        if not self.is_active or self.stream is None:
+            raise RuntimeError("Mount the audio engine before calibrating.")
+        if any(t.recording for t in self._tracks_view):
+            raise RuntimeError("Stop recording before calibrating.")
+        cal = latency_core.Calibrator(self.sample_rate, bursts, level)
+        was_playing = self.is_playing
+        self.is_playing = False
+        self._log("[CALIB] Playing test chirps ...", "SYS")
+        self._calib = cal                       # callback picks it up
+        deadline = time.time() + cal.total / float(self.sample_rate) + 4.0
+        try:
+            while not cal.done and time.time() < deadline and self.is_active:
+                time.sleep(0.02)
+        finally:
+            self._calib = None
+            self.is_playing = was_playing
+        if not cal.done:
+            raise RuntimeError("Calibration did not finish (audio stream stalled).")
+        res = cal.result()
+        if res["status"] == latency_core.STATUS_OK:
+            self.set_calibration(res["rtt_ms"])
+            self._log(f"[CALIB] RTT {res['rtt_ms']:.2f} ms, jitter {res['jitter_ms']:.2f} ms, "
+                      f"level {res['level_dbfs']:.1f} dBFS ({self.calibration['key']})", "SUCCESS")
+        else:
+            self._log(f"[CALIB] {res['status']}: {latency_core.ADVICE[res['status']]}", "WARN")
+        return res
+
+    def set_test_signal(self, kind, level=0.1):
+        """kind 'sine' / 'noise' starts a test tone on the output (no cable
+        needed); None stops it. Safe to call from the GUI thread."""
+        if kind is None:
+            self._test = None
+            self.test_signal_name = None
+            self._log("[TEST] Test signal off.", "SYS")
+            return
+        if kind not in ("sine", "noise"):
+            raise ValueError("kind must be 'sine' or 'noise'")
+        self._test = TestSignal(kind, self.sample_rate, level)
+        self.test_signal_name = f"{kind} @ {self._test.level:.2f}"
+        self._log(f"[TEST] Test signal {self.test_signal_name} on the output.", "SYS")
+
+    def cpu_load(self):
+        """Our own measure: average callback time / block time (0..1+)."""
+        return self.telemetry.cpu_load()
+
+    def pa_cpu_load(self):
+        """PortAudio's own CPU load figure (0..1), or None if unavailable."""
+        try:
+            return float(self.stream.cpu_load) if self.stream is not None else None
+        except Exception:
+            return None
+
     # ------------------------------------------------------------------ #
     # Track management
     # ------------------------------------------------------------------ #
+    @property
+    def tracks(self):
+        """A plain list COPY of the current tracks (safe to iterate anywhere).
+        To change the set of tracks use add_track / remove_track, or assign
+        a whole new list (`engine.tracks = [...]`), which swaps the snapshot."""
+        return list(self._tracks_view)
+
+    @tracks.setter
+    def tracks(self, new_tracks):
+        self._tracks_view = tuple(new_tracks)
+
     def add_track(self, track):
         with self.lock:
-            self.tracks.append(track)
+            self._tracks_view = self._tracks_view + (track,)
             self._recompute_loop_end()
 
     def remove_track(self, track):
         with self.lock:
-            if track in self.tracks:
-                self.tracks.remove(track)
+            self._tracks_view = tuple(t for t in self._tracks_view if t is not track)
             self._recompute_loop_end()
 
     def clear_all_tracks(self):
@@ -153,7 +364,7 @@ class AudioEngine:
         the transport, so the realtime callback never sees a half-emptied
         track list."""
         with self.lock:
-            self.tracks = []
+            self._tracks_view = ()
             self.playhead = 0
             self.loop_start = 0
             self.loop_end = 0
@@ -163,14 +374,10 @@ class AudioEngine:
         """A stable, point-in-time copy of the track list for use by
         background threads (export, save) that must not race against the
         realtime callback adding/removing tracks mid-iteration."""
-        with self.lock:
-            return list(self.tracks)
+        return list(self._tracks_view)
 
     def arrangement_length(self):
-        with self.lock:
-            if not self.tracks:
-                return 0
-            return max((t.end_offset for t in self.tracks), default=0)
+        return max((t.end_offset for t in self._tracks_view), default=0)
 
     def _recompute_loop_end(self):
         if self.loop_end == 0 or self.loop_end < self.arrangement_length():
@@ -215,7 +422,7 @@ class AudioEngine:
         audio with no way to recover it."""
         with self.lock:
             if armed:
-                for t in self.tracks:
+                for t in self._tracks_view:
                     if t is not track:
                         t.armed = False
                         if t.recording:
@@ -235,94 +442,167 @@ class AudioEngine:
         the timeline."""
         with self.lock:
             self.is_playing = True
-            for t in self.tracks:
+            lat = max(0, int(self.record_latency_samples))
+            pos = self.playhead
+            started = False
+            for t in self._tracks_view:
                 if t.armed:
-                    t.start_recording(self.playhead)
+                    t.start_recording(pos, lat)
+                    started = True
+            if started and lat > 0:
+                self._log("[LOOPER] Record offset compensated by "
+                          f"{lat * 1000.0 / self.sample_rate:.1f} ms", "LOOPER")
 
     def stop_recording_armed(self):
         with self.lock:
-            for t in self.tracks:
+            for t in self._tracks_view:
                 if t.recording:
                     t.stop_recording()
             self._recompute_loop_end()
 
+    def housekeeping(self):
+        """Call from the UI thread every ~100 ms: lets long recordings grow
+        their buffers off the audio thread."""
+        for t in self._tracks_view:
+            if t.recording:
+                t.ensure_capacity()
+
     # ------------------------------------------------------------------ #
     # The real-time callback
     # ------------------------------------------------------------------ #
-    def _callback(self, indata, outdata, frames, time_info, status):
-        if status:
-            self._log(f"Stream status: {status}", "WARN")
+    def _ensure_scratch(self, frames):
+        if frames != self._scratch_frames:
+            self._mix_l = np.zeros(frames, dtype=np.float32)
+            self._mix_r = np.zeros(frames, dtype=np.float32)
+            self._in_buf = np.zeros(frames, dtype=np.float32)
+            self._scratch_frames = frames
 
-        input_signal = indata[:, 0].astype(np.float32) if indata.shape[1] > 0 else np.zeros(frames, dtype=np.float32)
+    def _callback(self, indata, outdata, frames, time_info, status):
+        t_start = time.perf_counter()
+        cal = self._calib
+        if cal is not None:          # calibration run: chirps only, no mix
+            cal.process(indata, outdata, frames)
+            self.telemetry.record(t_start, time.perf_counter(), frames,
+                                  self.sample_rate, status)
+            return
+        ts = self._test
+        if ts is not None:           # F12 test signal: tone/noise only, no mix
+            pk = ts.process(outdata, frames)
+            self.peak_l = self.peak_r = pk
+            self.input_peak = float(np.max(np.abs(indata[:, 0]))) if indata.shape[1] > 0 and frames else 0.0
+            self.telemetry.record(t_start, time.perf_counter(), frames,
+                                  self.sample_rate, status)
+            return
+        self._ensure_scratch(frames)
+        input_signal = self._in_buf
+        if indata.shape[1] > 0:
+            np.copyto(input_signal, indata[:, 0])
+        else:
+            input_signal.fill(0.0)
         self.input_peak = float(np.max(np.abs(input_signal))) if frames else 0.0
 
-        mix_l = np.zeros(frames, dtype=np.float32)
-        mix_r = np.zeros(frames, dtype=np.float32)
+        mix_l = self._mix_l
+        mix_r = self._mix_r
+        mix_l.fill(0.0)
+        mix_r.fill(0.0)
 
-        with self.lock:
-            pos = self.playhead
-            any_solo = any(t.solo for t in self.tracks)
-            armed_recording = [t for t in self.tracks if t.armed and t.recording]
+        # One atomic read of an immutable tuple. No lock in the audio thread.
+        tracks = self._tracks_view
+        pos = self.playhead
+        any_solo = False
+        for t in tracks:
+            if t.solo:
+                any_solo = True
+                break
+        armed_recording = [t for t in tracks if t.armed and t.recording]
 
-            # 1) Mix every already-existing, non-recording track first, so the
-            #    "outline" loopback below can capture what's already playing.
-            for t in self.tracks:
-                if t in armed_recording:
-                    continue
-                samples = t.get_samples(pos, frames)
-                if np.any(samples):
-                    samples = t.effects.process(samples)
-                active = (not t.mute) and (not any_solo or t.solo)
-                if active:
-                    l_gain, r_gain = _pan_gains(t.gain, t.pan)
-                    mix_l += samples * l_gain
-                    mix_r += samples * r_gain
+        # 1) Mix every already-existing, non-recording track first, so the
+        #    "outline" loopback below can capture what's already playing.
+        for t in tracks:
+            if t in armed_recording:
+                continue
+            samples = t.get_samples(pos, frames)
+            if np.any(samples):
+                # a signal is present: (re)arm the tail timer
+                t.tail_samples_left = _tail_samples(t.effects, self.sample_rate)
+                samples = t.effects.process(samples)
+            elif t.tail_samples_left > 0:
+                # silent input but delay/reverb is still ringing: keep
+                # running the chain so the tail fades out naturally
+                t.tail_samples_left -= frames
+                samples = t.effects.process(samples)
+            active = (not t.mute) and (not any_solo or t.solo)
+            if active:
+                l_gain, r_gain = _pan_gains(t.gain, t.pan)
+                mix_l += samples * l_gain
+                mix_r += samples * r_gain
 
-            # 2) "Outline" loopback: what's already playing gets folded into
-            #    the material captured by any armed/recording track.
-            existing_mono = (mix_l + mix_r) * 0.5 if self.record_with_output_enabled else None
+        # 2) "Outline" loopback: what's already playing gets folded into
+        #    the material captured by any armed/recording track.
+        existing_mono = (mix_l + mix_r) * 0.5 if self.record_with_output_enabled else None
 
-            for t in armed_recording:
-                capture = input_signal
-                if existing_mono is not None:
-                    capture = np.clip(capture + existing_mono, -1.0, 1.0)
-                t.feed_recording(capture)
-                monitored = t.effects.process(capture.copy())
-                active = (not t.mute) and (not any_solo or t.solo)
-                if active:
-                    l_gain, r_gain = _pan_gains(t.gain, t.pan)
-                    mix_l += monitored * l_gain
-                    mix_r += monitored * r_gain
+        for t in armed_recording:
+            capture = input_signal
+            if existing_mono is not None:
+                capture = np.clip(capture + existing_mono, -1.0, 1.0)
+            t.feed_recording(capture)
+            monitored = t.effects.process(capture.copy())
+            active = (not t.mute) and (not any_solo or t.solo)
+            if active:
+                l_gain, r_gain = _pan_gains(t.gain, t.pan)
+                mix_l += monitored * l_gain
+                mix_r += monitored * r_gain
 
-            # 3) "Inline" loopback: always let the raw live input through to
-            #    the output, independent of arming/recording.
-            if self.input_monitor_enabled:
-                mono_in = input_signal * self.monitor_gain
-                mix_l += mono_in
-                mix_r += mono_in
+        # 3) "Inline" loopback: always let the raw live input through to
+        #    the output, independent of arming/recording.
+        if self.input_monitor_enabled:
+            mono_in = input_signal * self.monitor_gain
+            mix_l += mono_in
+            mix_r += mono_in
 
-            # Master bus: full FX chain (EQ / comp / distortion / delay /
-            # reverb, editable from the "MASTER FX" button) then a soft
-            # safety limiter. Every stage is fully modeled, saved, and
-            # loaded, so all of it must actually run here - not just EQ.
-            mix_l = self.master_fx_l.process(mix_l) * self.master_gain
-            mix_r = self.master_fx_r.process(mix_r) * self.master_gain
-            mix_l = np.tanh(mix_l)
-            mix_r = np.tanh(mix_r)
+        # Master bus: full FX chain, then a soft safety limiter.
+        out_l = self.master_fx_l.process(mix_l) * self.master_gain
+        out_r = self.master_fx_r.process(mix_r) * self.master_gain
+        out_l = np.tanh(out_l)
+        out_r = np.tanh(out_r)
 
-            self.peak_l = float(np.max(np.abs(mix_l))) if frames else 0.0
-            self.peak_r = float(np.max(np.abs(mix_r))) if frames else 0.0
+        self.peak_l = float(np.max(np.abs(out_l))) if frames else 0.0
+        self.peak_r = float(np.max(np.abs(out_r))) if frames else 0.0
 
-            if self.is_playing:
-                pos += frames
-                if self.loop_enabled:
-                    region_len = max(1, self.loop_end - self.loop_start)
-                    pos = self.loop_start + ((pos - self.loop_start) % region_len)
-                self.playhead = pos
+        if self.is_playing:
+            pos += frames
+            if self.loop_enabled:
+                region_len = max(1, self.loop_end - self.loop_start)
+                pos = self.loop_start + ((pos - self.loop_start) % region_len)
+            self.playhead = pos
 
-        outdata[:, 0] = mix_l
+        outdata[:, 0] = out_l
         if outdata.shape[1] > 1:
-            outdata[:, 1] = mix_r
+            outdata[:, 1] = out_r
+
+        # Only counts numbers here; the GUI thread turns them into log lines.
+        self.telemetry.record(t_start, time.perf_counter(), frames,
+                              self.sample_rate, status)
+        if status and self.debug_rt is not None:
+            self.debug_rt.log_rt("PortAudio status flag")
+
+
+def _tail_samples(chain, sample_rate):
+    """How long (in samples) delay / reverb keep ringing after the input
+    goes silent. Cheap arithmetic only, safe to call from the audio thread."""
+    tail = 0
+    d = chain.delay
+    if d.enabled:
+        fb = min(max(d.feedback, 0.0), 0.95)
+        repeats = 1 if fb <= 0.0 else min(30, math.ceil(math.log(0.001) / math.log(fb)))
+        tail = max(tail, int(d.time_sec * sample_rate * (repeats + 1)))
+    r = chain.reverb
+    if r.enabled:
+        fb = 0.6 + r.room_size * 0.38
+        repeats = min(200, math.ceil(math.log(0.001) / math.log(min(fb, 0.99))))
+        tail = max(tail, int(repeats * 0.04 * sample_rate))   # longest comb ~40 ms
+        tail = min(tail, int(8 * sample_rate))
+    return tail
 
 
 def _pan_gains(gain, pan):

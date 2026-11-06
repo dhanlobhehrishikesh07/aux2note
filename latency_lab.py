@@ -37,76 +37,7 @@ import time
 
 import numpy as np
 
-LEAD_S, GAP_S, TAIL_S = 1.0, 0.7, 0.8
-
-
-# ----------------------------------------------------------------------------
-# Signal + analysis (pure numpy; testable without audio hardware)
-# ----------------------------------------------------------------------------
-def make_chirp(fs, dur=0.03, f0=300.0, f1=12000.0):
-    f1 = min(f1, 0.45 * fs)
-    n = int(fs * dur)
-    t = np.arange(n) / fs
-    k = math.log(f1 / f0)
-    phase = 2 * math.pi * f0 * dur / k * (np.exp(t / dur * k) - 1.0)
-    return (np.sin(phase) * np.hanning(n)).astype(np.float32)
-
-
-def build_signal(fs, nbursts):
-    chirp = make_chirp(fs)
-    starts = [int(fs * (LEAD_S + i * GAP_S)) for i in range(nbursts)]
-    total = int(fs * (LEAD_S + nbursts * GAP_S + TAIL_S))
-    sig = np.zeros(total, np.float32)
-    for s in starts:
-        sig[s:s + len(chirp)] = chirp
-    return sig, starts, chirp, total
-
-
-def analyze(rec, fs, starts, chirp, ncc_min=0.35):
-    """Return per-burst delays (ms, NaN if missed) plus level/noise metrics."""
-    L = len(chirp)
-    rec = np.asarray(rec, dtype=np.float64)
-    n = len(rec) + L - 1
-    nfft = 1 << (n - 1).bit_length()
-    corr = np.fft.irfft(np.fft.rfft(rec, nfft) * np.fft.rfft(chirp[::-1].astype(np.float64), nfft), nfft)[:n]
-    csum = np.concatenate(([0.0], np.cumsum(rec ** 2)))
-    m = np.arange(n)
-    energy = csum[np.minimum(m + 1, len(rec))] - csum[np.maximum(m - L + 1, 0)]
-    cn = float(np.sqrt(np.sum(chirp.astype(np.float64) ** 2)))
-    ncc = np.abs(corr) / (np.sqrt(energy) * cn + 1e-12)
-    absc = np.abs(corr)
-    gap = int(GAP_S * fs)
-    delays, nccs, peaks = [], [], []
-    for s in starts:
-        a, b = s + L - 1, min(s + L - 1 + gap, n - 1)
-        if b - a < 3:
-            delays.append(float("nan")); nccs.append(0.0); peaks.append(float("nan")); continue
-        seg = absc[a:b]
-        k = int(np.argmax(seg))
-        off = 0.0
-        if 0 < k < len(seg) - 1:
-            y0, y1, y2 = seg[k - 1], seg[k], seg[k + 1]
-            d = y0 - 2 * y1 + y2
-            off = 0.5 * (y0 - y2) / d if d != 0 else 0.0
-        c = float(ncc[a + k])
-        nccs.append(c)
-        if c < ncc_min:
-            delays.append(float("nan")); peaks.append(float("nan")); continue
-        d_samples = (a + k + off - (L - 1)) - s
-        delays.append(d_samples / fs * 1000.0)
-        i0 = int(s + d_samples)
-        peaks.append(float(np.max(np.abs(rec[i0:i0 + L]))) if i0 + L <= len(rec) else float("nan"))
-    noise = rec[int(0.3 * fs):int(0.9 * fs)]
-    noise_rms = float(np.sqrt(np.mean(noise ** 2))) if len(noise) else 0.0
-    pk = np.nanmax(peaks) if not np.all(np.isnan(peaks)) else float("nan")
-    db = lambda v: 20 * math.log10(v) if v and v > 1e-9 else -120.0
-    return {
-        "delays_ms": delays,
-        "ncc": nccs,
-        "peak_dbfs": db(pk) if not math.isnan(pk) else -120.0,
-        "peak_lin": pk,
-        "noise_dbfs": db(noise_rms),
-    }
+from latency_core import LEAD_S, GAP_S, TAIL_S, make_chirp, build_signal, analyze  # noqa: E402  (shared with the GUI)
 
 
 # ----------------------------------------------------------------------------
