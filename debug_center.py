@@ -54,11 +54,11 @@ class DebugCenter(ttk.LabelFrame):
         self.nb = ttk.Notebook(self)
         self.nb.grid(row=2, column=0, sticky="ew")
         self.console = self._tab_log()
-        self.engine_tree = self._tree("Engine", ("Item", "Value"), (200, 600), 7)
+        self.engine_tree = self._tree("Engine", ("Item", "Value"), (200, 600), 4)
         self.dev_tree = self._tree("Devices", ("ID", "Driver", "In", "Out", "Rate", "Name"),
                                    (40, 110, 40, 40, 70, 500), 7, extra="Rescan")
         self.track_tree = self._tree("Tracks", ("Track", "Length s", "Offset ms", "Effects on",
-                                                "Est. CPU %"), (180, 80, 90, 300, 90), 7)
+                                                "Est. CPU %"), (180, 80, 90, 300, 90), 4)
         self.nb.bind("<<NotebookTabChanged>>", lambda e: self.refresh())
 
     # ---- building ------------------------------------------------------ #
@@ -66,7 +66,7 @@ class DebugCenter(ttk.LabelFrame):
         f = ttk.Frame(self.nb)
         f.columnconfigure(0, weight=1)
         self.nb.add(f, text=" Log ")
-        t = tk.Text(f, height=7, bg="#0A0A0A", fg="#00FF66", insertbackground="white",
+        t = tk.Text(f, height=4, bg="#0A0A0A", fg="#00FF66", insertbackground="white",
                     font=("Consolas", 9), state="disabled")
         sb = ttk.Scrollbar(f, command=t.yview)
         t.configure(yscrollcommand=sb.set)

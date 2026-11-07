@@ -108,7 +108,9 @@ class LiveLooperApp:
     # ------------------------------------------------------------------ #
     def build_ui(self):
         self.root.columnconfigure(0, weight=1)
-        self.root.rowconfigure(3, weight=1)
+        # Keep at least one full track row (96 px) + ruler + scrollbar visible
+        # even on small screens (rc7 fix: the timeline used to shrink to the ruler only).
+        self.root.rowconfigure(3, weight=1, minsize=190)
 
         self._build_hint_banner()
         self._build_hardware_panel()

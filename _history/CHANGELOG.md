@@ -1,5 +1,11 @@
 # Change log (reconstructed from saved folders)
 
+## M07
+
+rc7: track rows were hidden on small screens; the timeline now has a minimum height.
+
+[Details](versions/M07.md)
+
 ## M06
 
 rc6: AUTO chose a USB webcam microphone as input. It now uses the default device.

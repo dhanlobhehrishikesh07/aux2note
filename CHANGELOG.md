@@ -1,5 +1,10 @@
 # Changelog
 
+## v2.0-rc7 - track rows were hidden on small screens (found at checklist M5)
+- Bug: on a 1440x900 screen the timeline area shrank to just the ruler, so the track rows (name, ARM, FX, waveform) were not visible and a track could not be armed.
+- Fix: the timeline row now keeps a minimum height of 190 px (one full track row, ruler and scrollbar), and the Debug Center tabs are shorter (4 rows instead of 7). No audio or DSP code changed.
+- Tip: the green hint banner at the top can be closed with "Got it" to free more room.
+
 ## v2.0-rc6 - AUTO picked the wrong input device (found at checklist M2)
 - Bug: with a USB webcam microphone plugged in, AUTO selected it as the input (it was the first WASAPI input in the list and only supports 16000 Hz), so MOUNT failed with `Invalid sample rate` in every mode. Cause: the "default device" flags only knew the MME default, which never matches a WASAPI device, and the name fallback failed because MME cuts names at 31 characters. The soak tool was not affected because it asks WASAPI for its own default devices.
 - Fix: the default flags now cover the default device of every host API (`settings_store.default_device_ids`, used by `AudioEngine.probe_all_devices`), and the name fallback also matches MME-shortened names. The Devices tab now shows DEFAULT-IN / DEFAULT-OUT for each driver's default.
