@@ -87,6 +87,7 @@ Your PC will differ. Run the soak test (section 8) and use the smallest block th
 | What you see | Likely cause | What to do |
 | --- | --- | --- |
 | MOUNT says "No audio mode could be opened" | Another program is using the sound card, or input and output are not both WASAPI | Close browsers/Teams/music apps, press AUTO, MOUNT again |
+| MOUNT fails in every mode with `Invalid sample rate` | The wrong input device is selected (for example a webcam microphone that only supports 16000 Hz), or another program holds the sound card | Pick the WASAPI **Line In** and WASAPI **Speakers** in the Input/Output lists, then MOUNT; close other sound programs |
 | Status shows `SHARED` and RTT about 37 ms | Exclusive failed and the app fell back | Read the `[AUDIO] Trying ...` lines in the Log tab for the reason |
 | No sound from other apps | Looper is mounted in exclusive mode | UNMOUNT in the looper |
 | Crackles, xruns count goes up, CPU above 70 % | Windows on the Balanced power plan, or block too small for the number of effects | Set High performance (section 2), then block 256, fewer effects, close other heavy programs |

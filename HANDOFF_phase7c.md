@@ -1,9 +1,9 @@
-# HANDOFF after Phase 7c (power plan found, safe block chosen, rc5)
+# HANDOFF after Phase 7c (power plan found, safe block chosen, rc6)
 
 Date: 2026-11-07
-Status: **PARTIAL. rc5 is a release candidate. Performance is solved with documented safe settings. The manual checklist M1-M13 is NOT done (only M4). v2.0 is NOT released.**
+Status: **PARTIAL. rc6 is a release candidate. Performance is solved with documented safe settings. The manual checklist M1-M13 is NOT done (only M4). v2.0 is NOT released.**
 User: beginner, Windows 10 (build 19041), Python 3.10, Realtek onboard audio. Give step-by-step commands.
-Release zip: `live_looper_pro_v2_0_rc5.zip` (latest).
+Release zip: `live_looper_pro_v2_0_rc6.zip` (latest; rc5 had the AUTO device bug below).
 
 ---
 
@@ -65,6 +65,15 @@ Other facts:
 | Tests | New `tests/test_phase7c.py`. `test_phase4b.py` updated (AUTO now 128; the 2 Tk tests were missed in the sandbox because Tk is not installed there, they failed on the PC and were fixed). 156 tests. |
 | Not changed | DSP code and effect behaviour. |
 
+## 2b. Bug found at M2 and fixed in rc6
+
+- Symptom (M2, rc5): AUTO then MOUNT failed in every mode with `Invalid sample rate [PaErrorCode -9997]`, while `tools\soak_test.py --live --block 128` mounted fine on the same PC.
+- Cause: a USB webcam microphone (ZQ-1080RL HD Camera, WASAPI, 16000 Hz) is now in the device list (device count 15 -> 19, four new entries, one per driver). AUTO preselected the first WASAPI input, which is now the webcam mic. The default-device flags only knew the MME default and the name match failed because MME truncates names to 31 characters. The soak tool uses the WASAPI host API's own default devices, so it was not affected.
+- Fix: `settings_store.default_device_ids()` (default of every host API) used by `AudioEngine.probe_all_devices()`; `preferred_index()` also matches MME-shortened names. 5 new regression tests (161 total, sandbox OK).
+- **Not yet verified on the real PC**: after installing rc6, AUTO must pick WASAPI Line In and WASAPI Speakers and MOUNT must work with the webcam still plugged in.
+- Workaround in rc5: choose the WASAPI "Line In (Realtek High Definition Audio)" input and the WASAPI "Speakers (Realtek High Definition Audio)" output by hand, or unplug the webcam.
+- Checklist finding for M10: a failed mount shows a message box and a CRIT log line and does not crash, but the text says "Invalid sample rate", not "device busy", so it is only partly clear. Record as a note, not a clean pass.
+
 ## 3. Not tested / not verified
 
 - `power_plan.get_active_scheme()` on real Windows: the text parsing is unit-tested, the actual `powercfg` call has not been seen working. Check at M2: with High performance there must be no power-plan warning; with Balanced there must be one.
@@ -79,8 +88,8 @@ Wiring: instrument on the **blue jack** for M3 and M5; **green-to-blue cable onl
 
 | Step | What | Status |
 | --- | --- | --- |
-| M1 | `run_looper.bat`, title "Live Looper Pro 2.0", Debug Center shows devices, no errors | TODO (the app was opened with `python main.py`, title was "Live Looper Pro 2.0" in screenshots; tick it formally) |
-| M2 | AUTO then MOUNT: `WASAPI EXCL 48000/128`, `Trying exclusive 48000/128 ... OK`, no power-plan warning on High performance | TODO |
+| M1 | `run_looper.bat`, title "Live Looper Pro 2.0", Debug Center shows devices, no errors | **PASS** (rc5, 2026-11-07: 19 devices listed, no errors) |
+| M2 | AUTO then MOUNT: `WASAPI EXCL 48000/128`, `Trying exclusive 48000/128 ... OK`, no power-plan warning on High performance | FAILED on rc5 (webcam mic picked, see 2b); retest on rc6 |
 | M3 | INPUT LOOPBACK on: hear yourself, no noticeable delay, IN meter moves | TODO |
 | M4 | CALIBRATE LATENCY | **DONE** (128: 9.60 ms; 256: 12.29 ms) |
 | M5 | Record a loop, overdub a second track: lined up, no gap or flam | TODO |
@@ -122,14 +131,14 @@ Close the looper window (UNMOUNT) before any soak test: exclusive mode blocks th
 
 ## 8. What to attach to the next Claude session
 
-1. `live_looper_pro_v2_0_rc5.zip` (all code, tests, tools, docs including the Developer Guide).
+1. `live_looper_pro_v2_0_rc6.zip` (all code, tests, tools, docs including the Developer Guide).
 2. This file, `HANDOFF_phase7c.md`.
 3. `docs/MANUAL_TEST_GUIDE.md` is inside the zip: step-by-step instructions, expected results and what to send for every checklist step.
 4. The screenshots or text of the checklist steps done so far.
 
 **Start message to paste:**
 
-> I am continuing the Live Looper Pro v2.0 plan. Stage: **Phase 7 final QA (manual checklist)**. I attach the latest zip (rc5) and `HANDOFF_phase7c.md`. Read the handoff first (sections 1, 4, 5, 6). Performance is solved: High performance power plan, AUTO = block 128, block 256 for all effects. I am now on the manual checklist. Give me one group of steps at a time, beginner-friendly for Windows 10, and tell me exactly what to send back. Update `docs/QA_RESULTS.md` section 4 with my results, rebuild the zip each time you change something, and give me a handoff and a zip at the end. Do not mark v2.0 done until M1-M13 are ticked.
+> I am continuing the Live Looper Pro v2.0 plan. Stage: **Phase 7 final QA (manual checklist)**. I attach the latest zip (rc6) and `HANDOFF_phase7c.md`. Read the handoff first (sections 1, 4, 5, 6). Performance is solved: High performance power plan, AUTO = block 128, block 256 for all effects. I am now on the manual checklist. Give me one group of steps at a time, beginner-friendly for Windows 10, and tell me exactly what to send back. Update `docs/QA_RESULTS.md` section 4 with my results, rebuild the zip each time you change something, and give me a handoff and a zip at the end. Do not mark v2.0 done until M1-M13 are ticked.
 >
 > Results so far: [paste what you did, e.g. "M1-M3 done, screenshot attached"]
 
@@ -139,11 +148,11 @@ Close the looper window (UNMOUNT) before any soak test: exclusive mode blocks th
 
 ```
 Status: PARTIAL (RC5; performance solved with documented safe settings; manual checklist M1-M13 open except M4)
-Files changed this stage: settings_store.py, audio_settings_panel.py, app.py, debug_log.py, README.md, CHANGELOG.md, docs/QA_RESULTS.md, tests/test_phase4b.py
+Files changed this stage: settings_store.py, audio_engine.py, audio_settings_panel.py, app.py, debug_log.py, README.md, CHANGELOG.md, docs/QA_RESULTS.md, tests/test_phase4b.py
 New files: power_plan.py, tests/test_phase7c.py, HANDOFF_phase7c.md
-Tests: PC unittest 156 OK, 0 skipped; sandbox 156 OK, 5 skipped (no Tk)
+Tests: PC unittest 156 OK, 0 skipped (rc5); sandbox rc6 161 OK, 5 skipped (no Tk). Run the 161 on the PC
 GUI checks the user must do on the PC: M1-M3, M5-M13
-Known issues: block 64 and 128 with all effects give rare clicks (6-9 late blocks per 10 min); RTT at 256 is 12.29 ms (target 12); pytest 9.2 crashes on the user PC; power_plan powercfg call untested on real Windows; run_looper.bat untested; no PyInstaller build
+Known issues: (rc6 fix for AUTO device pick not yet verified on the PC); block 64 and 128 with all effects give rare clicks (6-9 late blocks per 10 min); RTT at 256 is 12.29 ms (target 12); pytest 9.2 crashes on the user PC; power_plan powercfg call untested on real Windows; run_looper.bat untested; no PyInstaller build
 Decisions made: see section 5
 Next phase needs: files in section 8
 Tokens used: not tracked

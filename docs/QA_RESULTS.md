@@ -59,8 +59,8 @@ Tick when done. Write what you saw if it differs.
 
 | Step | What you do | What you should see | Pass? | Notes |
 | --- | --- | --- | --- | --- |
-| M1 | `python main.py` (or run_looper.bat) | Window titled "Live Looper Pro 2.0", Debug Center shows the device inventory, no error lines | | |
-| M2 | AUTO, then MOUNT | Status `WASAPI EXCL 48000/64`, log `Trying exclusive 48000/64 ... OK` | | |
+| M1 | `python main.py` (or run_looper.bat) | Window titled "Live Looper Pro 2.0", Debug Center shows the device inventory, no error lines | PASS | rc5, 19 devices listed, no errors |
+| M2 | AUTO, then MOUNT | Status `WASAPI EXCL 48000/128`, log `Trying exclusive 48000/128 ... OK` | FAIL on rc5, retest on rc6 | rc5 AUTO picked the webcam microphone (16000 Hz): `Invalid sample rate` in every mode. Fixed in rc6, not yet verified on the PC. |
 | M3 | Input loopback on, play or speak | You hear yourself with almost no delay; input meter moves | | |
 | M4 | CALIBRATE LATENCY with the cable | RTT about 8 ms, level OK, record offset filled | PASS at 128 | Block 128: RTT 9.60 ms, jitter 0.00, level -8.6 dBFS, 6 of 6 bursts. Block 256: RTT 12.29 ms, level -8.4 dBFS, 6 of 6. Block 64 not measured. |
 | M5 | Record a loop, overdub a second track | Tracks line up; no gap or flam at the start | | |

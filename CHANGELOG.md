@@ -1,5 +1,11 @@
 # Changelog
 
+## v2.0-rc6 - AUTO picked the wrong input device (found at checklist M2)
+- Bug: with a USB webcam microphone plugged in, AUTO selected it as the input (it was the first WASAPI input in the list and only supports 16000 Hz), so MOUNT failed with `Invalid sample rate` in every mode. Cause: the "default device" flags only knew the MME default, which never matches a WASAPI device, and the name fallback failed because MME cuts names at 31 characters. The soak tool was not affected because it asks WASAPI for its own default devices.
+- Fix: the default flags now cover the default device of every host API (`settings_store.default_device_ids`, used by `AudioEngine.probe_all_devices`), and the name fallback also matches MME-shortened names. The Devices tab now shows DEFAULT-IN / DEFAULT-OUT for each driver's default.
+- README troubleshooting: row for `Invalid sample rate`.
+- tests: 161 (unittest OK), 5 new regression tests in tests/test_phase7c.py using the real device list from the user's PC.
+
 ## v2.0-rc5 - power plan found, safe block size chosen
 - Root cause of the live-only dropouts: the Windows **Balanced** power plan. With High performance, the rc4 code passes: 5 of 5 one-minute experiments clean, and 10-minute soaks with all effects: block 256 = 0 late blocks (twice), block 128 = 6-7 late blocks in 225,000, block 64 = 9 in 450,018.
 - Measured round trip (cable calibration): 9.60 ms at block 128, 12.29 ms at block 256.

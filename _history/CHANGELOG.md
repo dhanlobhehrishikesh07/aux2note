@@ -1,5 +1,11 @@
 # Change log (reconstructed from saved folders)
 
+## M06
+
+rc6: AUTO chose a USB webcam microphone as input. It now uses the default device.
+
+[Details](versions/M06.md)
+
 ## M05
 
 rc5 (with rc3, rc4): speed-ups. Live dropouts traced to the Windows Balanced power plan; default block size set to 128.

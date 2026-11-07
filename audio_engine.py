@@ -17,6 +17,7 @@ from dataclasses import replace
 
 from effects import EffectsChain
 from stream_config import StreamConfig, build_ladder, check_same_hostapi
+from settings_store import default_device_ids
 from telemetry import Telemetry, short_mode
 import latency_core
 from debug_log import TestSignal
@@ -111,7 +112,7 @@ class AudioEngine:
         try:
             devices = sd.query_devices()
             hostapis = sd.query_hostapis()
-            default_in, default_out = sd.default.device
+            default_in, default_out = default_device_ids(hostapis, sd.default.device)
         except Exception as e:
             return rows, str(e)
 
@@ -124,8 +125,8 @@ class AudioEngine:
                 "max_in": dev["max_input_channels"],
                 "max_out": dev["max_output_channels"],
                 "default_sr": dev.get("default_samplerate", 0.0),
-                "is_default_in": idx == default_in,
-                "is_default_out": idx == default_out,
+                "is_default_in": idx in default_in,
+                "is_default_out": idx in default_out,
             })
         return rows, None
 

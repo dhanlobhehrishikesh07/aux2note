@@ -1,4 +1,4 @@
-# Manual test guide (checklist M1-M13) - Live Looper Pro 2.0 rc5
+# Manual test guide (checklist M1-M13) - Live Looper Pro 2.0 rc6
 
 For a beginner on Windows 10. Do the tests in this order. After each group, send me what is listed under **Send**.
 Always: Windows power plan = **High performance**, Windows volume **low**, other programs closed.
@@ -8,11 +8,12 @@ If you hear a loud squeal at any time: untick INPUT LOOPBACK and lower the volum
 ## Group A: start, mount, latency, hear yourself (M1, M2, M4 again, M3)
 
 ### M1 - the app starts
-1. Close any open looper window. Double-click `run_looper.bat` in the rc5 folder (this also tests M13 partly).
+1. Close any open looper window. Double-click `run_looper.bat` in the rc6 folder (this also tests M13 partly).
 2. Expect: a window titled "Live Looper Pro 2.0". At the bottom, the Debug Center Log lists your sound devices ("15 device(s) total ..."), with no red lines.
 3. Send: screenshot of the whole window.
 
 ### M2 - AUTO and MOUNT (and the power plan warning)
+0. Before AUTO, check the **Input Device** box shows the WASAPI **Line In (Realtek High Definition Audio)** and not a webcam microphone. If MOUNT fails with `Invalid sample rate`, choose the WASAPI Line In and WASAPI Speakers by hand and mount again, and tell me.
 1. Click **AUTO (recommended)**. Expect the Log line: `AUTO: WASAPI exclusive 48000 Hz / block 128, default devices.`
 2. Click **MOUNT AUDIO ENGINE**. Expect: status line `WASAPI EXCL 48000/128 ...`, Log `Trying exclusive 48000/128 ... OK`, button turns red "UNMOUNT AUDIO ENGINE".
 3. With High performance on, expect **no** yellow line about the Windows power plan.
@@ -20,7 +21,7 @@ If you hear a loud squeal at any time: untick INPUT LOOPBACK and lower the volum
 5. Send: screenshot of the Log after step 2, and one of the Log after the Balanced mount (step 4). Tell me if the warning did NOT appear on Balanced (that would be a bug).
 
 ### M4 again - calibrate in this new folder (needed so overdubs line up)
-The calibration is saved per folder, so rc5 starts with offset 0.
+The calibration is saved per folder, so rc6 starts with offset 0.
 1. Plug the cable **green jack to blue jack**. Windows volume low.
 2. With the engine mounted at 128, click **CALIBRATE LATENCY**, wait about 6 seconds.
 3. Expect: a message with Status OK, Round trip about 9.6 ms, 6 of 6 bursts, and the Record offset box filled (about 9.6).

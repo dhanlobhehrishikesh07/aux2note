@@ -45,5 +45,63 @@ class AutoDefaultTests(unittest.TestCase):
         self.assertIn(128, ss.BLOCK_SIZES)
 
 
+
+class DefaultDeviceTests(unittest.TestCase):
+    """Regression: a USB webcam microphone (WASAPI, 16000 Hz) became the AUTO input."""
+
+    # Device list as seen on the user's PC after the webcam was plugged in.
+    HOSTAPIS = [
+        {"name": "MME", "default_input_device": 1, "default_output_device": 4},
+        {"name": "Windows DirectSound", "default_input_device": 5, "default_output_device": 8},
+        {"name": "ASIO", "default_input_device": 10, "default_output_device": 10},
+        {"name": "Windows WASAPI", "default_input_device": 13, "default_output_device": 11},
+        {"name": "Windows WDM-KS", "default_input_device": 15, "default_output_device": 14},
+    ]
+    NAMES = {1: "Line In (Realtek High Definitio", 4: "Speakers (Realtek High Definiti",
+             11: "Speakers (Realtek High Definition Audio)",
+             12: "Microphone (ZQ-1080RL HD Camera)",
+             13: "Line In (Realtek High Definition Audio)"}
+
+    def rows(self, ins, outs):
+        return [{"id": i, "name": self.NAMES.get(i, f"dev{i}"),
+                 "is_default_in": i in ins, "is_default_out": i in outs}
+                for i in range(19)]
+
+    def test_default_ids_cover_every_host_api(self):
+        ins, outs = ss.default_device_ids(self.HOSTAPIS, (1, 4))
+        self.assertEqual(ins, {1, 5, 10, 13, 15})
+        self.assertEqual(outs, {4, 8, 10, 11, 14})
+
+    def test_negative_and_missing_defaults_ignored(self):
+        apis = [{"name": "X", "default_input_device": -1, "default_output_device": None}]
+        self.assertEqual(ss.default_device_ids(apis, (-1, -1)), (set(), set()))
+        self.assertEqual(ss.default_device_ids(None, None), (set(), set()))
+
+    def test_auto_picks_wasapi_line_in_not_the_webcam(self):
+        ins, outs = ss.default_device_ids(self.HOSTAPIS, (1, 4))
+        rows = self.rows(ins, outs)
+        wasapi_in = [(12, "ID 12: Microphone (ZQ-1080RL HD Camera)  [Windows WASAPI]"),
+                     (13, "ID 13: Line In (Realtek High Definition Audio)  [Windows WASAPI]")]
+        wasapi_out = [(11, "ID 11: Speakers (Realtek High Definition Audio)  [Windows WASAPI]")]
+        self.assertEqual(ss.preferred_index(wasapi_in, rows, "is_default_in"), 1)
+        self.assertEqual(ss.preferred_index(wasapi_out, rows, "is_default_out"), 0)
+
+    def test_old_behaviour_would_have_failed(self):
+        """Only the MME default known (the old rows): the name fallback must still find
+        Line In although MME cut its name to 31 characters."""
+        rows = self.rows({1}, {4})
+        wasapi_in = [(12, "ID 12: Microphone (ZQ-1080RL HD Camera)  [Windows WASAPI]"),
+                     (13, "ID 13: Line In (Realtek High Definition Audio)  [Windows WASAPI]")]
+        self.assertEqual(ss.preferred_index(wasapi_in, rows, "is_default_in"), 1)
+
+    def test_same_name_helper(self):
+        f = ss._same_device_name
+        self.assertTrue(f("Line In (Realtek High Definitio", "Line In (Realtek High Definition Audio)"))
+        self.assertTrue(f("Speakers (Realtek High Definition Audio)", "Speakers (Realtek High Definition Audio)"))
+        self.assertFalse(f("Microphone (ZQ-1080RL HD Camera)", "Line In (Realtek High Definition Audio)"))
+        self.assertFalse(f("", "Line In"))
+        self.assertFalse(f("Mic", "Microphone (long name here)"))   # too short to trust a prefix
+
+
 if __name__ == "__main__":
     unittest.main()

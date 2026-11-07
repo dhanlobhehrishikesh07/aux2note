@@ -120,16 +120,49 @@ def filter_by_driver(entries, driver):
     return [(i, l) for i, l in entries if driver_of(l) == driver]
 
 
+def default_device_ids(hostapis, sd_default):
+    """(input_ids, output_ids): the default device of EVERY host API (MME, DirectSound,
+    WASAPI, ...) plus the sounddevice default pair. Needed because the plain Windows
+    default is an MME device, so on its own it never matches a WASAPI device and the
+    AUTO button then picked the first WASAPI device in the list (for example a webcam
+    microphone that only supports 16000 Hz)."""
+    ins, outs = set(), set()
+    for api in hostapis or []:
+        di, do = api.get("default_input_device"), api.get("default_output_device")
+        if isinstance(di, int) and di >= 0:
+            ins.add(di)
+        if isinstance(do, int) and do >= 0:
+            outs.add(do)
+    try:
+        di, do = sd_default
+        if isinstance(di, int) and di >= 0:
+            ins.add(di)
+        if isinstance(do, int) and do >= 0:
+            outs.add(do)
+    except Exception:
+        pass
+    return ins, outs
+
+
+def _same_device_name(a, b):
+    """MME cuts device names at 31 characters, so compare as prefixes too."""
+    a, b = (a or "").strip(), (b or "").strip()
+    if not a or not b:
+        return False
+    return a == b or (min(len(a), len(b)) >= 12 and (a.startswith(b) or b.startswith(a)))
+
+
 def preferred_index(entries, rows, default_key):
-    """Index of the entry to preselect: the Windows default device if it is
-    in the list, else a device with the same name as the default, else 0."""
+    """Index of the entry to preselect: the default device if it is in the list,
+    else a device whose name matches a default device's name (also when MME cut the
+    name short), else 0."""
     default_ids = {r["id"] for r in rows if r.get(default_key)}
     for i, (dev_id, _) in enumerate(entries):
         if dev_id in default_ids:
             return i
-    names = {r["name"] for r in rows if r["id"] in default_ids}
+    names = [r["name"] for r in rows if r["id"] in default_ids]
     for i, (_, label) in enumerate(entries):
-        if name_of(label) in names:
+        if any(_same_device_name(name_of(label), n) for n in names):
             return i
     return 0
 
