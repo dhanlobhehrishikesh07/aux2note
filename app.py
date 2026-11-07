@@ -337,6 +337,8 @@ class LiveLooperApp:
         self.ruler = TimelineRuler(outer, self.view, self.engine.sample_rate, width_px=TIMELINE_WIDTH_PX)
         self.ruler.grid(row=0, column=1, sticky="ew")
         self.ruler.bind("<Button-1>", self._on_ruler_click)
+        # rc8: the ruler must rescale when the zoom changes (it did not before).
+        self.view.add_listener(self.ruler.redraw)
 
         # Frozen header column: vertical scroll only.
         self.header_canvas = tk.Canvas(outer, width=CONTROL_COL_WIDTH, bg="#121212", highlightthickness=0)

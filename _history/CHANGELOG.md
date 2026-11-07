@@ -1,5 +1,11 @@
 # Change log (reconstructed from saved folders)
 
+## M08
+
+rc8: the time ruler did not follow zoom; it now redraws on every zoom change.
+
+[Details](versions/M08.md)
+
 ## M07
 
 rc7: track rows were hidden on small screens; the timeline now has a minimum height.

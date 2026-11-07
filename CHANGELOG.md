@@ -1,5 +1,10 @@
 # Changelog
 
+## v2.0-rc8 - time ruler did not follow ZOOM (found at checklist M5)
+- Bug: ZOOM + / ZOOM - rescaled the waveform clips but not the time ruler, so after zooming the ruler showed wrong times (a 5.44 s clip looked 13 s long).
+- Fix: the ruler now redraws on every zoom change (`self.view.add_listener(self.ruler.redraw)`). Click-to-seek was already correct. No audio or DSP code changed.
+- Also includes the rc7 layout fix below.
+
 ## v2.0-rc7 - track rows were hidden on small screens (found at checklist M5)
 - Bug: on a 1440x900 screen the timeline area shrank to just the ruler, so the track rows (name, ARM, FX, waveform) were not visible and a track could not be armed.
 - Fix: the timeline row now keeps a minimum height of 190 px (one full track row, ruler and scrollbar), and the Debug Center tabs are shorter (4 rows instead of 7). No audio or DSP code changed.
