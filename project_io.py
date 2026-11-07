@@ -15,8 +15,9 @@ import numpy as np
 import soundfile as sf
 
 from track import Track
+from version import APP_VERSION
 
-PROJECT_VERSION = 1
+PROJECT_VERSION = 1   # file FORMAT version (unchanged, old files still load)
 RENDER_BLOCK = 2048
 
 
@@ -31,6 +32,7 @@ def save_project(path, engine):
         tracks_snapshot = list(engine.tracks)
         data = {
             "version": PROJECT_VERSION,
+            "app_version": APP_VERSION,
             "sample_rate": engine.sample_rate,
             "audio": {"sample_rate": engine.sample_rate, "block_size": engine.block_size},
             "loop_enabled": engine.loop_enabled,

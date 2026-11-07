@@ -392,8 +392,8 @@ def cmd_dsp_bench(args):
     except Exception as e:
         sys.exit("Cannot import effects.py from %s: %s" % (args.app_dir, e))
     fs = 48000
-    print("Time to process ONE mono block per effect, as %% of the time available (block length).")
-    print("Over ~50%% = will crackle once several tracks run. Over 100%% = guaranteed dropouts.\n")
+    print("Time to process ONE mono block per effect, as % of the time available (block length).")
+    print("Over ~50% = will crackle once several tracks run. Over 100% = guaranteed dropouts.\n")
     stages = ["eq", "compressor", "distortion", "delay", "reverb"]
     print("%-12s" % "effect" + "".join("%12s" % ("blk %d" % b) for b in args.blocks))
     for name in stages + ["ALL"]:

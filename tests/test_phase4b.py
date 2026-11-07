@@ -47,7 +47,7 @@ class SettingsFileTests(unittest.TestCase):
                        "record_offset_ms": 99999, "driver": "MME", "evil": 1}, f)
         got = ss.load_settings(self.path)
         self.assertEqual(got["sample_rate"], 48000)
-        self.assertEqual(got["block_size"], 64)
+        self.assertEqual(got["block_size"], ss.DEFAULT_SETTINGS["block_size"])
         self.assertTrue(got["exclusive"])
         self.assertEqual(got["record_offset_ms"], 0.0)
         self.assertEqual(got["driver"], "MME")
@@ -96,7 +96,7 @@ class ConfigTests(unittest.TestCase):
     def test_auto_choice(self):
         a = ss.auto_choice()
         self.assertEqual((a["driver"], a["exclusive"], a["sample_rate"], a["block_size"]),
-                         (WASAPI_NAME, True, 48000, 64))
+                         (WASAPI_NAME, True, 48000, 128))
 
     def test_offset_parsing(self):
         self.assertEqual(ss.parse_offset_ms("8,2"), 8.2)
@@ -172,7 +172,7 @@ class PanelSmokeTests(unittest.TestCase):
     def test_defaults_are_wasapi_exclusive(self):
         c = self.p.get_config()
         self.assertEqual((c.api, c.exclusive, c.sample_rate, c.block_size),
-                         (WASAPI_NAME, True, 48000, 64))
+                         (WASAPI_NAME, True, 48000, 128))
         self.assertEqual((c.in_device, c.out_device), (5, 7))
 
     def test_driver_switch_filters_and_disables_exclusive(self):
@@ -189,7 +189,7 @@ class PanelSmokeTests(unittest.TestCase):
         self.p.block_var.set("256")
         self.p.apply_auto()
         c = self.p.get_config()
-        self.assertEqual((c.api, c.exclusive, c.block_size), (WASAPI_NAME, True, 64))
+        self.assertEqual((c.api, c.exclusive, c.block_size), (WASAPI_NAME, True, 128))
         self.p.offset_var.set("8.2")
         self.assertAlmostEqual(self.p.record_offset_ms(), 8.2)
         self.p.offset_var.set("junk")

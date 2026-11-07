@@ -25,7 +25,7 @@ class AudioSettingsPanel(ttk.LabelFrame):
         self.driver_var = tk.StringVar(value=ss.DEFAULT_SETTINGS["driver"])
         self.exclusive_var = tk.BooleanVar(value=True)
         self.rate_var = tk.StringVar(value="48000")
-        self.block_var = tk.StringVar(value="64")
+        self.block_var = tk.StringVar(value="128")
         self.in_var = tk.StringVar()
         self.out_var = tk.StringVar()
         self.offset_var = tk.StringVar(value="0")
@@ -177,7 +177,7 @@ class AudioSettingsPanel(ttk.LabelFrame):
             self._update_mode_state()
         finally:
             self._busy = False
-        self._log("AUTO: WASAPI exclusive 48000 Hz / block 64, default devices.", "SYS")
+        self._log("AUTO: WASAPI exclusive 48000 Hz / block 128, default devices.", "SYS")
         self._changed()
 
     def apply_settings(self, s):

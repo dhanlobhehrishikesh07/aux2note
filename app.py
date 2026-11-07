@@ -34,8 +34,10 @@ from track import Track
 from waveform_widget import TimelineView, TimelineRuler, TrackStrip, CONTROL_COL_WIDTH
 from fx_dialog import FxDialog, MasterFxDialog
 import debug_log
+import power_plan
 from debug_center import DebugCenter
 import project_io
+from version import APP_NAME, APP_VERSION
 
 TIMELINE_WIDTH_PX = 3000
 
@@ -43,7 +45,7 @@ TIMELINE_WIDTH_PX = 3000
 class LiveLooperApp:
     def __init__(self, root):
         self.root = root
-        self.root.title("Live Looper Pro")
+        self.root.title(f"{APP_NAME} {APP_VERSION}")
         self.root.geometry("1180x900")
         self.root.configure(bg="#121212")
 
@@ -530,6 +532,9 @@ class LiveLooperApp:
             self.log(f"Audio engine mounted ({self.engine.mode_name}). Press PLAY to start the transport.", "SUCCESS")
             if self.engine.active_config is not None and self.engine.active_config.exclusive:
                 self.log("[AUDIO] Exclusive mode: other programs cannot use this sound card until you UNMOUNT.", "WARN")
+            warn = power_plan.warning_for(power_plan.get_active_scheme())
+            if warn:
+                self.log(warn, "WARN")
         except Exception as e:
             self.log(f"Failed to mount audio engine: {e}", "CRIT")
             messagebox.showerror(

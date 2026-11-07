@@ -39,7 +39,8 @@ class RingAndFile(unittest.TestCase):
         d = mk()
         d.add("to file", "SYS")
         d.close()
-        txt = open(os.path.join(d.log_dir, "looper.log"), encoding="utf-8").read()
+        with open(os.path.join(d.log_dir, "looper.log"), encoding="utf-8") as fh:
+            txt = fh.read()
         self.assertIn("to file", txt)
 
     def test_bad_dir_does_not_crash(self):

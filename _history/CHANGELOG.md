@@ -1,5 +1,11 @@
 # Change log (reconstructed from saved folders)
 
+## M05
+
+rc5 (with rc3, rc4): speed-ups. Live dropouts traced to the Windows Balanced power plan; default block size set to 128.
+
+[Details](versions/M05.md)
+
 ## M04
 
 Phases up to 6: debug centre, logging, in-app latency calibration and saved audio settings.

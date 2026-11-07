@@ -22,7 +22,7 @@ DEFAULT_SETTINGS = {
     "driver": WASAPI_NAME,
     "exclusive": True,
     "sample_rate": 48000,
-    "block_size": 64,
+    "block_size": 128,
     "record_offset_ms": 0.0,
     "in_device": "",     # device NAME (ids change between boots)
     "out_device": "",
@@ -174,5 +174,9 @@ def ms_to_samples(ms, sample_rate):
 
 
 def auto_choice():
-    """The AUTO (recommended) button: WASAPI exclusive 48000 / 64."""
-    return dict(driver=WASAPI_NAME, exclusive=True, sample_rate=48000, block_size=64)
+    """The AUTO (recommended) button: WASAPI exclusive 48000 / 128.
+
+    128 was chosen from real-PC measurements: round trip 9.6 ms (target 12 ms) and a
+    10-minute soak with typical effects had 0 late blocks. Block 64 had rare late blocks
+    with all effects on; block 256 is the cleanest but its round trip is 12.3 ms."""
+    return dict(driver=WASAPI_NAME, exclusive=True, sample_rate=48000, block_size=128)

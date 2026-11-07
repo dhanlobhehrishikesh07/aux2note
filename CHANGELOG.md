@@ -1,5 +1,42 @@
 # Changelog
 
+## v2.0-rc5 - power plan found, safe block size chosen
+- Root cause of the live-only dropouts: the Windows **Balanced** power plan. With High performance, the rc4 code passes: 5 of 5 one-minute experiments clean, and 10-minute soaks with all effects: block 256 = 0 late blocks (twice), block 128 = 6-7 late blocks in 225,000, block 64 = 9 in 450,018.
+- Measured round trip (cable calibration): 9.60 ms at block 128, 12.29 ms at block 256.
+- 10-minute soak, block 128, typical effects: 0 late blocks in 225,023 (13.6 % CPU).
+- AUTO and the default block size are now **128** (was 64). Settings saved by older versions keep their block size until AUTO is pressed.
+- New `power_plan.py`: after MOUNT the app reads the Windows power plan and logs a WARN if it is Balanced or Power saver. It never changes the plan. The debug report has a `Power plan:` line.
+- README: power plan section with the measured table, `--fx` soak option, updated troubleshooting.
+- tests: 156 (unittest OK on the real PC, 0 skipped), new tests/test_phase7c.py. Two Tk panel tests that assumed the old default block 64 were updated to 128.
+- Not changed: DSP code and effect behaviour, process priority/timer tuning (no measurable gain). Not done: RTT at block 64, 10-minute typical-effects soak at block 64, manual checklist M1-M13 on the real PC (mostly), PyInstaller build.
+
+## v2.0-rc4 - first real speed-ups (DSP) and engine-only test
+- Round-1 live experiments (switch interval, process priority, 1 ms timer) did not help. The priority option had a bug (did not apply) and is fixed (proper ctypes types).
+- Reverb: combs now process the whole block and each all-pass is chunked by its own delay length (same samples as before, 12 -> 7 Python calls per block at block 128). dsp_bench reverb 1.4 % -> 1.0 % at block 128.
+- Compressor: REFINE 2 -> 1 (about 20 % faster). Max error vs the v1.1 reference stays below -99 dBFS on noise, bursts, clicks, level steps and a square wave (test limit -60 dBFS).
+- `tools/soak_test.py --fx none|typical|all` (all start from every effect OFF). `none` measures the engine alone. New `run_experiments2.bat`.
+- tests: 149 (unittest OK).
+
+## v2.0-rc3 - live speed experiments
+- Profiler on a real PC: offline callback is steady (1.11 ms at block 128, no spikes, GC not the cause); the live soak is twice as slow with spikes, so the cause is live-only.
+- `tools/soak_test.py` live options: `--switch-interval`, `--priority high`, `--timer1`. New `run_experiments.bat`. tests/test_phase7.py: tuning test (146 tests).
+- Still not fixed: live soak fails at blocks 64/128/256.
+
+## v2.0-rc2 - performance diagnostics (after the first live soak FAILED on a real PC)
+- Live soak at block 64/128/256 failed (see HANDOFF_phase7b_live_soak.md). New `tools/profile_callback.py`, `run_diagnostics.bat`, `run_soak.bat`.
+- Tests: unclosed-file warnings fixed. docs/ now holds the Developer Guide.
+- The performance fix itself is NOT done yet (next session).
+
+## v2.0 - Phase 7 (final QA, packaging, docs)
+- Version 2.0 everywhere: one `version.py`, shown in the window title and the debug report. Project files get an `app_version` stamp (file format version is unchanged; v1.x files still load).
+- New `tools/soak_test.py`: 4 takes recorded and overdubbed, all effects on every track and the master bus. `--offline` checks CPU headroom without a sound card; `--live` uses the real sound card (WASAPI exclusive 48000/64) and judges xruns. Exit code 0 = PASS.
+- `latency_lab.py dsp-bench`: the literal `%%` in the two heading lines now prints `%`.
+- New `run_looper.bat` (checks Python 3.10+, installs requirements, starts the app, writes `logs\launcher.log` on failure).
+- README rewritten for v2.0: install, exclusive mode and its side effects, GUI tour, calibration, Debug Center, troubleshooting table, how to run tests and the soak test.
+- New `docs/QA_RESULTS.md`: automated results filled in, manual checklist M1-M11 and the real-PC soak left for the user to tick.
+- tests/test_phase7.py.
+- Not done on purpose: PyInstaller build (needs a Windows machine; see README).
+
 ## Phase 6 - Debug Center and logging
 - New `debug_log.py` (pure Python): levels DEBUG/INFO/WARN/ERROR/CRIT, ring buffer (last 2,000 lines), rotating file `logs/looper.log`, `log_rt()` for the audio callback (only counts; the GUI turns counts into lines), debug report builder, global exception handler, test-signal generator.
 - New `debug_center.py`: panel [4] is now a DEBUG CENTER with tabs Log (level filter + search, coloured), Engine (live values), Devices (inventory + Rescan), Tracks (length, offset, effects on, estimated CPU).

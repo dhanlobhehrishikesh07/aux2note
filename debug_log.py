@@ -23,7 +23,7 @@ _RANK = {n: i for i, n in enumerate(LEVELS)}
 RING_SIZE = 2000
 _PREFIX_LEVEL = {"BOOT": "DEBUG", "PROBE": "DEBUG", "WARN": "WARN",
                  "ERROR": "ERROR", "CRIT": "CRIT"}
-VERSION = "2.0"
+from version import APP_VERSION as VERSION  # noqa: E402
 
 
 def level_for(prefix):
@@ -196,6 +196,11 @@ def build_report(engine, settings=None, dlog=None, n_log=100, device_rows=None):
     L.append(f"Python: {sys.version.split()[0]} ({platform.architecture()[0]})")
     for k, v in library_versions().items():
         L.append(f"{k}: {v}")
+    try:
+        import power_plan
+        L.append(f"Power plan: {power_plan.describe(power_plan.get_active_scheme())}")
+    except Exception:
+        L.append("Power plan: unknown")
     L += ["", "== SETTINGS =="]
     for k, v in sorted((settings or {}).items()):
         L.append(f"{k}: {v}")
