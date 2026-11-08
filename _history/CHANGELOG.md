@@ -1,5 +1,11 @@
 # Change log (reconstructed from saved folders)
 
+## M09b
+
+Variant of M09: same code, with differences in documents or data
+
+[Details](versions/M09b.md)
+
 ## M09a
 
 rc10 (with rc9): clean audio pack against crackle, noise and pops; STOP really stops; softer limiter and distortion.

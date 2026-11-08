@@ -1,0 +1,443 @@
+11:39:18 DEBUG [BOOT] ==============================================================================
+11:39:18 DEBUG [BOOT]            AUDIO DRIVER & DEVICE INVENTORY (FULL SYSTEM SCAN)
+11:39:18 DEBUG [BOOT] ==============================================================================
+11:39:18 DEBUG [PROBE] ID 00 | Driver: MME            | In: 2 Out: 0 | 44100 Hz |  - Input
+11:39:18 DEBUG [PROBE] ID 01 | Driver: MME            | In: 2 Out: 0 | 44100 Hz | Line In (Realtek High Definitio [DEFAULT-IN]
+11:39:18 DEBUG [PROBE] ID 02 | Driver: MME            | In: 2 Out: 0 | 44100 Hz | Microphone (ZQ-1080RL HD Camera
+11:39:18 DEBUG [PROBE] ID 03 | Driver: MME            | In: 0 Out: 2 | 44100 Hz |  - Output
+11:39:18 DEBUG [PROBE] ID 04 | Driver: MME            | In: 0 Out: 8 | 44100 Hz | Speakers (Realtek High Definiti [DEFAULT-OUT]
+11:39:18 DEBUG [PROBE] ID 05 | Driver: Windows DirectSound | In: 2 Out: 0 | 44100 Hz | Primary Sound Capture Driver [DEFAULT-IN]
+11:39:18 DEBUG [PROBE] ID 06 | Driver: Windows DirectSound | In: 2 Out: 0 | 44100 Hz | Line In (Realtek High Definition Audio)
+11:39:18 DEBUG [PROBE] ID 07 | Driver: Windows DirectSound | In: 2 Out: 0 | 44100 Hz | Microphone (ZQ-1080RL HD Camera)
+11:39:18 DEBUG [PROBE] ID 08 | Driver: Windows DirectSound | In: 0 Out: 2 | 44100 Hz | Primary Sound Driver [DEFAULT-OUT]
+11:39:18 DEBUG [PROBE] ID 09 | Driver: Windows DirectSound | In: 0 Out: 8 | 44100 Hz | Speakers (Realtek High Definition Audio)
+11:39:18 DEBUG [PROBE] ID 10 | Driver: ASIO           | In: 2 Out: 8 | 44100 Hz | ASIO4ALL v2 [DEFAULT-IN, DEFAULT-OUT]
+11:39:18 DEBUG [PROBE] ID 11 | Driver: Windows WASAPI | In: 0 Out: 2 | 48000 Hz | Speakers (Realtek High Definition Audio) [DEFAULT-OUT]
+11:39:18 DEBUG [PROBE] ID 12 | Driver: Windows WASAPI | In: 2 Out: 0 | 16000 Hz | Microphone (ZQ-1080RL HD Camera)
+11:39:18 DEBUG [PROBE] ID 13 | Driver: Windows WASAPI | In: 2 Out: 0 | 48000 Hz | Line In (Realtek High Definition Audio) [DEFAULT-IN]
+11:39:18 DEBUG [PROBE] ID 14 | Driver: Windows WDM-KS | In: 0 Out: 8 | 44100 Hz | Speakers (Realtek HD Audio output) [DEFAULT-OUT]
+11:39:18 DEBUG [PROBE] ID 15 | Driver: Windows WDM-KS | In: 2 Out: 0 | 44100 Hz | Stereo Mix (Realtek HD Audio Stereo input)
+11:39:18 DEBUG [PROBE] ID 16 | Driver: Windows WDM-KS | In: 2 Out: 0 | 44100 Hz | Line In (Realtek HD Audio Line input) [DEFAULT-IN]
+11:39:18 DEBUG [PROBE] ID 17 | Driver: Windows WDM-KS | In: 2 Out: 0 | 44100 Hz | Microphone (Realtek HD Audio Mic input)
+11:39:18 DEBUG [PROBE] ID 18 | Driver: Windows WDM-KS | In: 2 Out: 0 | 16000 Hz | Microphone (ZQ-1080RL HD Camera)
+11:39:18 DEBUG [BOOT] ==============================================================================
+11:39:18 INFO  [SYS] 19 device(s) total | 13 usable input(s), 7 usable output(s). Select devices and MOUNT AUDIO ENGINE.
+11:39:23 INFO  [SYS] AUTO: WASAPI exclusive 48000 Hz / block 128, default devices.
+11:39:24 INFO  [SYS] [AUDIO] Trying exclusive 48000/128 ...
+11:39:24 INFO  [SUCCESS] [AUDIO] Trying exclusive 48000/128 ... OK
+11:39:24 INFO  [SUCCESS] [AUDIO] Running: WASAPI EXCLUSIVE 48000 Hz / 128
+11:39:24 INFO  [SUCCESS] Audio engine mounted (WASAPI EXCLUSIVE 48000 Hz / 128). Press PLAY to start the transport.
+11:39:24 WARN  [WARN] [AUDIO] Exclusive mode: other programs cannot use this sound card until you UNMOUNT.
+11:39:30 INFO  [SYS] Audio engine unmounted.
+11:39:44 INFO  [SYS] [AUDIO] Trying exclusive 48000/128 ...
+11:39:44 INFO  [SUCCESS] [AUDIO] Trying exclusive 48000/128 ... OK
+11:39:44 INFO  [SUCCESS] [AUDIO] Running: WASAPI EXCLUSIVE 48000 Hz / 128
+11:39:44 INFO  [SUCCESS] Audio engine mounted (WASAPI EXCLUSIVE 48000 Hz / 128). Press PLAY to start the transport.
+11:39:44 WARN  [WARN] [AUDIO] Exclusive mode: other programs cannot use this sound card until you UNMOUNT.
+11:39:49 INFO  [SYS] [CALIB] Started. Do not touch the audio settings for 6 seconds.
+11:39:49 INFO  [SYS] [CALIB] Playing test chirps ...
+11:39:55 INFO  [SUCCESS] [CALIB] RTT 9.59 ms, jitter 0.00 ms, level -8.4 dBFS (WASAPI EXCL 48000/128)
+11:41:34 DEBUG [BOOT] ==============================================================================
+11:41:34 DEBUG [BOOT]            AUDIO DRIVER & DEVICE INVENTORY (FULL SYSTEM SCAN)
+11:41:34 DEBUG [BOOT] ==============================================================================
+11:41:34 DEBUG [PROBE] ID 00 | Driver: MME            | In: 2 Out: 0 | 44100 Hz |  - Input
+11:41:34 DEBUG [PROBE] ID 01 | Driver: MME            | In: 2 Out: 0 | 44100 Hz | Line In (Realtek High Definitio [DEFAULT-IN]
+11:41:34 DEBUG [PROBE] ID 02 | Driver: MME            | In: 2 Out: 0 | 44100 Hz | Microphone (ZQ-1080RL HD Camera
+11:41:34 DEBUG [PROBE] ID 03 | Driver: MME            | In: 0 Out: 2 | 44100 Hz |  - Output
+11:41:34 DEBUG [PROBE] ID 04 | Driver: MME            | In: 0 Out: 8 | 44100 Hz | Speakers (Realtek High Definiti [DEFAULT-OUT]
+11:41:34 DEBUG [PROBE] ID 05 | Driver: Windows DirectSound | In: 2 Out: 0 | 44100 Hz | Primary Sound Capture Driver [DEFAULT-IN]
+11:41:34 DEBUG [PROBE] ID 06 | Driver: Windows DirectSound | In: 2 Out: 0 | 44100 Hz | Line In (Realtek High Definition Audio)
+11:41:34 DEBUG [PROBE] ID 07 | Driver: Windows DirectSound | In: 2 Out: 0 | 44100 Hz | Microphone (ZQ-1080RL HD Camera)
+11:41:34 DEBUG [PROBE] ID 08 | Driver: Windows DirectSound | In: 0 Out: 2 | 44100 Hz | Primary Sound Driver [DEFAULT-OUT]
+11:41:34 DEBUG [PROBE] ID 09 | Driver: Windows DirectSound | In: 0 Out: 8 | 44100 Hz | Speakers (Realtek High Definition Audio)
+11:41:34 DEBUG [PROBE] ID 10 | Driver: ASIO           | In: 2 Out: 8 | 44100 Hz | ASIO4ALL v2 [DEFAULT-IN, DEFAULT-OUT]
+11:41:34 DEBUG [PROBE] ID 11 | Driver: Windows WASAPI | In: 0 Out: 2 | 48000 Hz | Speakers (Realtek High Definition Audio) [DEFAULT-OUT]
+11:41:34 DEBUG [PROBE] ID 12 | Driver: Windows WASAPI | In: 2 Out: 0 | 16000 Hz | Microphone (ZQ-1080RL HD Camera)
+11:41:34 DEBUG [PROBE] ID 13 | Driver: Windows WASAPI | In: 2 Out: 0 | 48000 Hz | Line In (Realtek High Definition Audio) [DEFAULT-IN]
+11:41:34 DEBUG [PROBE] ID 14 | Driver: Windows WDM-KS | In: 0 Out: 8 | 44100 Hz | Speakers (Realtek HD Audio output) [DEFAULT-OUT]
+11:41:34 DEBUG [PROBE] ID 15 | Driver: Windows WDM-KS | In: 2 Out: 0 | 44100 Hz | Stereo Mix (Realtek HD Audio Stereo input)
+11:41:34 DEBUG [PROBE] ID 16 | Driver: Windows WDM-KS | In: 2 Out: 0 | 44100 Hz | Line In (Realtek HD Audio Line input) [DEFAULT-IN]
+11:41:34 DEBUG [PROBE] ID 17 | Driver: Windows WDM-KS | In: 2 Out: 0 | 44100 Hz | Microphone (Realtek HD Audio Mic input)
+11:41:34 DEBUG [PROBE] ID 18 | Driver: Windows WDM-KS | In: 2 Out: 0 | 16000 Hz | Microphone (ZQ-1080RL HD Camera)
+11:41:34 DEBUG [BOOT] ==============================================================================
+11:41:34 INFO  [SYS] 19 device(s) total | 13 usable input(s), 7 usable output(s). Select devices and MOUNT AUDIO ENGINE.
+11:41:40 INFO  [SYS] AUTO: WASAPI exclusive 48000 Hz / block 128, default devices.
+11:41:42 INFO  [SYS] [AUDIO] Trying exclusive 48000/128 ...
+11:41:42 INFO  [SUCCESS] [AUDIO] Trying exclusive 48000/128 ... OK
+11:41:42 INFO  [SUCCESS] [AUDIO] Running: WASAPI EXCLUSIVE 48000 Hz / 128
+11:41:42 INFO  [SUCCESS] Audio engine mounted (WASAPI EXCLUSIVE 48000 Hz / 128). Press PLAY to start the transport.
+11:41:42 WARN  [WARN] [AUDIO] Exclusive mode: other programs cannot use this sound card until you UNMOUNT.
+11:41:44 INFO  [SYS] Audio engine unmounted.
+11:41:59 INFO  [SYS] [AUDIO] Trying exclusive 48000/128 ...
+11:41:59 INFO  [SUCCESS] [AUDIO] Trying exclusive 48000/128 ... OK
+11:41:59 INFO  [SUCCESS] [AUDIO] Running: WASAPI EXCLUSIVE 48000 Hz / 128
+11:41:59 INFO  [SUCCESS] Audio engine mounted (WASAPI EXCLUSIVE 48000 Hz / 128). Press PLAY to start the transport.
+11:41:59 WARN  [WARN] [AUDIO] Exclusive mode: other programs cannot use this sound card until you UNMOUNT.
+11:42:04 INFO  [SYS] [CALIB] Started. Do not touch the audio settings for 6 seconds.
+11:42:04 INFO  [SYS] [CALIB] Playing test chirps ...
+11:42:10 INFO  [SUCCESS] [CALIB] RTT 9.58 ms, jitter 0.00 ms, level -10.2 dBFS (WASAPI EXCL 48000/128)
+11:42:33 INFO  [SYS] Audio engine unmounted.
+11:42:34 INFO  [SYS] [AUDIO] Trying exclusive 48000/128 ...
+11:42:34 INFO  [SUCCESS] [AUDIO] Trying exclusive 48000/128 ... OK
+11:42:34 INFO  [SUCCESS] [AUDIO] Running: WASAPI EXCLUSIVE 48000 Hz / 128
+11:42:34 INFO  [SYS] [CALIB] Using saved calibration: RTT 9.6 ms (WASAPI EXCL 48000/128).
+11:42:34 INFO  [SUCCESS] Audio engine mounted (WASAPI EXCLUSIVE 48000 Hz / 128). Press PLAY to start the transport.
+11:42:34 WARN  [WARN] [AUDIO] Exclusive mode: other programs cannot use this sound card until you UNMOUNT.
+11:42:47 INFO  [SYS] Input loopback monitoring ON.
+11:43:21 INFO  [SYS] Clean input (DC blocker + noise expander) OFF.
+11:43:28 INFO  [SYS] Clean input (DC blocker + noise expander) ON.
+11:43:32 INFO  [SYS] Clean input (DC blocker + noise expander) OFF.
+11:43:36 INFO  [SYS] Clean input (DC blocker + noise expander) ON.
+19:16:36 DEBUG [BOOT] ==============================================================================
+19:16:36 DEBUG [BOOT]            AUDIO DRIVER & DEVICE INVENTORY (FULL SYSTEM SCAN)
+19:16:36 DEBUG [BOOT] ==============================================================================
+19:16:36 DEBUG [PROBE] ID 00 | Driver: MME            | In: 2 Out: 0 | 44100 Hz |  - Input
+19:16:36 DEBUG [PROBE] ID 01 | Driver: MME            | In: 2 Out: 0 | 44100 Hz | Line In (Realtek High Definitio [DEFAULT-IN]
+19:16:36 DEBUG [PROBE] ID 02 | Driver: MME            | In: 2 Out: 0 | 44100 Hz | Microphone (ZQ-1080RL HD Camera
+19:16:36 DEBUG [PROBE] ID 03 | Driver: MME            | In: 0 Out: 2 | 44100 Hz |  - Output
+19:16:36 DEBUG [PROBE] ID 04 | Driver: MME            | In: 0 Out: 8 | 44100 Hz | Speakers (Realtek High Definiti [DEFAULT-OUT]
+19:16:36 DEBUG [PROBE] ID 05 | Driver: Windows DirectSound | In: 2 Out: 0 | 44100 Hz | Primary Sound Capture Driver [DEFAULT-IN]
+19:16:36 DEBUG [PROBE] ID 06 | Driver: Windows DirectSound | In: 2 Out: 0 | 44100 Hz | Line In (Realtek High Definition Audio)
+19:16:36 DEBUG [PROBE] ID 07 | Driver: Windows DirectSound | In: 2 Out: 0 | 44100 Hz | Microphone (ZQ-1080RL HD Camera)
+19:16:36 DEBUG [PROBE] ID 08 | Driver: Windows DirectSound | In: 0 Out: 2 | 44100 Hz | Primary Sound Driver [DEFAULT-OUT]
+19:16:36 DEBUG [PROBE] ID 09 | Driver: Windows DirectSound | In: 0 Out: 8 | 44100 Hz | Speakers (Realtek High Definition Audio)
+19:16:36 DEBUG [PROBE] ID 10 | Driver: ASIO           | In: 2 Out: 8 | 44100 Hz | ASIO4ALL v2 [DEFAULT-IN, DEFAULT-OUT]
+19:16:36 DEBUG [PROBE] ID 11 | Driver: Windows WASAPI | In: 0 Out: 2 | 48000 Hz | Speakers (Realtek High Definition Audio) [DEFAULT-OUT]
+19:16:36 DEBUG [PROBE] ID 12 | Driver: Windows WASAPI | In: 2 Out: 0 | 16000 Hz | Microphone (ZQ-1080RL HD Camera)
+19:16:36 DEBUG [PROBE] ID 13 | Driver: Windows WASAPI | In: 2 Out: 0 | 48000 Hz | Line In (Realtek High Definition Audio) [DEFAULT-IN]
+19:16:36 DEBUG [PROBE] ID 14 | Driver: Windows WDM-KS | In: 0 Out: 8 | 44100 Hz | Speakers (Realtek HD Audio output) [DEFAULT-OUT]
+19:16:36 DEBUG [PROBE] ID 15 | Driver: Windows WDM-KS | In: 2 Out: 0 | 44100 Hz | Stereo Mix (Realtek HD Audio Stereo input)
+19:16:36 DEBUG [PROBE] ID 16 | Driver: Windows WDM-KS | In: 2 Out: 0 | 44100 Hz | Line In (Realtek HD Audio Line input) [DEFAULT-IN]
+19:16:36 DEBUG [PROBE] ID 17 | Driver: Windows WDM-KS | In: 2 Out: 0 | 44100 Hz | Microphone (Realtek HD Audio Mic input)
+19:16:36 DEBUG [PROBE] ID 18 | Driver: Windows WDM-KS | In: 2 Out: 0 | 16000 Hz | Microphone (ZQ-1080RL HD Camera)
+19:16:36 DEBUG [BOOT] ==============================================================================
+19:16:36 INFO  [SYS] 19 device(s) total | 13 usable input(s), 7 usable output(s). Select devices and MOUNT AUDIO ENGINE.
+19:16:39 INFO  [SYS] AUTO: WASAPI exclusive 48000 Hz / block 128, default devices.
+19:16:39 INFO  [SYS] [AUDIO] Trying exclusive 48000/128 ...
+19:16:39 INFO  [SUCCESS] [AUDIO] Trying exclusive 48000/128 ... OK
+19:16:39 INFO  [SUCCESS] [AUDIO] Running: WASAPI EXCLUSIVE 48000 Hz / 128
+19:16:39 INFO  [SYS] [CALIB] Using saved calibration: RTT 9.6 ms (WASAPI EXCL 48000/128).
+19:16:39 INFO  [SUCCESS] Audio engine mounted (WASAPI EXCLUSIVE 48000 Hz / 128). Press PLAY to start the transport.
+19:16:39 WARN  [WARN] [AUDIO] Exclusive mode: other programs cannot use this sound card until you UNMOUNT.
+19:17:10 INFO  [SYS] Input loopback monitoring ON.
+19:20:40 INFO  [SYS] Audio engine unmounted.
+21:10:43 INFO  [SYS] [AUDIO] Trying exclusive 48000/128 ...
+21:10:43 INFO  [SUCCESS] [AUDIO] Trying exclusive 48000/128 ... OK
+21:10:43 INFO  [SUCCESS] [AUDIO] Running: WASAPI EXCLUSIVE 48000 Hz / 128
+21:10:43 INFO  [SYS] [CALIB] Using saved calibration: RTT 9.6 ms (WASAPI EXCL 48000/128).
+21:10:43 INFO  [SUCCESS] Audio engine mounted (WASAPI EXCLUSIVE 48000 Hz / 128). Press PLAY to start the transport.
+21:10:43 WARN  [WARN] [AUDIO] Exclusive mode: other programs cannot use this sound card until you UNMOUNT.
+21:10:46 INFO  [SYS] Audio engine unmounted.
+21:12:43 INFO  [SYS] [AUDIO] Trying exclusive 48000/128 ...
+21:12:43 INFO  [SUCCESS] [AUDIO] Trying exclusive 48000/128 ... OK
+21:12:43 INFO  [SUCCESS] [AUDIO] Running: WASAPI EXCLUSIVE 48000 Hz / 128
+21:12:43 INFO  [SYS] [CALIB] Using saved calibration: RTT 9.6 ms (WASAPI EXCL 48000/128).
+21:12:43 INFO  [SUCCESS] Audio engine mounted (WASAPI EXCLUSIVE 48000 Hz / 128). Press PLAY to start the transport.
+21:12:43 WARN  [WARN] [AUDIO] Exclusive mode: other programs cannot use this sound card until you UNMOUNT.
+21:12:46 INFO  [SYS] Input loopback monitoring OFF.
+21:12:47 INFO  [SYS] Input loopback monitoring ON.
+21:13:23 INFO  [SYS] Clean input (DC blocker + noise expander) OFF.
+21:13:26 INFO  [SYS] Clean input (DC blocker + noise expander) ON.
+21:13:28 INFO  [SYS] Clean input (DC blocker + noise expander) OFF.
+21:13:30 INFO  [SYS] Clean input (DC blocker + noise expander) ON.
+21:15:36 INFO  [SYS] Added empty track 'Track 1'. Arm it and hit Record to capture audio.
+21:15:39 INFO  [LOOPER] [LOOPER] Record offset compensated by 9.6 ms
+21:15:39 INFO  [LOOPER] Recording started on 1 armed track(s).
+21:15:47 INFO  [LOOPER] Recording stopped and committed to track buffer.
+21:15:51 INFO  [SYS] Removed track 'Track 1'.
+21:16:35 INFO  [SYS] Added empty track 'Track 1'. Arm it and hit Record to capture audio.
+21:16:38 INFO  [LOOPER] [LOOPER] Record offset compensated by 9.6 ms
+21:16:38 INFO  [LOOPER] Recording started on 1 armed track(s).
+21:16:52 INFO  [LOOPER] Recording stopped and committed to track buffer.
+21:16:54 INFO  [SYS] Added empty track 'Track 2'. Arm it and hit Record to capture audio.
+21:17:11 INFO  [LOOPER] [LOOPER] Record offset compensated by 9.6 ms
+21:17:11 INFO  [LOOPER] Recording started on 1 armed track(s).
+21:17:29 INFO  [LOOPER] Recording stopped and committed to track buffer.
+21:17:45 INFO  [LOOPER] [LOOPER] Record offset compensated by 9.6 ms
+21:17:45 INFO  [LOOPER] Recording started on 1 armed track(s).
+21:17:47 INFO  [LOOPER] Recording stopped and committed to track buffer.
+21:17:50 INFO  [LOOPER] [LOOPER] Record offset compensated by 9.6 ms
+21:17:50 INFO  [LOOPER] Recording started on 1 armed track(s).
+21:17:53 INFO  [LOOPER] Recording stopped and committed to track buffer.
+21:18:00 INFO  [LOOPER] [LOOPER] Record offset compensated by 9.6 ms
+21:18:00 INFO  [LOOPER] Recording started on 1 armed track(s).
+21:18:19 INFO  [LOOPER] Recording stopped and committed to track buffer.
+21:18:43 INFO  [SYS] Added empty track 'Track 3'. Arm it and hit Record to capture audio.
+21:19:02 INFO  [LOOPER] [LOOPER] Record offset compensated by 9.6 ms
+21:19:02 INFO  [LOOPER] Recording started on 1 armed track(s).
+21:19:19 INFO  [LOOPER] Recording stopped and committed to track buffer.
+21:20:02 INFO  [SYS] Added empty track 'Track 4'. Arm it and hit Record to capture audio.
+21:20:52 INFO  [LOOPER] [LOOPER] Record offset compensated by 9.6 ms
+21:20:52 INFO  [LOOPER] Recording started on 1 armed track(s).
+21:21:10 INFO  [LOOPER] Recording stopped and committed to track buffer.
+21:21:48 INFO  [SYS] Added empty track 'Track 5'. Arm it and hit Record to capture audio.
+21:21:54 INFO  [LOOPER] [LOOPER] Record offset compensated by 9.6 ms
+21:21:54 INFO  [LOOPER] Recording started on 1 armed track(s).
+21:22:00 INFO  [LOOPER] Recording stopped and committed to track buffer.
+21:22:04 INFO  [LOOPER] [LOOPER] Record offset compensated by 9.6 ms
+21:22:04 INFO  [LOOPER] Recording started on 1 armed track(s).
+21:22:21 INFO  [LOOPER] Recording stopped and committed to track buffer.
+21:22:43 INFO  [SYS] Removed track 'Track 4'.
+21:22:45 INFO  [SYS] Removed track 'Track 5'.
+21:22:47 INFO  [SYS] Removed track 'Track 3'.
+21:22:50 INFO  [SYS] Removed track 'Track 2'.
+21:22:52 INFO  [SYS] Removed track 'Track 1'.
+21:22:56 INFO  [SYS] Added empty track 'Track 1'. Arm it and hit Record to capture audio.
+21:23:16 INFO  [SYS] Audio engine unmounted.
+21:27:08 WARN  [WARN] [AUDIO] Tracks exist, so the sample rate stays at 48000 Hz (start a new project to change it).
+21:27:08 INFO  [SYS] [AUDIO] Trying exclusive 48000/128 ...
+21:27:08 INFO  [SUCCESS] [AUDIO] Trying exclusive 48000/128 ... OK
+21:27:08 INFO  [SUCCESS] [AUDIO] Running: WASAPI EXCLUSIVE 48000 Hz / 128
+21:27:08 INFO  [SYS] [CALIB] Using saved calibration: RTT 9.6 ms (WASAPI EXCL 48000/128).
+21:27:08 INFO  [SUCCESS] Audio engine mounted (WASAPI EXCLUSIVE 48000 Hz / 128). Press PLAY to start the transport.
+21:27:08 WARN  [WARN] [AUDIO] Exclusive mode: other programs cannot use this sound card until you UNMOUNT.
+21:28:57 INFO  [LOOPER] [LOOPER] Record offset compensated by 9.6 ms
+21:28:57 INFO  [LOOPER] Recording started on 1 armed track(s).
+21:29:45 INFO  [LOOPER] Recording stopped and committed to track buffer.
+21:29:47 INFO  [SYS] Added empty track 'Track 2'. Arm it and hit Record to capture audio.
+21:29:50 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 1, worst 118%).
+21:30:24 INFO  [SYS] Audio engine unmounted.
+21:35:31 WARN  [WARN] [AUDIO] Tracks exist, so the sample rate stays at 48000 Hz (start a new project to change it).
+21:35:31 INFO  [SYS] [AUDIO] Trying exclusive 48000/128 ...
+21:35:31 INFO  [SUCCESS] [AUDIO] Trying exclusive 48000/128 ... OK
+21:35:31 INFO  [SUCCESS] [AUDIO] Running: WASAPI EXCLUSIVE 48000 Hz / 128
+21:35:31 INFO  [SYS] [CALIB] Using saved calibration: RTT 9.6 ms (WASAPI EXCL 48000/128).
+21:35:31 INFO  [SUCCESS] Audio engine mounted (WASAPI EXCLUSIVE 48000 Hz / 128). Press PLAY to start the transport.
+21:35:31 WARN  [WARN] [AUDIO] Exclusive mode: other programs cannot use this sound card until you UNMOUNT.
+21:35:53 INFO  [LOOPER] [LOOPER] Record offset compensated by 9.6 ms
+21:35:53 INFO  [LOOPER] Recording started on 1 armed track(s).
+21:35:57 INFO  [LOOPER] Recording stopped and committed to track buffer.
+21:35:57 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 1, worst 141%).
+21:36:02 INFO  [LOOPER] [LOOPER] Record offset compensated by 9.6 ms
+21:36:02 INFO  [LOOPER] Recording started on 1 armed track(s).
+21:36:02 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 2, worst 202%).
+21:36:32 INFO  [LOOPER] Recording stopped and committed to track buffer.
+21:37:04 INFO  [LOOPER] [LOOPER] Record offset compensated by 9.6 ms
+21:37:04 INFO  [LOOPER] Recording started on 1 armed track(s).
+21:37:04 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 3, worst 204%).
+21:37:15 INFO  [LOOPER] Recording stopped and committed to track buffer.
+21:37:21 INFO  [LOOPER] [LOOPER] Record offset compensated by 9.6 ms
+21:37:21 INFO  [LOOPER] Recording started on 1 armed track(s).
+21:37:32 INFO  [LOOPER] Recording stopped and committed to track buffer.
+21:37:36 INFO  [LOOPER] [LOOPER] Record offset compensated by 9.6 ms
+21:37:36 INFO  [LOOPER] Recording started on 1 armed track(s).
+21:38:27 INFO  [LOOPER] Recording stopped and committed to track buffer.
+21:39:32 INFO  [SYS] Added empty track 'Track 3'. Arm it and hit Record to capture audio.
+21:39:42 INFO  [LOOPER] [LOOPER] Record offset compensated by 9.6 ms
+21:39:42 INFO  [LOOPER] Recording started on 1 armed track(s).
+21:39:42 WARN  [WARN] [AUDIO] 2 block(s) took longer than the block time (total 5, worst 204%).
+21:39:57 INFO  [LOOPER] Recording stopped and committed to track buffer.
+21:40:13 INFO  [LOOPER] [LOOPER] Record offset compensated by 9.6 ms
+21:40:13 INFO  [LOOPER] Recording started on 1 armed track(s).
+21:40:13 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 6, worst 204%).
+21:40:47 INFO  [LOOPER] Recording stopped and committed to track buffer.
+21:41:02 INFO  [LOOPER] [LOOPER] Record offset compensated by 9.6 ms
+21:41:02 INFO  [LOOPER] Recording started on 1 armed track(s).
+21:41:53 INFO  [LOOPER] Recording stopped and committed to track buffer.
+21:42:51 INFO  [SYS] Added empty track 'Track 4'. Arm it and hit Record to capture audio.
+21:43:53 INFO  [LOOPER] [LOOPER] Record offset compensated by 9.6 ms
+21:43:53 INFO  [LOOPER] Recording started on 1 armed track(s).
+21:44:35 INFO  [LOOPER] Recording stopped and committed to track buffer.
+21:44:40 INFO  [LOOPER] [LOOPER] Record offset compensated by 9.6 ms
+21:44:40 INFO  [LOOPER] Recording started on 1 armed track(s).
+21:44:41 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 7, worst 204%).
+21:45:35 INFO  [LOOPER] Recording stopped and committed to track buffer.
+21:46:21 INFO  [SYS] Added empty track 'Track 5'. Arm it and hit Record to capture audio.
+21:46:27 INFO  [LOOPER] [LOOPER] Record offset compensated by 9.6 ms
+21:46:28 INFO  [LOOPER] Recording started on 1 armed track(s).
+21:46:28 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 8, worst 204%).
+21:46:45 INFO  [LOOPER] Recording stopped and committed to track buffer.
+21:46:45 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 9, worst 204%).
+21:46:55 INFO  [LOOPER] [LOOPER] Record offset compensated by 9.6 ms
+21:46:55 INFO  [LOOPER] Recording started on 1 armed track(s).
+21:46:55 WARN  [WARN] [AUDIO] 3 block(s) took longer than the block time (total 12, worst 219%).
+21:47:49 INFO  [LOOPER] Recording stopped and committed to track buffer.
+21:52:26 INFO  [SUCCESS] Project saved: C:/rocket boys.llproj
+21:52:28 INFO  [SYS] Audio engine unmounted.
+21:53:53 WARN  [WARN] [AUDIO] Tracks exist, so the sample rate stays at 48000 Hz (start a new project to change it).
+21:53:53 INFO  [SYS] [AUDIO] Trying exclusive 48000/128 ...
+21:53:53 INFO  [SUCCESS] [AUDIO] Trying exclusive 48000/128 ... OK
+21:53:53 INFO  [SUCCESS] [AUDIO] Running: WASAPI EXCLUSIVE 48000 Hz / 128
+21:53:53 INFO  [SYS] [CALIB] Using saved calibration: RTT 9.6 ms (WASAPI EXCL 48000/128).
+21:53:53 INFO  [SUCCESS] Audio engine mounted (WASAPI EXCLUSIVE 48000 Hz / 128). Press PLAY to start the transport.
+21:53:53 WARN  [WARN] [AUDIO] Exclusive mode: other programs cannot use this sound card until you UNMOUNT.
+21:54:47 INFO  [SYS] Audio engine unmounted.
+18:51:28 DEBUG [BOOT] ==============================================================================
+18:51:28 DEBUG [BOOT]            AUDIO DRIVER & DEVICE INVENTORY (FULL SYSTEM SCAN)
+18:51:28 DEBUG [BOOT] ==============================================================================
+18:51:28 DEBUG [PROBE] ID 00 | Driver: MME            | In: 2 Out: 0 | 44100 Hz |  - Input
+18:51:28 DEBUG [PROBE] ID 01 | Driver: MME            | In: 2 Out: 0 | 44100 Hz | Line In (Realtek High Definitio [DEFAULT-IN]
+18:51:28 DEBUG [PROBE] ID 02 | Driver: MME            | In: 2 Out: 0 | 44100 Hz | Microphone (ZQ-1080RL HD Camera
+18:51:28 DEBUG [PROBE] ID 03 | Driver: MME            | In: 0 Out: 2 | 44100 Hz |  - Output
+18:51:28 DEBUG [PROBE] ID 04 | Driver: MME            | In: 0 Out: 8 | 44100 Hz | Speakers (Realtek High Definiti [DEFAULT-OUT]
+18:51:28 DEBUG [PROBE] ID 05 | Driver: Windows DirectSound | In: 2 Out: 0 | 44100 Hz | Primary Sound Capture Driver [DEFAULT-IN]
+18:51:28 DEBUG [PROBE] ID 06 | Driver: Windows DirectSound | In: 2 Out: 0 | 44100 Hz | Line In (Realtek High Definition Audio)
+18:51:28 DEBUG [PROBE] ID 07 | Driver: Windows DirectSound | In: 2 Out: 0 | 44100 Hz | Microphone (ZQ-1080RL HD Camera)
+18:51:28 DEBUG [PROBE] ID 08 | Driver: Windows DirectSound | In: 0 Out: 2 | 44100 Hz | Primary Sound Driver [DEFAULT-OUT]
+18:51:28 DEBUG [PROBE] ID 09 | Driver: Windows DirectSound | In: 0 Out: 8 | 44100 Hz | Speakers (Realtek High Definition Audio)
+18:51:28 DEBUG [PROBE] ID 10 | Driver: ASIO           | In: 2 Out: 8 | 44100 Hz | ASIO4ALL v2 [DEFAULT-IN, DEFAULT-OUT]
+18:51:28 DEBUG [PROBE] ID 11 | Driver: Windows WASAPI | In: 0 Out: 2 | 48000 Hz | Speakers (Realtek High Definition Audio) [DEFAULT-OUT]
+18:51:28 DEBUG [PROBE] ID 12 | Driver: Windows WASAPI | In: 2 Out: 0 | 16000 Hz | Microphone (ZQ-1080RL HD Camera)
+18:51:28 DEBUG [PROBE] ID 13 | Driver: Windows WASAPI | In: 2 Out: 0 | 48000 Hz | Line In (Realtek High Definition Audio) [DEFAULT-IN]
+18:51:28 DEBUG [PROBE] ID 14 | Driver: Windows WDM-KS | In: 0 Out: 8 | 44100 Hz | Speakers (Realtek HD Audio output) [DEFAULT-OUT]
+18:51:28 DEBUG [PROBE] ID 15 | Driver: Windows WDM-KS | In: 2 Out: 0 | 44100 Hz | Stereo Mix (Realtek HD Audio Stereo input)
+18:51:28 DEBUG [PROBE] ID 16 | Driver: Windows WDM-KS | In: 2 Out: 0 | 44100 Hz | Line In (Realtek HD Audio Line input) [DEFAULT-IN]
+18:51:28 DEBUG [PROBE] ID 17 | Driver: Windows WDM-KS | In: 2 Out: 0 | 44100 Hz | Microphone (Realtek HD Audio Mic input)
+18:51:28 DEBUG [PROBE] ID 18 | Driver: Windows WDM-KS | In: 2 Out: 0 | 16000 Hz | Microphone (ZQ-1080RL HD Camera)
+18:51:28 DEBUG [BOOT] ==============================================================================
+18:51:28 INFO  [SYS] 19 device(s) total | 13 usable input(s), 7 usable output(s). Select devices and MOUNT AUDIO ENGINE.
+18:51:51 INFO  [SUCCESS] Project loaded: C:/rocket boys.llproj (5 track(s)).
+18:51:54 WARN  [WARN] [AUDIO] Tracks exist, so the sample rate stays at 48000 Hz (start a new project to change it).
+18:51:54 INFO  [SYS] [AUDIO] Trying exclusive 48000/128 ...
+18:51:54 INFO  [SUCCESS] [AUDIO] Trying exclusive 48000/128 ... OK
+18:51:54 INFO  [SUCCESS] [AUDIO] Running: WASAPI EXCLUSIVE 48000 Hz / 128
+18:51:54 INFO  [SYS] [CALIB] Using saved calibration: RTT 9.6 ms (WASAPI EXCL 48000/128).
+18:51:54 INFO  [SUCCESS] Audio engine mounted (WASAPI EXCLUSIVE 48000 Hz / 128). Press PLAY to start the transport.
+18:51:54 WARN  [WARN] [AUDIO] Exclusive mode: other programs cannot use this sound card until you UNMOUNT.
+18:51:54 WARN  [WARN] [AUDIO] 2 block(s) took longer than the block time (total 2, worst 608%).
+18:57:45 INFO  [SYS] Audio engine unmounted.
+19:14:56 WARN  [WARN] [AUDIO] Tracks exist, so the sample rate stays at 48000 Hz (start a new project to change it).
+19:14:56 INFO  [SYS] [AUDIO] Trying exclusive 48000/128 ...
+19:14:56 WARN  [WARN] [AUDIO] Trying exclusive 48000/128 ... FAILED (PortAudioError: Error opening Stream: Insufficient memory [PaErrorCode -9992])
+19:14:56 INFO  [SYS] [AUDIO] Trying shared 48000/128 ...
+19:14:56 WARN  [WARN] [AUDIO] Trying shared 48000/128 ... FAILED (PortAudioError: Error opening Stream: Insufficient memory [PaErrorCode -9992])
+19:14:56 CRIT  [CRIT] Failed to mount audio engine: No audio mode could be opened. Last error: PortAudioError: Error opening Stream: Insufficient memory [PaErrorCode -9992]. Close other programs that use the sound card (browsers, Teams, music players), check that the selected input and output are the WASAPI devices, then try again.
+20:35:24 WARN  [WARN] [AUDIO] Tracks exist, so the sample rate stays at 48000 Hz (start a new project to change it).
+20:35:24 INFO  [SYS] [AUDIO] Trying exclusive 48000/128 ...
+20:35:24 INFO  [SUCCESS] [AUDIO] Trying exclusive 48000/128 ... OK
+20:35:24 INFO  [SUCCESS] [AUDIO] Running: WASAPI EXCLUSIVE 48000 Hz / 128
+20:35:24 INFO  [SYS] [CALIB] Using saved calibration: RTT 9.6 ms (WASAPI EXCL 48000/128).
+20:35:24 INFO  [SUCCESS] Audio engine mounted (WASAPI EXCLUSIVE 48000 Hz / 128). Press PLAY to start the transport.
+20:35:24 WARN  [WARN] [AUDIO] Exclusive mode: other programs cannot use this sound card until you UNMOUNT.
+20:57:47 INFO  [SYS] Audio engine unmounted.
+21:35:42 DEBUG [BOOT] ==============================================================================
+21:35:42 DEBUG [BOOT]            AUDIO DRIVER & DEVICE INVENTORY (FULL SYSTEM SCAN)
+21:35:42 DEBUG [BOOT] ==============================================================================
+21:35:42 DEBUG [PROBE] ID 00 | Driver: MME            | In: 2 Out: 0 | 44100 Hz |  - Input
+21:35:42 DEBUG [PROBE] ID 01 | Driver: MME            | In: 2 Out: 0 | 44100 Hz | Line In (Realtek High Definitio [DEFAULT-IN]
+21:35:42 DEBUG [PROBE] ID 02 | Driver: MME            | In: 2 Out: 0 | 44100 Hz | Microphone (ZQ-1080RL HD Camera
+21:35:42 DEBUG [PROBE] ID 03 | Driver: MME            | In: 0 Out: 2 | 44100 Hz |  - Output
+21:35:42 DEBUG [PROBE] ID 04 | Driver: MME            | In: 0 Out: 8 | 44100 Hz | Speakers (Realtek High Definiti [DEFAULT-OUT]
+21:35:42 DEBUG [PROBE] ID 05 | Driver: Windows DirectSound | In: 2 Out: 0 | 44100 Hz | Primary Sound Capture Driver [DEFAULT-IN]
+21:35:42 DEBUG [PROBE] ID 06 | Driver: Windows DirectSound | In: 2 Out: 0 | 44100 Hz | Line In (Realtek High Definition Audio)
+21:35:42 DEBUG [PROBE] ID 07 | Driver: Windows DirectSound | In: 2 Out: 0 | 44100 Hz | Microphone (ZQ-1080RL HD Camera)
+21:35:42 DEBUG [PROBE] ID 08 | Driver: Windows DirectSound | In: 0 Out: 2 | 44100 Hz | Primary Sound Driver [DEFAULT-OUT]
+21:35:42 DEBUG [PROBE] ID 09 | Driver: Windows DirectSound | In: 0 Out: 8 | 44100 Hz | Speakers (Realtek High Definition Audio)
+21:35:42 DEBUG [PROBE] ID 10 | Driver: ASIO           | In: 2 Out: 8 | 44100 Hz | ASIO4ALL v2 [DEFAULT-IN, DEFAULT-OUT]
+21:35:42 DEBUG [PROBE] ID 11 | Driver: Windows WASAPI | In: 0 Out: 2 | 48000 Hz | Speakers (Realtek High Definition Audio) [DEFAULT-OUT]
+21:35:42 DEBUG [PROBE] ID 12 | Driver: Windows WASAPI | In: 2 Out: 0 | 16000 Hz | Microphone (ZQ-1080RL HD Camera)
+21:35:42 DEBUG [PROBE] ID 13 | Driver: Windows WASAPI | In: 2 Out: 0 | 48000 Hz | Line In (Realtek High Definition Audio) [DEFAULT-IN]
+21:35:42 DEBUG [PROBE] ID 14 | Driver: Windows WDM-KS | In: 0 Out: 8 | 44100 Hz | Speakers (Realtek HD Audio output) [DEFAULT-OUT]
+21:35:42 DEBUG [PROBE] ID 15 | Driver: Windows WDM-KS | In: 2 Out: 0 | 44100 Hz | Stereo Mix (Realtek HD Audio Stereo input)
+21:35:42 DEBUG [PROBE] ID 16 | Driver: Windows WDM-KS | In: 2 Out: 0 | 44100 Hz | Line In (Realtek HD Audio Line input) [DEFAULT-IN]
+21:35:42 DEBUG [PROBE] ID 17 | Driver: Windows WDM-KS | In: 2 Out: 0 | 44100 Hz | Microphone (Realtek HD Audio Mic input)
+21:35:42 DEBUG [PROBE] ID 18 | Driver: Windows WDM-KS | In: 2 Out: 0 | 16000 Hz | Microphone (ZQ-1080RL HD Camera)
+21:35:42 DEBUG [BOOT] ==============================================================================
+21:35:42 INFO  [SYS] 19 device(s) total | 13 usable input(s), 7 usable output(s). Select devices and MOUNT AUDIO ENGINE.
+21:35:46 INFO  [SYS] [AUDIO] Trying exclusive 48000/128 ...
+21:35:46 INFO  [SUCCESS] [AUDIO] Trying exclusive 48000/128 ... OK
+21:35:46 INFO  [SUCCESS] [AUDIO] Running: WASAPI EXCLUSIVE 48000 Hz / 128
+21:35:46 INFO  [SYS] [CALIB] Using saved calibration: RTT 9.6 ms (WASAPI EXCL 48000/128).
+21:35:46 INFO  [SUCCESS] Audio engine mounted (WASAPI EXCLUSIVE 48000 Hz / 128). Press PLAY to start the transport.
+21:35:46 WARN  [WARN] [AUDIO] Exclusive mode: other programs cannot use this sound card until you UNMOUNT.
+21:35:50 INFO  [SYS] Input loopback monitoring ON.
+21:37:36 INFO  [SYS] Added empty track 'Track 1'. Arm it and hit Record to capture audio.
+21:38:13 INFO  [LOOPER] [LOOPER] Record offset compensated by 9.6 ms
+21:38:13 INFO  [LOOPER] Recording started on 1 armed track(s).
+21:38:46 INFO  [LOOPER] Recording stopped and committed to track buffer.
+21:39:28 INFO  [SYS] Added empty track 'Track 2'. Arm it and hit Record to capture audio.
+21:39:35 INFO  [LOOPER] [LOOPER] Record offset compensated by 9.6 ms
+21:39:35 INFO  [LOOPER] Recording started on 1 armed track(s).
+21:40:08 INFO  [LOOPER] Recording stopped and committed to track buffer.
+21:40:36 INFO  [SYS] Added empty track 'Track 3'. Arm it and hit Record to capture audio.
+21:41:06 INFO  [LOOPER] [LOOPER] Record offset compensated by 9.6 ms
+21:41:06 INFO  [LOOPER] Recording started on 1 armed track(s).
+21:41:53 INFO  [LOOPER] Recording stopped and committed to track buffer.
+21:41:55 INFO  [SYS] Added empty track 'Track 4'. Arm it and hit Record to capture audio.
+21:41:58 INFO  [SYS] Added empty track 'Track 5'. Arm it and hit Record to capture audio.
+21:42:30 INFO  [LOOPER] [LOOPER] Record offset compensated by 9.6 ms
+21:42:30 INFO  [LOOPER] Recording started on 1 armed track(s).
+21:43:18 INFO  [LOOPER] Recording stopped and committed to track buffer.
+21:44:11 INFO  [SYS] Added empty track 'Track 6'. Arm it and hit Record to capture audio.
+21:44:33 INFO  [LOOPER] [LOOPER] Record offset compensated by 9.6 ms
+21:44:33 INFO  [LOOPER] Recording started on 1 armed track(s).
+21:45:38 INFO  [LOOPER] Recording stopped and committed to track buffer.
+21:45:41 INFO  [SYS] Added empty track 'Track 7'. Arm it and hit Record to capture audio.
+21:45:44 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 1, worst 238%).
+21:46:07 INFO  [LOOPER] [LOOPER] Record offset compensated by 9.6 ms
+21:46:07 INFO  [LOOPER] Recording started on 1 armed track(s).
+21:46:07 WARN  [WARN] [AUDIO] 2 block(s) took longer than the block time (total 3, worst 238%).
+21:46:12 INFO  [LOOPER] Recording stopped and committed to track buffer.
+21:46:17 INFO  [LOOPER] [LOOPER] Record offset compensated by 9.6 ms
+21:46:17 INFO  [LOOPER] Recording started on 1 armed track(s).
+21:46:17 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 4, worst 280%).
+21:46:59 INFO  [LOOPER] Recording stopped and committed to track buffer.
+21:46:59 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 5, worst 280%).
+21:47:25 INFO  [SYS] Added empty track 'Track 8'. Arm it and hit Record to capture audio.
+21:48:01 INFO  [LOOPER] [LOOPER] Record offset compensated by 9.6 ms
+21:48:01 INFO  [LOOPER] Recording started on 1 armed track(s).
+21:48:01 WARN  [WARN] [AUDIO] 2 block(s) took longer than the block time (total 7, worst 280%).
+21:48:24 INFO  [LOOPER] Recording stopped and committed to track buffer.
+21:48:24 WARN  [WARN] [AUDIO] 2 block(s) took longer than the block time (total 9, worst 280%).
+21:48:26 INFO  [LOOPER] [LOOPER] Record offset compensated by 9.6 ms
+21:48:26 INFO  [LOOPER] Recording started on 1 armed track(s).
+21:48:26 WARN  [WARN] [AUDIO] 3 block(s) took longer than the block time (total 12, worst 280%).
+21:48:28 INFO  [LOOPER] Recording stopped and committed to track buffer.
+21:48:28 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 13, worst 280%).
+21:48:31 INFO  [LOOPER] [LOOPER] Record offset compensated by 9.6 ms
+21:48:31 INFO  [LOOPER] Recording started on 1 armed track(s).
+21:48:31 WARN  [WARN] [AUDIO] 2 block(s) took longer than the block time (total 15, worst 290%).
+21:49:57 INFO  [LOOPER] Recording stopped and committed to track buffer.
+21:49:57 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 16, worst 290%).
+21:50:00 INFO  [SYS] Added empty track 'Track 9'. Arm it and hit Record to capture audio.
+21:50:17 INFO  [LOOPER] [LOOPER] Record offset compensated by 9.6 ms
+21:50:17 INFO  [LOOPER] Recording started on 1 armed track(s).
+21:50:17 WARN  [WARN] [AUDIO] 2 block(s) took longer than the block time (total 18, worst 290%).
+21:51:44 INFO  [SYS] Audio engine unmounted.
+21:53:50 WARN  [WARN] [AUDIO] Tracks exist, so the sample rate stays at 48000 Hz (start a new project to change it).
+21:53:50 INFO  [SYS] [AUDIO] Trying exclusive 48000/128 ...
+21:53:50 INFO  [SUCCESS] [AUDIO] Trying exclusive 48000/128 ... OK
+21:53:50 INFO  [SUCCESS] [AUDIO] Running: WASAPI EXCLUSIVE 48000 Hz / 128
+21:53:50 INFO  [SYS] [CALIB] Using saved calibration: RTT 9.6 ms (WASAPI EXCL 48000/128).
+21:53:50 INFO  [SUCCESS] Audio engine mounted (WASAPI EXCLUSIVE 48000 Hz / 128). Press PLAY to start the transport.
+21:53:50 WARN  [WARN] [AUDIO] Exclusive mode: other programs cannot use this sound card until you UNMOUNT.
+21:53:52 INFO  [LOOPER] Recording stopped and committed to track buffer.
+21:55:37 INFO  [SYS] Rendering mixdown...
+21:55:39 INFO  [SUCCESS] Mixdown exported: C:/sairat.mp3
+21:55:53 INFO  [SYS] Audio engine unmounted.
+22:01:22 INFO  [SUCCESS] Project saved: C:/sairat.llproj
+22:01:35 INFO  [SUCCESS] Project loaded: C:/rocket boys.llproj (5 track(s)).
+22:02:36 WARN  [WARN] [AUDIO] Tracks exist, so the sample rate stays at 48000 Hz (start a new project to change it).
+22:02:36 INFO  [SYS] [AUDIO] Trying exclusive 48000/128 ...
+22:02:36 INFO  [SUCCESS] [AUDIO] Trying exclusive 48000/128 ... OK
+22:02:36 INFO  [SUCCESS] [AUDIO] Running: WASAPI EXCLUSIVE 48000 Hz / 128
+22:02:36 INFO  [SYS] [CALIB] Using saved calibration: RTT 9.6 ms (WASAPI EXCL 48000/128).
+22:02:36 INFO  [SUCCESS] Audio engine mounted (WASAPI EXCLUSIVE 48000 Hz / 128). Press PLAY to start the transport.
+22:02:36 WARN  [WARN] [AUDIO] Exclusive mode: other programs cannot use this sound card until you UNMOUNT.
+22:02:59 INFO  [SYS] Rendering mixdown...
+22:03:01 INFO  [SUCCESS] Mixdown exported: C:/rocvketboys.mp3
+22:03:02 INFO  [SYS] Audio engine unmounted.
+22:08:32 INFO  [SYS] Clean input (DC blocker + noise expander) OFF.
+22:08:32 INFO  [SYS] Clean input (DC blocker + noise expander) ON.
+22:08:33 INFO  [SYS] Clean input (DC blocker + noise expander) OFF.
+22:08:34 INFO  [SYS] Clean input (DC blocker + noise expander) ON.
+22:09:06 INFO  [SYS] Clean input (DC blocker + noise expander) OFF.
+22:09:07 INFO  [SYS] Clean input (DC blocker + noise expander) ON.
+22:09:08 WARN  [WARN] [AUDIO] Tracks exist, so the sample rate stays at 48000 Hz (start a new project to change it).
+22:09:08 INFO  [SYS] [AUDIO] Trying exclusive 48000/128 ...
+22:09:08 INFO  [SUCCESS] [AUDIO] Trying exclusive 48000/128 ... OK
+22:09:08 INFO  [SUCCESS] [AUDIO] Running: WASAPI EXCLUSIVE 48000 Hz / 128
+22:09:08 INFO  [SYS] [CALIB] Using saved calibration: RTT 9.6 ms (WASAPI EXCL 48000/128).
+22:09:08 INFO  [SUCCESS] Audio engine mounted (WASAPI EXCLUSIVE 48000 Hz / 128). Press PLAY to start the transport.
+22:09:08 WARN  [WARN] [AUDIO] Exclusive mode: other programs cannot use this sound card until you UNMOUNT.
+22:09:12 INFO  [SYS] Clean input (DC blocker + noise expander) OFF.
+22:09:18 INFO  [SYS] Clean input (DC blocker + noise expander) ON.
+22:09:27 INFO  [SYS] Audio engine unmounted.
+22:09:47 WARN  [WARN] [AUDIO] Tracks exist, so the sample rate stays at 48000 Hz (start a new project to change it).
+22:09:47 INFO  [SYS] [AUDIO] Trying exclusive 48000/128 ...
+22:09:47 INFO  [SUCCESS] [AUDIO] Trying exclusive 48000/128 ... OK
+22:09:47 INFO  [SUCCESS] [AUDIO] Running: WASAPI EXCLUSIVE 48000 Hz / 128
+22:09:47 INFO  [SYS] [CALIB] Using saved calibration: RTT 9.6 ms (WASAPI EXCL 48000/128).
+22:09:47 INFO  [SUCCESS] Audio engine mounted (WASAPI EXCLUSIVE 48000 Hz / 128). Press PLAY to start the transport.
+22:09:47 WARN  [WARN] [AUDIO] Exclusive mode: other programs cannot use this sound card until you UNMOUNT.
+22:10:02 INFO  [SYS] Audio engine unmounted.
