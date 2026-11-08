@@ -1,5 +1,11 @@
 # Change log (reconstructed from saved folders)
 
+## M09a
+
+rc10 (with rc9): clean audio pack against crackle, noise and pops; STOP really stops; softer limiter and distortion.
+
+[Details](versions/M09a.md)
+
 ## M08
 
 rc8: the time ruler did not follow zoom; it now redraws on every zoom change.

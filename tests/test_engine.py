@@ -77,7 +77,7 @@ class PlaybackTests(unittest.TestCase):
         t.gain = 0.5
         self.e.play()
         l, r = run_blocks(self.e, np.zeros(BLK * 20, dtype=np.float32))
-        want = np.tanh(0.2 * 0.5)
+        want = 0.2 * 0.5               # rc10: transparent below the limiter knee
         np.testing.assert_allclose(l[BLK:], want, atol=1e-5)
         np.testing.assert_allclose(r[BLK:], want, atol=1e-5)
 
@@ -102,7 +102,7 @@ class PlaybackTests(unittest.TestCase):
         b.solo = True
         self.e.play()
         l, _ = run_blocks(self.e, np.zeros(BLK * 20, dtype=np.float32))
-        np.testing.assert_allclose(l[BLK:], np.tanh(0.4), atol=1e-5)
+        np.testing.assert_allclose(l[BLK:], 0.4, atol=1e-5)    # rc10: no tanh bend
         self.assertIsNotNone(a)
 
     def test_stopped_transport_does_not_advance(self):
@@ -120,8 +120,8 @@ class PlaybackTests(unittest.TestCase):
         self.e.input_monitor_enabled = True
         x = sine(BLK * 4, amp=0.2)
         l, r = run_blocks(self.e, x)
-        np.testing.assert_allclose(l, np.tanh(x), atol=1e-5)
-        np.testing.assert_allclose(r, np.tanh(x), atol=1e-5)
+        np.testing.assert_allclose(l, x, atol=1e-5)            # rc10: limiter is transparent here
+        np.testing.assert_allclose(r, x, atol=1e-5)
 
     def test_no_nan_with_silence(self):
         l, r = run_blocks(self.e, np.zeros(BLK * 10, dtype=np.float32))

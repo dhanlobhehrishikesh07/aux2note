@@ -15,6 +15,7 @@ import numpy as np
 import soundfile as sf
 
 from track import Track
+from effects import soft_limit
 from version import APP_VERSION
 
 PROJECT_VERSION = 1   # file FORMAT version (unchanged, old files still load)
@@ -163,8 +164,8 @@ def render_mix(tracks, sample_rate, loop_count=1, master_gain=1.0, master_fx=Non
         out_r[pos:pos + n] = block_r * master_gain
         pos += n
 
-    out_l = np.tanh(out_l)
-    out_r = np.tanh(out_r)
+    out_l = soft_limit(out_l)
+    out_r = soft_limit(out_r)
     return np.stack([out_l, out_r], axis=1)
 
 

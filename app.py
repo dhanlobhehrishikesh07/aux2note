@@ -243,6 +243,14 @@ class LiveLooperApp:
             bottom_row, text="\u21A9  OUTPUT LOOPBACK (fold current mix into new recordings)",
             variable=self.rec_output_var, command=self._on_rec_output_toggle, bg="#121212",
             activebackground="#121212", selectcolor="#2A2A2A", fg="#FF9900",
+            font=("Segoe UI", 9, "bold")).pack(side="left", padx=(0, 16))
+
+        # rc10: DC blocker + gentle noise expander on the live input
+        self.cleanup_var = tk.BooleanVar(value=True)
+        tk.Checkbutton(
+            bottom_row, text="\u2728 CLEAN INPUT",
+            variable=self.cleanup_var, command=self._on_cleanup_toggle, bg="#121212",
+            activebackground="#121212", selectcolor="#2A2A2A", fg="#66FF99",
             font=("Segoe UI", 9, "bold")).pack(side="left")
 
         meter_row = tk.Frame(bar, bg="#121212")
@@ -271,6 +279,11 @@ class LiveLooperApp:
 
     def _on_loop_toggle(self):
         self.engine.set_loop_enabled(self.loop_var.get())
+
+    def _on_cleanup_toggle(self):
+        self.engine.input_cleanup_enabled = self.cleanup_var.get()
+        self.log("Clean input (DC blocker + noise expander) "
+                 + ("ON." if self.cleanup_var.get() else "OFF."), "SYS")
 
     def _on_monitor_toggle(self):
         self.engine.input_monitor_enabled = self.monitor_var.get()
@@ -418,7 +431,9 @@ class LiveLooperApp:
 
     def process_logs(self):
         self.debug_center.pump()
-        if not self.export_in_progress and self.export_btn["state"] == "disabled":
+        # rc9: ttk returns a Tcl object (not a str) for cget("state"), so the old
+        # `== "disabled"` test never matched and the button stayed on RENDERING.
+        if not self.export_in_progress and "RENDERING" in str(self.export_btn.cget("text")):
             self.export_btn.config(state="normal", text="EXPORT MIX \u2193")
         self.root.after(30, self.process_logs)
 

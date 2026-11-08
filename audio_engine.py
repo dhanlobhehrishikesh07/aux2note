@@ -15,7 +15,7 @@ import sounddevice as sd
 
 from dataclasses import replace
 
-from effects import EffectsChain
+from effects import EffectsChain, InputCleanup, ParamSmoother, soft_limit
 from stream_config import StreamConfig, build_ladder, check_same_hostapi
 from settings_store import default_device_ids
 from telemetry import Telemetry, short_mode
@@ -57,6 +57,13 @@ class AudioEngine:
         self.loop_end = 0              # 0 means "use full arrangement length"
 
         self.master_gain = 1.0
+        # rc10 clean-audio helpers (all touched only by the audio thread, except
+        # the on/off flag, which the UI may flip at any time)
+        self.input_cleanup_enabled = True
+        self.input_cleanup = InputCleanup(sample_rate)
+        self._master_smooth = ParamSmoother(sample_rate, 8.0)
+        self._play_smooth = ParamSmoother(sample_rate, 8.0)
+        self._flush_counter = 0
         self.master_fx_l = EffectsChain(sample_rate)
         self.master_fx_r = EffectsChain(sample_rate)
         self.master_fx_l.eq.enabled = True
@@ -501,6 +508,8 @@ class AudioEngine:
         else:
             input_signal.fill(0.0)
         self.input_peak = float(np.max(np.abs(input_signal))) if frames else 0.0
+        if self.input_cleanup_enabled and frames:
+            np.copyto(input_signal, self.input_cleanup.process(input_signal))
 
         mix_l = self._mix_l
         mix_r = self._mix_r
@@ -517,10 +526,21 @@ class AudioEngine:
                 break
         armed_recording = [t for t in tracks if t.armed and t.recording]
 
+        # Transport gate (rc10 fix): a STOPPED transport used to keep mixing the
+        # same frozen block over and over (a buzz). Now playback fades out over
+        # ~8 ms on STOP and fades in on PLAY; tracks are skipped while stopped.
+        pg = self._play_smooth.step(1.0 if self.is_playing else 0.0, frames)
+        stopped = _scalar_float(pg) and pg == 0.0
+
         # 1) Mix every already-existing, non-recording track first, so the
         #    "outline" loopback below can capture what's already playing.
         for t in tracks:
             if t in armed_recording:
+                continue
+            if stopped:
+                if t.tail_samples_left > 0:          # drop stale effect state
+                    t.tail_samples_left = 0
+                    t.effects.reset_state()
                 continue
             samples = t.get_samples(pos, frames)
             if np.any(samples):
@@ -532,11 +552,17 @@ class AudioEngine:
                 # running the chain so the tail fades out naturally
                 t.tail_samples_left -= frames
                 samples = t.effects.process(samples)
+                if t.tail_samples_left <= 0:
+                    # tail is over: short fade on the last block, then forget
+                    # all filter/delay memory so nothing stale clicks later
+                    samples = samples * _fade_out(frames)
+                    t.effects.reset_state()
             active = (not t.mute) and (not any_solo or t.solo)
-            if active:
-                l_gain, r_gain = _pan_gains(t.gain, t.pan)
-                mix_l += samples * l_gain
-                mix_r += samples * r_gain
+            lg, rg = _track_gains(t, active, frames, self.sample_rate, pg)
+            if _scalar_float(lg) and lg == 0.0 and _scalar_float(rg) and rg == 0.0:
+                continue
+            mix_l += samples * lg
+            mix_r += samples * rg
 
         # 2) "Outline" loopback: what's already playing gets folded into
         #    the material captured by any armed/recording track.
@@ -549,10 +575,10 @@ class AudioEngine:
             t.feed_recording(capture)
             monitored = t.effects.process(capture.copy())
             active = (not t.mute) and (not any_solo or t.solo)
-            if active:
-                l_gain, r_gain = _pan_gains(t.gain, t.pan)
-                mix_l += monitored * l_gain
-                mix_r += monitored * r_gain
+            lg, rg = _track_gains(t, active, frames, self.sample_rate, 1.0)
+            if not (_scalar_float(lg) and lg == 0.0 and _scalar_float(rg) and rg == 0.0):
+                mix_l += monitored * lg
+                mix_r += monitored * rg
 
         # 3) "Inline" loopback: always let the raw live input through to
         #    the output, independent of arming/recording.
@@ -562,10 +588,14 @@ class AudioEngine:
             mix_r += mono_in
 
         # Master bus: full FX chain, then a soft safety limiter.
-        out_l = self.master_fx_l.process(mix_l) * self.master_gain
-        out_r = self.master_fx_r.process(mix_r) * self.master_gain
-        out_l = np.tanh(out_l)
-        out_r = np.tanh(out_r)
+        mg = self._master_smooth.step(self.master_gain, frames)
+        out_l = soft_limit(self.master_fx_l.process(mix_l) * mg)
+        out_r = soft_limit(self.master_fx_r.process(mix_r) * mg)
+        self._flush_counter += 1
+        if self._flush_counter >= 16:                # every ~40 ms, 1/8 of the sweep each time
+            self._flush_counter = 0
+            self.master_fx_l.flush_denormals()
+            self.master_fx_r.flush_denormals()
 
         self.peak_l = float(np.max(np.abs(out_l))) if frames else 0.0
         self.peak_r = float(np.max(np.abs(out_r))) if frames else 0.0
@@ -591,7 +621,7 @@ class AudioEngine:
 def _tail_samples(chain, sample_rate):
     """How long (in samples) delay / reverb keep ringing after the input
     goes silent. Cheap arithmetic only, safe to call from the audio thread."""
-    tail = 0
+    tail = int(0.25 * sample_rate)       # EQ / compressor / distortion ring-out
     d = chain.delay
     if d.enabled:
         fb = min(max(d.feedback, 0.0), 0.95)
@@ -604,6 +634,39 @@ def _tail_samples(chain, sample_rate):
         tail = max(tail, int(repeats * 0.04 * sample_rate))   # longest comb ~40 ms
         tail = min(tail, int(8 * sample_rate))
     return tail
+
+
+def _scalar_float(v):
+    return isinstance(v, float)
+
+
+_FADES = {}
+
+
+def _fade_out(n):
+    f = _FADES.get(n)
+    if f is None:
+        f = (1.0 - np.arange(1, n + 1, dtype=np.float32) / n)
+        if len(_FADES) < 64:
+            _FADES[n] = f
+    return f
+
+
+def _track_gains(t, active, frames, sample_rate, pg):
+    """Smoothed (click-free) left/right gain for one track: volume, pan, mute,
+    solo and the transport fade all glide over ~8 ms instead of stepping."""
+    sm = getattr(t, "_gain_smooth", None)
+    if sm is None:
+        sm = t._gain_smooth = (ParamSmoother(sample_rate, 8.0), ParamSmoother(sample_rate, 8.0))
+    lt, rt = _pan_gains(t.gain, t.pan)
+    if not active:
+        lt = rt = 0.0
+    lg = sm[0].step(lt, frames)
+    rg = sm[1].step(rt, frames)
+    if not (_scalar_float(pg) and pg == 1.0):
+        lg = lg * pg
+        rg = rg * pg
+    return lg, rg
 
 
 def _pan_gains(gain, pan):

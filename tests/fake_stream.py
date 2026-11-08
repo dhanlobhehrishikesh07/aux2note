@@ -8,7 +8,12 @@ from audio_engine import AudioEngine
 
 
 def make_engine(sr=48000, block=64):
-    return AudioEngine(sample_rate=sr, block_size=block)
+    e = AudioEngine(sample_rate=sr, block_size=block)
+    # The routing / recording tests below check bit-exact audio paths, so the
+    # rc10 input clean-up (DC blocker + expander) is switched off here and
+    # tested on its own in tests/test_phase8_clean_audio.py.
+    e.input_cleanup_enabled = False
+    return e
 
 
 def sine(n, sr=48000, freq=440.0, amp=0.3, start=0):

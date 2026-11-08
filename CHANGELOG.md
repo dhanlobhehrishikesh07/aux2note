@@ -1,5 +1,23 @@
 # Changelog
 
+## v2.0-rc10 - clean audio pack (crackle / noise / pops)
+Found while testing M3-M7: crackle at the END of notes, constant clicks, and a buzz after STOP.
+1. **STOP now really stops.** The callback kept mixing the same frozen block when the transport was stopped (a buzz). Playback now fades out over ~8 ms on STOP, fades in on PLAY, and tracks are skipped while stopped.
+2. **CLEAN INPUT** (new checkbox, on by default): a 20 Hz DC blocker plus a gentle downward expander (threshold -55 dBFS, 2:1, max -30 dB, 1 ms attack, 100 ms release) on the live input, before monitoring, recording and all effects. Hiss and the noisy end of a fading note are no longer amplified by the compressor / distortion. The IN meter still shows the raw input.
+3. **Distortion**: first-order anti-derivative anti-aliasing (ADAA) instead of plain tanh (27-55 dB less aliasing in tests, no latency apart from a 0.5-sample smoothing), and small-signal gain capped at 6x (was 10x), so quiet tails are boosted less. Sound at the same drive setting is therefore a little less extreme.
+4. **Master limiter**: plain tanh (which bent even quiet signals) replaced by a transparent soft-knee limiter: unchanged below 0.8, smoothly rounded above, never over 1.0. Live output and exported mixdown use the same function. Note: normal levels are now a little louder than in rc9.
+5. **Smoothing (no zipper clicks)**: master volume, track volume, pan, mute/solo, distortion drive/mix, compressor threshold/ratio/makeup, delay mix, reverb mix and room size now glide over ~8-10 ms; changing the delay TIME crossfades between old and new tap. Not smoothed (known gap): EQ band gains, delay feedback.
+6. **Tails and denormals**: a track's chain keeps running at least 0.25 s after its audio ends, the last block is faded, then ALL filter/delay/reverb memory is cleared in place (no stale state to click on the next note). Stopping the transport clears it too. Always-running master chains get a cheap sweep that zeroes values below 1e-30 (1/8 of the work every ~40 ms) so decaying tails never become slow denormal numbers. (Python cannot set the CPU's flush-to-zero flag, hence the sweep.)
+- Not done: crossfade at the loop-wrap point and at record punch-in/out.
+- Tests: 198 (was 161). Updated on purpose: engine / project tests that expected tanh, the room-size test (now glides), golden `all_fx` (distortion changed; delay / reverb / compressor baselines untouched and still match to 3e-8). New: tests/test_phase8_clean_audio.py. Tests that check bit-exact audio paths run with CLEAN INPUT off (tests/fake_stream.py).
+- CPU: about +0.2 ms per block on average in the worst case (4 tracks, every effect, master FX, live monitoring) on the build sandbox; worst block 1.1-1.5 ms against a 2.67 ms budget. Re-run the soak on the real PC.
+- Includes the rc7 layout, rc8 ruler and rc9 export-button fixes.
+
+## v2.0-rc9 - EXPORT MIX button stayed on "RENDERING..." (found at checklist M8)
+- Bug: the export itself worked (the file was written and "Mixdown exported" was logged within a second), but the button kept saying RENDERING... and stayed greyed out, so a second export was impossible without restarting.
+- Cause: the 30 ms housekeeping loop tested `export_btn["state"] == "disabled"`; ttk returns a Tcl object there, not a string, so the test was never true.
+- Fix: the loop now restores the button by checking its text. No audio or DSP code changed. Includes the rc7 layout fix and the rc8 ruler fix.
+
 ## v2.0-rc8 - time ruler did not follow ZOOM (found at checklist M5)
 - Bug: ZOOM + / ZOOM - rescaled the waveform clips but not the time ruler, so after zooming the ruler showed wrong times (a 5.44 s clip looked 13 s long).
 - Fix: the ruler now redraws on every zoom change (`self.view.add_listener(self.ruler.redraw)`). Click-to-seek was already correct. No audio or DSP code changed.

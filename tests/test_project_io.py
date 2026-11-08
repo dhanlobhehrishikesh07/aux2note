@@ -48,7 +48,7 @@ class RenderTests(unittest.TestCase):
         b.load_from_array(np.full(1000, 0.4, dtype=np.float32), 0)
         b.solo = True
         out = project_io.render_mix([a, b], SR, extra_tail_sec=0.01)
-        self.assertAlmostEqual(float(out[500, 0]), float(np.tanh(0.4)), places=4)
+        self.assertAlmostEqual(float(out[500, 0]), 0.4, places=4)   # rc10: soft_limit is transparent below 0.8
 
 
 @unittest.skipUnless(HAVE_SF, "real soundfile not installed")

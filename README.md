@@ -69,6 +69,7 @@ Your PC will differ. Run the soak test (section 8) and use the smallest block th
 - `ZOOM -/+`
 - **LOOP ARRANGEMENT** - repeat the whole timeline. Independent from each track's own **LOOP CLIP**.
 - **INPUT LOOPBACK** - always hear the live input. **OUTPUT LOOPBACK** - bake what you hear into the new take (analog-style overdub).
+- **CLEAN INPUT** (on by default) - removes DC offset and gently turns down hiss between notes on the live input, so effects do not amplify noise at the end of a note. Untick it to hear the raw input.
 - IN / OUT level meters.
 
 **[3] Track timeline** - draggable waveform strips. `ARM`, `MUTE`, `SOLO`, `LOOP CLIP`, `VOL`, `PAN`, `FX`, `X`. The FX rack has EQ (5 band), Compressor, Distortion, Delay and Reverb, each with a small "CPU cost" label.

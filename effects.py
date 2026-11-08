@@ -7,8 +7,163 @@ calls) so they can be fed one audio block at a time from the sounddevice
 callback without clicks or discontinuities.
 """
 
+import math
+
 import numpy as np
 from scipy.signal import lfilter
+
+
+# --------------------------------------------------------------------------- #
+# rc10 "clean audio" building blocks
+# --------------------------------------------------------------------------- #
+_RAMPS = {}
+
+
+def _unit_ramp(n):
+    """(1/n, 2/n, ... 1.0) - cached so the audio thread does not allocate."""
+    r = _RAMPS.get(n)
+    if r is None:
+        r = (np.arange(1, n + 1, dtype=np.float64) / float(n))
+        if len(_RAMPS) < 64:
+            _RAMPS[n] = r
+    return r
+
+
+def _scalar(v):
+    return isinstance(v, float)
+
+
+class ParamSmoother:
+    """One-pole smoothing of a control value (volume, mix, drive ...).
+
+    A knob that jumps from one block to the next makes a click ("zipper
+    noise"). step(target, n) returns either the plain float (nothing is
+    moving, the fast path) or an array of n values gliding to the target with
+    a time constant of `tc_ms`. The first call snaps to the target, so a
+    freshly built effect never fades in from zero."""
+
+    def __init__(self, sample_rate, tc_ms=10.0):
+        self.a = float(math.exp(-1.0 / max(1.0, tc_ms * 0.001 * sample_rate)))
+        self.cur = None
+
+    def reset(self, value=None):
+        self.cur = None if value is None else float(value)
+
+    def step(self, target, n):
+        target = float(target)
+        cur = self.cur
+        tol = 1e-5 * max(1.0, abs(target))
+        if cur is None or abs(cur - target) <= tol:
+            self.cur = target
+            return target
+        a = self.a
+        y, _ = lfilter([1.0 - a], [1.0, -a], np.full(n, target), zi=[a * cur])
+        last = float(y[-1])
+        self.cur = target if abs(last - target) <= tol else last
+        return y
+
+
+def soft_limit(x, knee=0.8):
+    """Transparent safety limiter for the master bus (replaces plain tanh).
+
+    Below `knee` the signal passes unchanged (tanh bent even quiet signals).
+    Above it the peaks are rounded smoothly toward, never past, +-1.0, with
+    the same slope at the knee so there is no corner. It is a static soft
+    clipper, not a look-ahead limiter (that would add latency)."""
+    x = np.asarray(x)
+    a = np.abs(x)
+    if float(a.max(initial=0.0)) <= knee:
+        return x
+    room = 1.0 - knee
+    over = np.sign(x) * (knee + room * np.tanh((a - knee) / room))
+    return np.where(a > knee, over, x).astype(np.float32)
+
+
+def flush_small(a, thr=1e-30):
+    """Zero out values so tiny they could become denormal numbers (which
+    can make the CPU 50-100x slower on a fading tail). -600 dBFS: inaudible."""
+    m = np.abs(a) < thr
+    if m.any():
+        a[m] = 0.0
+
+
+class DCBlocker:
+    """~20 Hz one-pole high-pass: removes DC offset (thumps and pops when
+    it hits a compressor or distortion)."""
+
+    def __init__(self, sample_rate, cutoff_hz=20.0):
+        self.r = 1.0 - 2.0 * math.pi * cutoff_hz / float(sample_rate)
+        self.zi = np.zeros(1)
+
+    def reset(self):
+        self.zi = np.zeros(1)
+
+    def process(self, x):
+        y, self.zi = lfilter([1.0, -1.0], [1.0, -self.r], x, zi=self.zi)
+        if abs(self.zi[0]) < 1e-30:
+            self.zi[0] = 0.0
+        return y.astype(np.float32)
+
+
+class DownwardExpander:
+    """Gentle noise expander. Below `threshold_db` the level is pushed further
+    down (by (ratio-1) dB per dB below the threshold, at most `range_db`),
+    so hiss and the noisy end of a fading note get quieter instead of being
+    amplified by whatever comes after. Block-rate detector with a ramp across
+    the block, so the gain never steps."""
+
+    def __init__(self, sample_rate, threshold_db=-55.0, ratio=2.0, range_db=30.0,
+                 attack_ms=1.0, release_ms=100.0):
+        self.sample_rate = sample_rate
+        self.threshold_db = threshold_db
+        self.ratio = ratio
+        self.range_db = range_db
+        self.attack_ms = attack_ms
+        self.release_ms = release_ms
+        self._level = 0.0
+        self._gain = 1.0
+
+    def reset(self):
+        self._level = 0.0
+        self._gain = 1.0
+
+    def process(self, x):
+        n = len(x)
+        if n == 0:
+            return x
+        t = n / float(self.sample_rate)
+        peak = float(np.max(np.abs(x)))
+        self._level = max(peak, self._level * math.exp(-t / 0.05), 1e-9)   # 50 ms detector release
+        thr = 10.0 ** (self.threshold_db / 20.0)
+        if self._level >= thr:
+            target = 1.0
+        else:
+            red = (self.threshold_db - 20.0 * math.log10(self._level)) * (max(self.ratio, 1.0) - 1.0)
+            target = 10.0 ** (-min(red, self.range_db) / 20.0)
+        tau = (self.attack_ms if target > self._gain else self.release_ms) * 0.001
+        g_new = target + (self._gain - target) * math.exp(-t / max(tau, 1e-6))
+        if abs(g_new - target) < 1e-4:
+            g_new = target
+        if g_new == 1.0 and self._gain == 1.0:
+            return x
+        g = self._gain + (g_new - self._gain) * _unit_ramp(n)
+        self._gain = g_new
+        return (x * g).astype(np.float32)
+
+
+class InputCleanup:
+    """Live-input clean-up: DC blocker, then the gentle noise expander."""
+
+    def __init__(self, sample_rate):
+        self.dc = DCBlocker(sample_rate)
+        self.expander = DownwardExpander(sample_rate)
+
+    def reset(self):
+        self.dc.reset()
+        self.expander.reset()
+
+    def process(self, x):
+        return self.expander.process(self.dc.process(x))
 
 
 # --------------------------------------------------------------------------- #
@@ -78,6 +233,8 @@ class EQBand:
         if abs(self.gain_db) < 0.001:
             return x
         y, self.zi = lfilter(self.b, self.a, x, zi=self.zi)
+        if abs(self.zi[0]) + abs(self.zi[1]) < 1e-30:
+            self.zi[:] = 0.0
         return y.astype(np.float32)
 
     def reset(self):
@@ -166,6 +323,13 @@ class Delay:
         self.mix = mix
         self._buf = np.zeros(int(max_seconds * sample_rate), dtype=np.float32)
         self._write = 0
+        self._mix_s = ParamSmoother(sample_rate)
+        self._d_prev = None          # delay length used by the previous block
+
+    def reset_state(self):
+        """Silence the delay line in place (no allocation)."""
+        self._buf.fill(0.0)
+        self._d_prev = None
 
     def process(self, x):
         if not self.enabled:
@@ -175,18 +339,27 @@ class Delay:
         blen = len(buf)
         d = int(self.time_sec * self.sample_rate)
         d = max(1, min(d, blen - 1))
+        d_old = d if self._d_prev is None else self._d_prev
+        self._d_prev = d
+        fade = d_old != d            # delay time moved: crossfade old tap -> new tap
+        dmin = min(d, d_old)
+        unit = _unit_ramp(n) if fade else None
         fb = min(max(self.feedback, 0.0), self.MAX_FEEDBACK)
-        mix = self.mix
+        mix = self._mix_s.step(self.mix, n)
         out = np.empty(n, dtype=np.float32)
         w = self._write
         # A chunk may be as long as the delay: inside one chunk the samples we
         # read were all written before it started, so slices are exact.
         pos = 0
         while pos < n:
-            m = min(d, n - pos)
+            m = min(dmin, n - pos)
             xs = x[pos:pos + m]
             delayed = _circ_read(buf, (w - d) % blen, m)
-            out[pos:pos + m] = xs + delayed * mix
+            if fade:
+                old = _circ_read(buf, (w - d_old) % blen, m)
+                delayed = old + (delayed - old) * unit[pos:pos + m]
+            mx = mix if _scalar(mix) else mix[pos:pos + m]
+            out[pos:pos + m] = xs + delayed * mx
             _circ_write(buf, w, xs + delayed * fb)
             w = (w + m) % blen
             pos += m
@@ -257,6 +430,8 @@ class Reverb:
         self.mix = mix
         self.damping = damping
         self._fb_dirty = False
+        self._mix_s = ParamSmoother(sample_rate)
+        self._fb_s = ParamSmoother(sample_rate)
         self._build()
 
     @staticmethod
@@ -270,12 +445,20 @@ class Reverb:
         fb = self._feedback_for(self.room_size)
         self.combs = [_Comb(max(2, int(sr * ms / 1000.0)), fb) for ms in self.COMB_TUNINGS_MS]
         self.allpasses = [_AllPass(max(2, int(sr * ms / 1000.0)), 0.5) for ms in self.ALLPASS_TUNINGS_MS]
+        self._fb_target = fb
+        self._fb_s.reset(fb)
         self._chunk = min(len(l.buf) for l in self.combs + self.allpasses)
         self._comb_chunk = min(len(c.buf) for c in self.combs)   # combs are long (>1400 samples)
         self._lp_state = 0.0
 
     def reset(self):
         self._build()
+
+    def reset_state(self):
+        """Silence all delay lines in place (no allocation, safe on the audio thread)."""
+        for l in self.combs + self.allpasses:
+            l.buf.fill(0.0)
+        self._lp_state = 0.0
 
     def set_room_size(self, val):
         """UI thread. Only a float and a flag change; the audio thread picks the
@@ -292,9 +475,17 @@ class Reverb:
     def process(self, x):
         if not self.enabled:
             return x
-        if self._fb_dirty:
-            self._apply_pending()
         n = len(x)
+        # A room-size change (set_room_size / project load) glides to the new
+        # comb feedback over ~10 ms instead of jumping (no click).
+        if self._fb_dirty:
+            self._fb_dirty = False                  # clear first, then read
+            self._fb_target = self._feedback_for(self.room_size)
+        fbv = self._fb_s.step(self._fb_target, n)
+        fb = fbv if _scalar(fbv) else float(fbv[-1])
+        if fb != self.combs[0].feedback:
+            for c in self.combs:
+                c.feedback = fb
         d = min(max(self.damping, 0.0), 1.0)
         # damping low-pass: y[i] = y[i-1] + d*(x[i]-y[i-1])
         if d >= 1.0:
@@ -302,8 +493,10 @@ class Reverb:
         else:
             lp, _ = lfilter([d], [1.0, -(1.0 - d)], x, zi=[(1.0 - d) * self._lp_state])
         self._lp_state = float(lp[-1])
+        if abs(self._lp_state) < 1e-30:
+            self._lp_state = 0.0
         lp = lp.astype(np.float32)
-        mix = self.mix
+        mix = self._mix_s.step(self.mix, n)
         # Stage by stage over the whole block. Each stage is causal and only
         # limited by its own delay length, so this gives the same samples as
         # the old "all stages per 81-sample chunk" loop with far fewer Python calls.
@@ -323,7 +516,9 @@ class Reverb:
                 wet[pos:pos + len(ls)] = w * 0.25
         for ap in self.allpasses:
             wet = ap.process_all(wet)
-        return x + wet * mix
+        if _scalar(mix):
+            return x + wet * mix
+        return (x + wet * mix).astype(np.float32)
 
     def to_dict(self):
         return {"enabled": self.enabled, "room_size": self.room_size, "damping": self.damping, "mix": self.mix}
@@ -338,18 +533,70 @@ class Reverb:
 # --------------------------------------------------------------------------- #
 # Soft-clip distortion / saturation
 # --------------------------------------------------------------------------- #
+def _logcosh(u):
+    """ln(cosh(u)) without overflow."""
+    a = np.abs(u)
+    return a + np.log1p(np.exp(-2.0 * a)) - math.log(2.0)
+
+
 class Distortion:
-    def __init__(self, drive=1.0, mix=1.0):
+    """tanh saturation with first-order anti-derivative anti-aliasing (ADAA).
+
+    A plain tanh makes harmonics above half the sample rate that fold back
+    down as harsh, non-musical "digital" noise. ADAA replaces tanh(x) by the
+    average of tanh over the step between two samples, which removes most of
+    that folding at almost no CPU cost and with no latency. Drive range is
+    1x-6x small-signal gain (was 1x-10x), so quiet tails and noise are
+    boosted less."""
+    DRIVE_SPAN = 5.0
+
+    def __init__(self, drive=1.0, mix=1.0, sample_rate=48000):
         self.enabled = False
         self.drive = drive
         self.mix = mix
+        self._drive_s = ParamSmoother(sample_rate)
+        self._mix_s = ParamSmoother(sample_rate)
+        self._xprev = 0.0
+        self._fprev = 0.0            # ln(cosh(a*x)) of the previous sample ...
+        self._a_prev = None          # ... and the gain `a` it was computed with
+
+    def reset_state(self):
+        self._xprev = 0.0
+        self._fprev = 0.0
+        self._a_prev = None
 
     def process(self, x):
         if not self.enabled:
             return x
-        amt = 1.0 + self.drive * 9.0
-        wet = np.tanh(x * amt) / np.tanh(amt)
-        return (x * (1 - self.mix) + wet * self.mix).astype(np.float32)
+        n = len(x)
+        d = self._drive_s.step(self.drive, n)
+        mix = self._mix_s.step(self.mix, n)
+        a = 1.0 + d * self.DRIVE_SPAN
+        x64 = x.astype(np.float64)
+        xp = np.empty(n, dtype=np.float64)
+        xp[0] = self._xprev
+        xp[1:] = x64[:-1]
+        self._xprev = float(x64[-1])
+        dx = x64 - xp
+        small = np.abs(dx) < 1e-7
+        safe = np.where(small, 1.0, dx) if small.any() else dx
+        F = _logcosh(a * x64)
+        if _scalar(a):
+            # steady drive: the previous sample's F is just F shifted by one
+            Fp = np.empty(n, dtype=np.float64)
+            Fp[0] = self._fprev if self._a_prev == a else float(_logcosh(a * xp[0]))
+            Fp[1:] = F[:-1]
+            self._a_prev = a
+        else:                                       # drive is gliding
+            Fp = _logcosh(a * xp)
+            self._a_prev = float(a[-1])
+        self._fprev = float(F[-1])
+        wet = (F - Fp) / (a * safe)
+        if small.any():                             # flat spots: use tanh at the midpoint
+            mid = np.tanh(a * 0.5 * (x64 + xp))
+            wet = np.where(small, mid, wet)
+        wet = np.clip(wet / np.tanh(a), -1.0, 1.0)
+        return (x * (1.0 - mix) + wet * mix).astype(np.float32)
 
     def to_dict(self):
         return {"enabled": self.enabled, "drive": self.drive, "mix": self.mix}
@@ -358,8 +605,6 @@ class Distortion:
         self.enabled = d.get("enabled", False)
         self.drive = d.get("drive", self.drive)
         self.mix = d.get("mix", self.mix)
-
-
 
 
 # --------------------------------------------------------------------------- #
@@ -385,6 +630,12 @@ class Compressor:
         self.attack_ms = attack_ms
         self.release_ms = release_ms
         self.makeup_db = makeup_db
+        self._env = 1e-6
+        self._th_s = ParamSmoother(sample_rate)
+        self._ra_s = ParamSmoother(sample_rate)
+        self._mk_s = ParamSmoother(sample_rate)
+
+    def reset_state(self):
         self._env = 1e-6
 
     def _follow(self, rect, env0, atk, rel):
@@ -417,10 +668,11 @@ class Compressor:
                 seg = self._follow(rect[s:s + self.CHUNK], e, atk, rel)
                 env_arr[s:s + len(seg)] = seg
                 e = float(seg[-1])
-        self._env = float(env_arr[-1])
-        thresh = 10 ** (self.threshold_db / 20.0)
-        makeup = 10 ** (self.makeup_db / 20.0)
-        k = 1.0 - 1.0 / max(self.ratio, 1.0)       # 0 .. 1  (ratio < 1 would expand)
+        self._env = max(float(env_arr[-1]), 1e-12)   # never decays into denormals
+        # threshold / ratio / makeup glide to new values (no zipper noise)
+        thresh = 10 ** (self._th_s.step(self.threshold_db, n) / 20.0)
+        makeup = 10 ** (self._mk_s.step(self.makeup_db, n) / 20.0)
+        k = 1.0 - 1.0 / np.maximum(self._ra_s.step(self.ratio, n), 1.0)   # 0 .. 1  (ratio < 1 would expand)
         over = np.maximum(env_arr, thresh) / thresh
         gain = np.where(env_arr > 1e-9, over ** (-k), 1.0)
         return (x * (gain * makeup)).astype(np.float32)
@@ -448,9 +700,44 @@ class EffectsChain:
         self.sample_rate = sample_rate
         self.eq = Equalizer(sample_rate)
         self.compressor = Compressor(sample_rate)
-        self.distortion = Distortion()
+        self.distortion = Distortion(sample_rate=sample_rate)
         self.delay = Delay(sample_rate)
         self.reverb = Reverb(sample_rate)
+        self._flush_cursor = 0
+
+    def reset_state(self):
+        """Forget all filter / delay memory in place. Called when a tail has
+        died away, so nothing stale is left to click on the next note."""
+        for b in self.eq.bands:
+            b.reset()
+        self.compressor.reset_state()
+        self.distortion.reset_state()
+        self.delay.reset_state()
+        self.reverb.reset_state()
+
+    FLUSH_STEPS = 8
+
+    def flush_denormals(self):
+        """Zero values small enough to turn into slow denormal numbers.
+        Does 1/8 of the work per call (call it every ~40 ms on always-running
+        chains) so no single audio block pays for the whole sweep."""
+        k = self._flush_cursor
+        self._flush_cursor = (k + 1) % self.FLUSH_STEPS
+        if k == 0:
+            for b in self.eq.bands:
+                flush_small(b.zi)
+            if self.compressor._env < 1e-12:
+                self.compressor._env = 1e-12
+        elif k == 1:
+            if self.delay.enabled:
+                flush_small(self.delay._buf)
+        elif 2 <= k <= 5:
+            if self.reverb.enabled:
+                flush_small(self.reverb.combs[k - 2].buf)
+        elif k == 6:
+            if self.reverb.enabled:
+                for l in self.reverb.allpasses:
+                    flush_small(l.buf)
 
     def process(self, x):
         x = self.eq.process(x)

@@ -119,7 +119,14 @@ class ReverbParameterChanges(unittest.TestCase):
         r.process(np.zeros(64, dtype=np.float32))
         after = sum(float(np.sum(np.abs(c.buf))) for c in r.combs)
         self.assertGreater(after, 0.5 * energy)                       # not wiped
-        self.assertAlmostEqual(r.combs[0].feedback, 0.6 + 0.9 * 0.38, places=6)
+        # rc10: feedback now glides to the new value (~10 ms) instead of jumping
+        old_fb = 0.6 + 0.6 * 0.38
+        new_fb = 0.6 + 0.9 * 0.38
+        self.assertGreater(r.combs[0].feedback, old_fb)
+        self.assertLess(r.combs[0].feedback, new_fb)
+        for _ in range(200):                                          # ~270 ms later
+            r.process(np.zeros(64, dtype=np.float32))
+        self.assertAlmostEqual(r.combs[0].feedback, new_fb, places=6)
 
     def test_ui_changes_never_rebuild_buffers(self):
         r = Reverb(SR)
