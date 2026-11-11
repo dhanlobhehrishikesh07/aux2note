@@ -1,5 +1,11 @@
 # Change log (reconstructed from saved folders)
 
+## M10b
+
+Variant of M10: same code, with differences in documents or data
+
+[Details](versions/M10b.md)
+
 ## M10a
 
 Moved into the project template folder layout. Tabbed full-screen interface and start of Crackle Lab.
