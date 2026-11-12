@@ -1,5 +1,11 @@
 # Change log (reconstructed from saved folders)
 
+## M12b
+
+Variant of M12: same code, with differences in documents or data
+
+[Details](versions/M12b.md)
+
 ## M12a
 
 Split input/output streams, with a trace test, after tone captures still showed faults.
