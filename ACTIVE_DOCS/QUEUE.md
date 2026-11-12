@@ -6,7 +6,7 @@ Ready = `[ ]` and all deps are `[x]`. Lowest wave first, then lowest ID.
 Every line needs a card `ACTIVE_DOCS/tasks/T###.md`. Wave and deps here must match the card (validate.py checks).
 
 ## Ready / waiting
-- [ ] T031 | W13 | M | deps: T030 | Read the split timing trace (owner file needed) and fix SplitStream
+- [~] T031 | W13 | M | deps: T030 | Read the split timing trace (owner file needed) and fix SplitStream
 - [ ] T025 | W13 | M | deps: T024 | restore_core: offline cleanup of a recorded track (heavy processing allowed)
 - [ ] T026 | W14 | M | deps: T025 | Enhance track: clean a recorded clip from the Tracks tab, original kept
 - [ ] T027 | W15 | S | deps: T026 | Cleanup phase check

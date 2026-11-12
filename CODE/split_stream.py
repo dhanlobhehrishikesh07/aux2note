@@ -54,6 +54,11 @@ class SplitStream:
         self._k = np.zeros(TRACE_EVENTS, dtype=np.int8)      # 0 input cb, 1 output cb
         self._f = np.zeros(TRACE_EVENTS, dtype=np.int32)     # ring fill (samples) at callback start
         self._u = np.zeros(TRACE_EVENTS, dtype=np.int8)      # 1 = output cb used silence (underflow)
+        self._a = np.full(TRACE_EVENTS, np.nan, dtype=np.float64)  # input cb: driver ADC time (s), nan if unknown
+        self._c = np.zeros(TRACE_EVENTS, dtype=np.float64)   # input cb: sum of channel 0 (repeat detector)
+        self.in_frames_total = 0       # T031: frames the input callbacks delivered (compare with wall time x rate)
+        self.in_dup_blocks = 0         # T031: input blocks identical to the previous one (and not silent)
+        self._last_chk = 0.0
         self.trace_path = None
         self.summary = ""
 
@@ -68,19 +73,30 @@ class SplitStream:
                                     callback=self._out_cb, extra_settings=ex, **common)
 
     # ----------------------------------------------------------------- callbacks
-    def _trace(self, kind, fill, under=0):
+    def _trace(self, kind, fill, under=0, adc=float("nan"), chk=0.0):
         n = self._tn
         if n < TRACE_EVENTS:
             self._t[n] = time.perf_counter()
             self._k[n] = kind
             self._f[n] = fill
             self._u[n] = under
+            self._a[n] = adc
+            self._c[n] = chk
             self._tn = n + 1
 
     def _in_cb(self, indata, frames, time_info, status):
         w = self._w
         self.in_blocks += 1
-        self._trace(0, w - self._r)
+        self.in_frames_total += frames
+        try:
+            adc = float(getattr(time_info, "inputBufferAdcTime", float("nan")))
+        except Exception:
+            adc = float("nan")
+        chk = float(indata[:frames, 0].sum())
+        if chk != 0.0 and chk == self._last_chk:
+            self.in_dup_blocks += 1
+        self._last_chk = chk
+        self._trace(0, w - self._r, 0, adc, chk)
         if w - self._r + frames > self.cap:
             self.overflows += 1        # reader is too slow: drop this block
             return
@@ -141,7 +157,8 @@ class SplitStream:
         return {"split": True, "block": self.block, "prefill_blocks": self.prefill // self.block,
                 "ring_blocks": self.cap // self.block, "underflows": int(self.underflows),
                 "overflows": int(self.overflows), "trims": int(self.trims),
-                "out_blocks": int(self.out_blocks), "in_blocks": int(self.in_blocks)}
+                "out_blocks": int(self.out_blocks), "in_blocks": int(self.in_blocks),
+                "in_frames_total": int(self.in_frames_total), "in_dup_blocks": int(self.in_dup_blocks)}
 
     def write_trace(self, folder=None):
         """Save the callback timing trace; returns the path (or None)."""
@@ -154,10 +171,13 @@ class SplitStream:
             path = os.path.join(folder, "split_timing_%s.csv" % time.strftime("%Y%m%d_%H%M%S"))
             t0 = self._t[0]
             with open(path, "w") as f:
-                f.write("t_ms,kind,fill_samples,underflow\n")
+                f.write("t_ms,kind,fill_samples,underflow,adc_ms,chk\n")
+                a0 = next((x for x in self._a[:n] if x == x), float("nan"))
                 for i in range(n):
-                    f.write("%.3f,%s,%d,%d\n" % ((self._t[i] - t0) * 1000.0,
-                            "in" if self._k[i] == 0 else "out", self._f[i], self._u[i]))
+                    adc = ("%.3f" % ((self._a[i] - a0) * 1000.0)) if self._a[i] == self._a[i] else ""
+                    chk = ("%.6g" % self._c[i]) if self._k[i] == 0 else ""
+                    f.write("%.3f,%s,%d,%d,%s,%s\n" % ((self._t[i] - t0) * 1000.0,
+                            "in" if self._k[i] == 0 else "out", self._f[i], self._u[i], adc, chk))
             self.trace_path = path
         except Exception:
             self.trace_path = None
@@ -166,6 +186,7 @@ class SplitStream:
     def close(self):
         self.summary = ("SPLIT STREAM: block %d, prefill %d, underflows %d, overflows %d, trims %d"
                         % (self.block, self.prefill // self.block, self.underflows, self.overflows, self.trims))
+        self.summary += ", input frames %d, repeated input blocks %d" % (self.in_frames_total, self.in_dup_blocks)
         self.write_trace()
         for s in (self._out, self._in):
             try:

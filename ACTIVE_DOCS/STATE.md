@@ -1,13 +1,13 @@
 # Project state
 
 **Project:** Live Looper Pro
-**Last updated:** 2026-11-12 17:15
-**Version:** 38
-**Status:** READY
+**Last updated:** 2026-11-12 23:00
+**Version:** 39
+**Status:** INTERRUPTED
 <!-- Status: READY | IN PROGRESS | INTERRUPTED -->
 **Docs current through:** T029
-**Code at:** T030
-**Doc lag:** 1
+**Code at:** T031
+**Doc lag:** 2
 <!-- Doc lag = number of unfolded notes below. 3+ -> DOC mode forced. 6+ -> coding refused unless user types `force`. -->
 **Audit due:** no
 
@@ -18,15 +18,22 @@ Owner goal (2026-11-12, mode: work): low-latency (20 ms or less) crackle-free au
 Phase 10 Crackle Lab: T018-T024 and T029 done and folded into docs; tool-defect fixes D-1..D-10 and a low-latency research phase still to plan (Phase 10b). Then Phase 11 offline cleanup T025-T027 and Phase 12 audio finish T002-T007.
 
 ## Last completed work
-T030 (2026-11-12): Split in/out mode (SplitStream) folded into CODE with the timing trace, 18 new tests, Debug Engine card and row, Lab meta split_* fields and a split_handoff verdict. 538 tests OK. NOT verified on the real PC: split mode was NOT clean in the owner's captures (20-22 % zero input blocks); cause unknown; the trace csv was not attached.
+T031 (2026-11-12, partial): trace read. Both streams run on a 6 ms hardware period with bursts; the INPUT stream delivers about 70 000 frames/s at 48 kHz (1.45x), SplitStream trims the surplus (about 78 trims/s = clicks); output blocks are silent 16-18 % of the time (stream phase mismatch, prefill 1). Cause of the surplus unknown; diagnostic columns added, no behaviour change.
+
+Earlier: T030 (2026-11-12): Split in/out mode (SplitStream) folded into CODE with the timing trace, 18 new tests, Debug Engine card and row, Lab meta split_* fields and a split_handoff verdict. 538 tests OK. NOT verified on the real PC: split mode was NOT clean in the owner's captures (20-22 % zero input blocks); cause unknown; the trace csv was not attached.
 
 ## Unfolded session notes
 - SESSION_2026-11-12_1715_T030.md
+- SESSION_2026-11-12_2300_T031.md
+
+## Resume point (T031)
+Acceptance (1) done from the owner csv (DELIVERABLES/T031_split_trace/README.md). Needs one new owner capture with the v039 diagnostic columns (adc_ms, chk, repeats), then choose the fix (acceptance 2) and test it. Do not raise prefill as the fix: replay shows it removes underflows but not the trims.
 
 ## Next task
 T031 (owner override): needs the owner's logs/split_timing_*.csv and looper.log (steps in DELIVERABLES/T030_split_stream/README.md). Then DOC (lag 1), then PLAN Phase 10b (D-1..D-10, low-latency research) and T025. Owner-side runs still open: exclusive range matrix, ASIO4ALL, real-PC check of T029.
 
 ## Known issues
+- Split in/out (T031, from the owner csv): input callbacks deliver about 1.45x the real-time frame rate; cause open (stale data vs extra callbacks). Input stream also stopped at 21.6 s in one run. Corrects the older line below ("likely underflows, not proven"): underflows are real (16-18 %) AND trims are the larger problem.
 - Split in/out (owner, v037 + patch): mounts at exclusive 48000/160, RTT 19.8-22.2 ms, but 3 tone captures had 447-485 clicks and 20-22 % zero input blocks, 0 late blocks, 0 status flags. Likely SplitStream underflows, NOT proven; T031 reads the trace. Lab `split_handoff` verdict needs >= 0.5 % underflows or 20.
 - Correction (DOC 2026-11-12): the Phase 9 audit remark about stale PROJECT_MAP line counts is fixed. The T024 / T029 items below are folded into CHANGELOG; they stay here while open.
 - Real-PC finding (T024 final): WASAPI exclusive input gets bursts (excl256 twice bad, excl128 bad once and clean once); engine output.wav clean; shared and MME clean (5 of 5). Not attributable to playback vs capture side. Details: CODE/docs/CRACKLE_FINDINGS.md.

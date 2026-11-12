@@ -31,3 +31,5 @@ One line per finished task: what you can now use and where it is.
 - T029: the mouse-wheel error (`'str' object has no attribute 'winfo_containing'`) is fixed in `CODE/scroll_frame.py`; the wheel now also works while a drop-down list is open. New test, 520 tests OK. Please check on your PC (see `DELIVERABLES/T029_wheel_fix/README.md`).
 
 - T030: Split in/out mode is now part of `CODE/` (tick "Split in/out" in the Audio tab with Exclusive; block 160 added). It counts silent blocks (underflows), shows them in Debug > Engine and in each Lab capture's meta.json, and the Lab verdict says `split_handoff` instead of "try a larger block". Writes `logs/split_timing_*.csv` when you unmount. Split mode is NOT proven clean on your PC; steps for the trace test are in `DELIVERABLES/T030_split_stream/README.md`.
+
+- T031 (partial): your split trace is analysed in `DELIVERABLES/T031_split_trace/README.md` (input stream delivers about 1.45x too many frames, 6 ms bursts, 16-18 % silent blocks). New `CODE/tools/split_replay.py` re-checks any trace; the build now records extra input columns. Please send one more 20 s split capture (csv + looper.log) so T031 can pick the fix.

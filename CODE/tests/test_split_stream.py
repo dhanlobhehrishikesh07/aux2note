@@ -140,11 +140,31 @@ class TestSplitStream(unittest.TestCase):
             with open(path) as fh:
                 rows = list(csv.DictReader(fh))
         self.assertEqual(len(rows), 10)
-        self.assertEqual(set(rows[0]), {"t_ms", "kind", "fill_samples", "underflow"})
+        self.assertEqual(set(rows[0]), {"t_ms", "kind", "fill_samples", "underflow", "adc_ms", "chk"})
         self.assertEqual({r["kind"] for r in rows}, {"in", "out"})
         with mock.patch.object(h.s, "write_trace"):
             h.s.close()
         self.assertTrue(h.s.summary.startswith("SPLIT STREAM: block 160, prefill 1, underflows 0"))
+
+    def test_input_frame_and_repeat_counters(self):
+        h = Harness()
+        blk = np.full((BLOCK, 2), 0.25, dtype=np.float32)
+        for _ in range(3):                       # identical non-silent blocks: 2 repeats
+            h.s._in_cb(blk, BLOCK, types.SimpleNamespace(inputBufferAdcTime=1.0), None)
+        h.s._in_cb(np.zeros((BLOCK, 2), dtype=np.float32), BLOCK, None, None)   # silence is never a repeat
+        h.s._in_cb(np.zeros((BLOCK, 2), dtype=np.float32), BLOCK, None, None)
+        st = h.s.stats()
+        self.assertEqual(st["in_frames_total"], 5 * BLOCK)
+        self.assertEqual(st["in_dup_blocks"], 2)
+        for k in ("underflows", "overflows", "trims", "out_blocks", "in_blocks", "prefill_blocks", "ring_blocks"):
+            self.assertIn(k, st)                 # old keys stay
+
+    def test_replay_tool_counts_underflows_like_the_stream(self):
+        from tools import split_replay
+        kind = ["out", "in", "out", "out", "in", "in", "out"]
+        t = list(range(len(kind)))
+        n, under, trims, over = split_replay.replay(t, kind, BLOCK, 1)
+        self.assertEqual((n, under, trims, over), (3, 1, 0, 0))
 
     def test_split_meta_is_a_difference(self):
         a = {"prefill_blocks": 1, "ring_blocks": 16, "underflows": 4, "overflows": 0, "trims": 1, "out_blocks": 100}

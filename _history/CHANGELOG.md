@@ -1,5 +1,11 @@
 # Change log (reconstructed from saved folders)
 
+## M13
+
+Traces why split input callbacks arrive faster than real time; adds a replay tool.
+
+[Details](versions/M13.md)
+
 ## M12b
 
 Variant of M12: same code, with differences in documents or data
