@@ -128,6 +128,22 @@ class UiFoundationTests(unittest.TestCase):
         self._settle()
         self.assertEqual(sf.canvas.yview()[0], 0.0)
 
+    def test_wheel_event_with_string_widget_does_not_raise(self):
+        """T029: Tk gives event.widget as a plain str for widgets it has no Python
+        object for (e.g. a drop-down list). The global handler must not raise."""
+        import types
+        import scroll_frame
+        sf = self._make_frame(900)
+        self._point_into(sf.canvas)
+        ev = types.SimpleNamespace(widget=".!combobox.popdown.f.l", num=5, delta=0, state=0)
+        res = scroll_frame._on_global_wheel(ev)       # used to raise AttributeError
+        self._settle()
+        self.assertEqual(res, "break")                 # pointer is over the frame: it scrolls
+        self.assertGreater(sf.canvas.yview()[0], 0.0)
+        # and with no usable widget at all, it just ignores the event
+        ev2 = types.SimpleNamespace(widget="", num=4, delta=0, state=0)
+        scroll_frame._on_global_wheel(ev2)
+
     def test_scroll_to_brings_widget_into_view(self):
         from scroll_frame import ScrollableFrame
         sf = ScrollableFrame(self.root)

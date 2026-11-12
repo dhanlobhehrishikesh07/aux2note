@@ -1,12 +1,12 @@
 # Project state
 
 **Project:** Live Looper Pro
-**Last updated:** 2026-11-11 12:30
-**Version:** 32
+**Last updated:** 2026-11-12 16:00
+**Version:** 37
 **Status:** READY
 <!-- Status: READY | IN PROGRESS | INTERRUPTED -->
-**Docs current through:** T023
-**Code at:** T023
+**Docs current through:** T029
+**Code at:** T029
 **Doc lag:** 0
 <!-- Doc lag = number of unfolded notes below. 3+ -> DOC mode forced. 6+ -> coding refused unless user types `force`. -->
 **Audit due:** no
@@ -15,18 +15,28 @@
 Make the GUI clear and comfortable (tabbed, full screen, zoomable). Then find out whether the crackle is hardware or software by capturing detailed, Claude-readable data in every engine mode, and clean recorded tracks offline. The older audio finish tasks come last.
 
 ## Current phase
-Phase 10 Crackle Lab in progress: everything done and folded except T024 (findings from the user's real captures). Then Phase 11 offline cleanup T025-T027 and Phase 12 audio finish T002-T007.
+Phase 10 Crackle Lab: T018-T024 and T029 done and folded into docs; tool-defect fixes D-1..D-10 and a low-latency research phase still to plan (Phase 10b). Then Phase 11 offline cleanup T025-T027 and Phase 12 audio finish T002-T007.
 
 ## Last completed work
-DOC (2026-11-11 12:30): folded T028, T022, T023 into CHANGELOG / ROADMAP / README / DECISIONS (D055-D058) / PROJECT_MAP; notes archived. Code last changed by T023 (519 tests OK). T003 card got the effect-tail bypass reads.
+DOC (2026-11-12): folded the two T024 notes and the T029 note into CHANGELOG / ROADMAP / README / DECISIONS (D059-D064) / PROJECT_MAP (line counts fixed, capture-path section); notes archived. Code unchanged since T029 (520 tests OK).
 
 ## Unfolded session notes
 (none)
 
 ## Next task
-Doc lag 0, no audit due (phase not finished). T024 (wave 12, full card) -> WORK, but it needs the user's real captures: attach analysis_pack.zip files or matrix_summary.md (run `run_crackle_matrix.bat --quick` or the Lab tab). Without them it stops INTERRUPTED and says what to run. If the user wants to skip real-PC evidence, they can type `task: T025` (T025 depends on T024, so it needs `force` or a card change).
+PLAN: Phase 10b, Crackle Lab tool fixes D-1..D-10 (incl. ASIO in the matrix) and a low-latency research phase (owner goal 10-20 ms or less, no crackle), before T025. After planning re-check T025 Wave / Depends in card and QUEUE together (D063). Owner-side runs still open: exclusive range matrix, ASIO4ALL, real-PC check of T029.
 
 ## Known issues
+- Correction (DOC 2026-11-12): the Phase 9 audit remark about stale PROJECT_MAP line counts is fixed. The T024 / T029 items below are folded into CHANGELOG; they stay here while open.
+- Real-PC finding (T024 final): WASAPI exclusive input gets bursts (excl256 twice bad, excl128 bad once and clean once); engine output.wav clean; shared and MME clean (5 of 5). Not attributable to playback vs capture side. Details: CODE/docs/CRACKLE_FINDINGS.md.
+  Correction: the older line below ("attribution pending the output capture") is answered by the output capture: engine output clean, fault after it.
+- GUI defect (owner, 2026-11-12 14:40:26): scroll_frame.py line 58 `'str' object has no attribute 'winfo_containing'` in the mouse-wheel handler (`_pointer_widget` catches only TclError, KeyError). Audio not affected. Task T029.
+  Correction: fixed by T029 (real-PC check open).
+- Owner-reported (device list log not attached): webcam microphone is WASAPI 16000 Hz only, Realtek Line In 48000 Hz (S1 -9997 most likely from the webcam default input). ASIO4ALL v2 installed, untested; the matrix tool and audio settings have no ASIO option. WASAPI exclusive 48000/128 mounted fine at 14:40:04.
+- looper.log (T024 addendum): late-block warnings come from ANALYZE after a capture (D-8); ASIO4ALL IS in the app device list (Correction to the line above: only the matrix tool lacks ASIO); cosmetic D-9 legend warning, D-10 Ctrl+C logged as CRIT; fault may be decided at stream open (F-19, low confidence).
+- Exclusive range matrix (blocks 64-512, 44100 / 48000) not supplied yet: not tested.
+- Real-PC finding (T024, 2026-11-12): in WASAPI exclusive mode the recorded loopback tone has 87-143 short noise bursts per second (blocks 128 and 256); WASAPI shared and MME are clean; no late blocks or status flags. Attribution (output vs input/driver vs program stream) pending the output capture. Details: DELIVERABLES/T024_findings/01_REPORT.md.
+- Crackle Lab tool defects D-1..D-7 found on the real PC (false clicks in digital silence, verdict without cross-mode comparison, wrong "nothing playing" text, no device name / output capture in meta, report noise, clicks/min per event, ADC-gap meaning): see T024 report section 8; need task cards.
 - Software finding (T023): `render_mix` and the live callback (audio_engine.py ~592) skip a track's effect chain when the block is all zeros, so a clip ending in exact digital silence cuts its delay / reverb tail; a master effect repeats the cut as clicks (7 per channel, 350 ms apart, 3 s after the clip end). Padding with 1e-9 removes them. Not fixed, only recorded; T024 decides. Default distortion is normalised to full scale (gain staging, not a click). Speech-like material gave a weak false 50 Hz hum hypothesis.
 - Doc drift (T023): the T023 card said QA_RESULTS had rows M1-M19; it had M1-M28. New Lab rows are M29-M33.
 - Matrix tool (T022): never run on a real card; which drivers open, PortAudio status flags and the real time per run are unknown until T024. A run that falls back to another mode is logged as `fell_back` and not captured. The 5 s wait before each scenario is a plain sleep. Each run builds a new engine.

@@ -36,3 +36,8 @@ Purpose: see what actually burns your allowance and tune task sizes.
 | 2026-11-11 | | | T022: engine-mode test matrix | done: tools/crackle_matrix.py + run_crackle_matrix.bat, 24 new tests, 516 total OK, doc lag 2, v030 zip (started from the v029 built in this chat; no new zip attached) | |
 | 2026-11-11 | | | T023: Crackle Lab check | done: baseline test (3 new, 519 total OK), CRACKLE_LAB.md, README s10, QA M29-M33, sample packs; finding: effect tails cut at exact-silence blocks; doc lag 3, v031 zip (started from the v030 zip attached) | |
 | 2026-11-11 | | | DOC: fold T028, T022, T023 notes | done: docs current through T023, doc lag 0, v032 zip (started from the v031 built in this chat; no new zip attached) | |
+| 2026-11-12 | | | T024 partial: first real-PC data (S1, S3), interim report + handoff | partial: WASAPI exclusive loopback tone has noise bursts, shared/MME clean; no code change; v033 zip | |
+| 2026-11-12 | | | T024 done: Lab captures with output.wav analysed, final CRACKLE_FINDINGS.md, T029 logged | done: output clean, exclusive input path faulty (intermittent), use shared; no code change; doc lag 2; v034 zip | |
+| 2026-11-12 | | | T024 addendum: looper.log + console output folded into findings | done: ASIO correction, late blocks = ANALYZE load, D-8..D-10, T029 confirmed; no code change; doc lag 2; v035 zip | |
+| 2026-11-12 | | | T029: mouse-wheel crash fix | done: fail-before / pass-after test, 520 tests OK, doc lag 3 (DOC next), v036 zip (started from the v035 built in this chat) | |
+| 2026-11-12 | | | DOC: fold T024 (x2) and T029 notes | done: docs current through T029, doc lag 0, D059-D064, PROJECT_MAP fixed, v037 zip (started from the v036 zip attached) | |

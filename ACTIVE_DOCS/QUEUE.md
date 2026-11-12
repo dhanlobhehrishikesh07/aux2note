@@ -6,7 +6,6 @@ Ready = `[ ]` and all deps are `[x]`. Lowest wave first, then lowest ID.
 Every line needs a card `ACTIVE_DOCS/tasks/T###.md`. Wave and deps here must match the card (validate.py checks).
 
 ## Ready / waiting
-- [ ] T024 | W12 | M | deps: T023 | Findings: analyze the user's real captures and decide hardware or software
 - [ ] T025 | W13 | M | deps: T024 | restore_core: offline cleanup of a recorded track (heavy processing allowed)
 - [ ] T026 | W14 | M | deps: T025 | Enhance track: clean a recorded clip from the Tracks tab, original kept
 - [ ] T027 | W15 | S | deps: T026 | Cleanup phase check
@@ -36,3 +35,5 @@ Every line needs a card `ACTIVE_DOCS/tasks/T###.md`. Wave and deps here must mat
 - [x] T028 | W9 | S | deps: T017 | GUI polish from the Phase 9 audit: MASTER FX clipped at 1366 px, VOL/PAN overlap, Track.peak init
 - [x] T022 | W10 | M | deps: T019, T020 | Engine-mode test matrix: same captures in every driver, mode, rate and block size
 - [x] T023 | W11 | S | deps: T021, T022 | Crackle Lab check: tests, software-only baseline, user guide
+- [x] T024 | W12 | M | deps: T023 | Findings: analyze the user's real captures and decide hardware or software
+- [x] T029 | W12 | S | deps: none | Fix mouse-wheel crash in scroll_frame.py (str has no attribute winfo_containing)

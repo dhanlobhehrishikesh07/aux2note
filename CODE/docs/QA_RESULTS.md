@@ -83,11 +83,11 @@ Tick when done. Write what you saw if it differs.
 | M26 | Audio tab while mounted | Live Status shows mode, round trip, CPU, dropouts and moving meters; "not mounted" after UNMOUNT | | |
 | M27 | `Ctrl+plus` x3, `Ctrl+minus`, `Ctrl+0`, then restart the app | Scale steps 10 % each, resets to 100 %, last value restored at start; test the US-layout keys `Ctrl+=` and `Ctrl+Shift+=` | | |
 | M28 | UI scale 150 % and 200 % on the real screen | Everything readable; from 130 % the top bar has two lines; note any cut-off | | |
-| M29 | Lab tab: Audio tab MOUNT, Lab tab, Silent input 20 s, START CAPTURE | Capture stops by itself; folder `captures\<time>_<label>\` has raw.wav, blocks.csv.gz, meta.json | | |
-| M30 | Lab tab: ANALYZE the capture | Verdict, evidence lines and report.png shown; `analysis\analysis_pack.zip` exists | | |
-| M31 | `run_crackle_matrix.bat --dry-run` | Prints the plan and total time; opens no sound device | | |
-| M32 | `run_crackle_matrix.bat --quick` (follow the cable prompts) | Finishes; `matrix_summary.md` and `.csv` written; no run is `run_failed` | | |
-| M33 | Attach `analysis_pack.zip` and `matrix_summary.md` to a Claude chat | Claude can read the verdict and the table | | |
+| M29 | Lab tab: Audio tab MOUNT, Lab tab, Silent input 20 s, START CAPTURE | Capture stops by itself; folder `captures\<time>_<label>\` has raw.wav, blocks.csv.gz, meta.json | PARTIAL 2026-11-12 | ran with Test tone (not Silent input) 3 times, 20 s each; folders have raw.wav, output.wav, blocks.csv.gz, meta.json; silent-input case not run |
+| M30 | Lab tab: ANALYZE the capture | Verdict, evidence lines and report.png shown; `analysis\analysis_pack.zip` exists | PASS 2026-11-12 | analysis_pack.zip, report.md, report.png, events.csv made for all 3 captures (14:42 to 14:45) |
+| M31 | `run_crackle_matrix.bat --dry-run` | Prints the plan and total time; opens no sound device | PASS 2026-11-12 | 16 configurations x 5 scenarios, about 31 min; also --help OK |
+| M32 | `run_crackle_matrix.bat --quick` (follow the cable prompts) | Finishes; `matrix_summary.md` and `.csv` written; no run is `run_failed` | PARTIAL 2026-11-12 | quick runs of S1 and S3 only (separate commands); both finished and wrote matrix_summary.md/.csv; WASAPI failed with -9997 in S1, ok in S3; S2, S4, S5 not run |
+| M33 | Attach `analysis_pack.zip` and `matrix_summary.md` to a Claude chat | Claude can read the verdict and the table | PASS 2026-11-12 | attached packs and matrix summaries were read (T024) |
 
 ## 5. Pass criteria for 2.0
 
