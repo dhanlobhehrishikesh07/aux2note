@@ -1,0 +1,16 @@
+{
+  "driver": "Windows WASAPI",
+  "exclusive": true,
+  "audio_defaults": 2,
+  "split": true,
+  "sample_rate": 48000,
+  "block_size": 160,
+  "record_offset_ms": 22.5,
+  "in_device": "Line In (High Definition Audio Device)",
+  "out_device": "Speakers (High Definition Audio Device)",
+  "calibration": {
+    "rtt_ms": 22.46301598066748,
+    "key": "WASAPI EXCL SPLIT 48000/160"
+  },
+  "ui_scale": 1.0
+}

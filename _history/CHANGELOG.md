@@ -1,5 +1,11 @@
 # Change log (reconstructed from saved folders)
 
+## C03
+
+v040 plus split_test tool
+
+[Details](versions/C03.md)
+
 ## M14
 
 rc12 crackle fix: split streams on by default and AUTO block 160. The notes say 160 was not yet confirmed.

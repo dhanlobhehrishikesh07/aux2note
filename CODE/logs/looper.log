@@ -1,0 +1,90 @@
+00:45:51 DEBUG [BOOT] ==============================================================================
+00:45:51 DEBUG [BOOT]            AUDIO DRIVER & DEVICE INVENTORY (FULL SYSTEM SCAN)
+00:45:51 DEBUG [BOOT] ==============================================================================
+00:45:51 DEBUG [PROBE] ID 00 | Driver: MME            | In: 2 Out: 0 | 44100 Hz |  - Input
+00:45:51 DEBUG [PROBE] ID 01 | Driver: MME            | In: 2 Out: 0 | 44100 Hz | Line In (High Definition Audio  [DEFAULT-IN]
+00:45:51 DEBUG [PROBE] ID 02 | Driver: MME            | In: 0 Out: 2 | 44100 Hz |  - Output
+00:45:51 DEBUG [PROBE] ID 03 | Driver: MME            | In: 0 Out: 2 | 44100 Hz | Speakers (High Definition Audio [DEFAULT-OUT]
+00:45:51 DEBUG [PROBE] ID 04 | Driver: Windows DirectSound | In: 2 Out: 0 | 44100 Hz | Primary Sound Capture Driver [DEFAULT-IN]
+00:45:51 DEBUG [PROBE] ID 05 | Driver: Windows DirectSound | In: 2 Out: 0 | 44100 Hz | Line In (High Definition Audio Device)
+00:45:51 DEBUG [PROBE] ID 06 | Driver: Windows DirectSound | In: 0 Out: 2 | 44100 Hz | Primary Sound Driver [DEFAULT-OUT]
+00:45:51 DEBUG [PROBE] ID 07 | Driver: Windows DirectSound | In: 0 Out: 2 | 44100 Hz | Speakers (High Definition Audio Device)
+00:45:51 DEBUG [PROBE] ID 08 | Driver: ASIO           | In: 2 Out: 2 | 44100 Hz | ASIO4ALL v2 [DEFAULT-IN, DEFAULT-OUT]
+00:45:51 DEBUG [PROBE] ID 09 | Driver: Windows WASAPI | In: 0 Out: 2 | 48000 Hz | Speakers (High Definition Audio Device) [DEFAULT-OUT]
+00:45:51 DEBUG [PROBE] ID 10 | Driver: Windows WASAPI | In: 2 Out: 0 | 48000 Hz | Line In (High Definition Audio Device) [DEFAULT-IN]
+00:45:51 DEBUG [PROBE] ID 11 | Driver: Windows WDM-KS | In: 0 Out: 2 | 44100 Hz | Speakers (HD Audio Speaker) [DEFAULT-OUT]
+00:45:51 DEBUG [PROBE] ID 12 | Driver: Windows WDM-KS | In: 2 Out: 0 | 44100 Hz | Microphone (HD Audio Mixed capture) [DEFAULT-IN]
+00:45:51 DEBUG [BOOT] ==============================================================================
+00:45:51 INFO  [SYS] 13 device(s) total | 7 usable input(s), 7 usable output(s). Select devices and MOUNT AUDIO ENGINE.
+00:46:01 INFO  [SYS] AUTO: WASAPI exclusive (split in/out) 48000 Hz / block 160, default devices.
+00:46:29 INFO  [SYS] [AUDIO] Trying exclusive-split 48000/160 ...
+00:46:29 INFO  [SUCCESS] [AUDIO] Trying exclusive-split 48000/160 ... OK
+00:46:29 INFO  [SUCCESS] [AUDIO] Running: WASAPI EXCLUSIVE SPLIT 48000 Hz / 160
+00:46:29 INFO  [SUCCESS] Audio engine mounted (WASAPI EXCLUSIVE SPLIT 48000 Hz / 160). Press PLAY to start the transport.
+00:46:29 WARN  [WARN] [AUDIO] Exclusive mode: other programs cannot use this sound card until you UNMOUNT.
+00:46:32 INFO  [SYS] [CALIB] Started. Do not touch the audio settings for 6 seconds.
+00:46:32 INFO  [SYS] [CALIB] Playing test chirps ...
+00:46:38 INFO  [SUCCESS] [CALIB] RTT 23.80 ms, jitter 8.00 ms, level -30.7 dBFS (WASAPI EXCL SPLIT 48000/160)
+00:46:50 INFO  [SYS] [CALIB] Started. Do not touch the audio settings for 6 seconds.
+00:46:50 INFO  [SYS] [CALIB] Playing test chirps ...
+00:46:56 INFO  [SUCCESS] [CALIB] RTT 25.46 ms, jitter 11.34 ms, level -30.7 dBFS (WASAPI EXCL SPLIT 48000/160)
+00:47:03 INFO  [SYS] [CALIB] Started. Do not touch the audio settings for 6 seconds.
+00:47:03 INFO  [SYS] [CALIB] Playing test chirps ...
+00:47:09 INFO  [SUCCESS] [CALIB] RTT 22.46 ms, jitter 2.00 ms, level -30.7 dBFS (WASAPI EXCL SPLIT 48000/160)
+00:48:05 INFO  [SYS] [AUDIO] SPLIT STREAM: block 160, prefill 1, underflows 11013, overflows 0, trims 2359, input frames 4915520, repeated input blocks 0 | trace: D:\PROJECT_v040\PROJECT\CODE\logs\split_timing_20261113_004805.csv
+00:48:05 INFO  [SYS] Audio engine unmounted.
+00:48:05 INFO  [SYS] [AUDIO] Trying exclusive-split 48000/160 ...
+00:48:05 INFO  [SUCCESS] [AUDIO] Trying exclusive-split 48000/160 ... OK
+00:48:05 INFO  [SUCCESS] [AUDIO] Running: WASAPI EXCLUSIVE SPLIT 48000 Hz / 160
+00:48:05 INFO  [SYS] [CALIB] Using saved calibration: RTT 22.5 ms (WASAPI EXCL SPLIT 48000/160).
+00:48:05 INFO  [SUCCESS] Audio engine mounted (WASAPI EXCLUSIVE SPLIT 48000 Hz / 160). Press PLAY to start the transport.
+00:48:05 WARN  [WARN] [AUDIO] Exclusive mode: other programs cannot use this sound card until you UNMOUNT.
+00:48:15 INFO  [SYS] Input loopback monitoring ON.
+00:49:09 INFO  [SYS] [CAPTURE] Raw capture started (20 s max).
+00:49:29 INFO  [SYS] [CAPTURE] Raw capture stopped: 20.0 s, 6000 blocks (buffer full).
+00:49:33 WARN  [WARN] [AUDIO] 4 block(s) took longer than the block time (total 4, worst 182%).
+00:49:33 WARN  [WARN] [AUDIO] 2 block(s) took longer than the block time (total 6, worst 361%).
+00:49:34 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 7, worst 361%).
+00:49:34 WARN  [WARN] [AUDIO] 5 block(s) took longer than the block time (total 12, worst 361%).
+00:49:34 WARN  [WARN] [AUDIO] 3 block(s) took longer than the block time (total 15, worst 361%).
+00:49:34 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 16, worst 361%).
+00:49:35 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 17, worst 361%).
+00:49:35 WARN  [WARN] [AUDIO] 2 block(s) took longer than the block time (total 19, worst 361%).
+00:49:35 WARN  [WARN] [AUDIO] 2 block(s) took longer than the block time (total 21, worst 361%).
+00:49:36 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 22, worst 361%).
+00:49:36 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 23, worst 361%).
+00:49:36 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 24, worst 361%).
+00:49:36 WARN  [WARN] [AUDIO] 3 block(s) took longer than the block time (total 27, worst 361%).
+00:49:37 WARN  [WARN] [AUDIO] 3 block(s) took longer than the block time (total 30, worst 361%).
+00:49:37 WARN  [WARN] [AUDIO] 4 block(s) took longer than the block time (total 34, worst 361%).
+00:49:53 INFO  [SYS] [CAPTURE] Raw capture started (120 s max).
+00:51:53 INFO  [SYS] [CAPTURE] Raw capture stopped: 120.0 s, 36000 blocks (buffer full).
+00:52:01 WARN  [WARN] [AUDIO] 7 block(s) took longer than the block time (total 41, worst 1414%).
+00:52:02 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 42, worst 1414%).
+00:52:03 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 43, worst 13648%).
+00:52:03 WARN  [WARN] [AUDIO] 23 block(s) took longer than the block time (total 66, worst 13648%).
+00:52:04 WARN  [WARN] [AUDIO] 56 block(s) took longer than the block time (total 122, worst 13648%).
+00:52:05 WARN  [WARN] [AUDIO] 36 block(s) took longer than the block time (total 158, worst 13648%).
+00:52:06 WARN  [WARN] [AUDIO] 41 block(s) took longer than the block time (total 199, worst 13648%).
+00:52:06 WARN  [WARN] [AUDIO] 14 block(s) took longer than the block time (total 213, worst 13648%).
+00:52:06 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 214, worst 13648%).
+00:52:07 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 215, worst 13648%).
+00:52:08 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 216, worst 13648%).
+00:52:09 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 217, worst 13648%).
+00:52:09 WARN  [WARN] [AUDIO] 2 block(s) took longer than the block time (total 219, worst 13648%).
+00:52:09 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 220, worst 13648%).
+00:52:09 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 221, worst 13648%).
+00:52:09 WARN  [WARN] [AUDIO] 2 block(s) took longer than the block time (total 223, worst 13648%).
+00:52:10 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 224, worst 13648%).
+00:52:10 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 225, worst 13648%).
+00:52:10 WARN  [WARN] [AUDIO] 2 block(s) took longer than the block time (total 227, worst 13648%).
+00:52:11 WARN  [WARN] [AUDIO] 2 block(s) took longer than the block time (total 229, worst 13648%).
+00:52:11 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 230, worst 13648%).
+00:52:11 WARN  [WARN] [AUDIO] 2 block(s) took longer than the block time (total 232, worst 13648%).
+00:52:11 WARN  [WARN] [AUDIO] 4 block(s) took longer than the block time (total 236, worst 13648%).
+00:52:11 WARN  [WARN] [AUDIO] 2 block(s) took longer than the block time (total 238, worst 13648%).
+00:52:11 WARN  [WARN] [AUDIO] 3 block(s) took longer than the block time (total 241, worst 13648%).
+00:52:12 WARN  [WARN] [AUDIO] 3 block(s) took longer than the block time (total 244, worst 13648%).
+00:52:12 WARN  [WARN] [AUDIO] 5 block(s) took longer than the block time (total 249, worst 13648%).
+00:52:12 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 250, worst 13648%).
+00:53:16 INFO  [SYS] [AUDIO] SPLIT STREAM: block 160, prefill 1, underflows 15691, overflows 0, trims 10067, input frames 21154080, repeated input blocks 0 | trace: D:\PROJECT_v040\PROJECT\CODE\logs\split_timing_20261113_005316.csv
