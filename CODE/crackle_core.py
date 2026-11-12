@@ -690,6 +690,11 @@ NEXT_TEST = {
         "Run the interface from a different USB port or a powered hub, unplug other devices "
         "(laptop charger, monitors), use balanced cables, and record 30 s of silence again. "
         "Note whether the hum level or the DC offset changes."),
+    "split_handoff": (
+        "The silent blocks are made inside the Split in/out hand-off (the output found no input block "
+        "ready), not by the sound card. A bigger block does NOT fix that. Read logs/split_timing_*.csv "
+        "(unmount the engine to save it) and send it with looper.log; or record the same test in "
+        "Shared mode to confirm."),
     "clean": (
         "If you still hear crackle, record it while it is audible, note the time, and run the same "
         "analysis on the raw tap and on the processed track."),
@@ -701,7 +706,7 @@ def verdict(report):
     Returns {"top": name, "confidence": ..., "hypotheses": [{name, confidence,
     score, evidence: [...], next_test}], "notes": [...], "summary": str,
     "disclaimer": str}. Names: software_scheduling, hardware_or_driver_input,
-    software_dsp, gain_staging, electrical, or clean when nothing was found.
+    software_dsp, gain_staging, electrical, split_handoff, or clean when nothing was found.
     These are hypotheses, never certainty."""
     meta = report.get("meta") or {}
     n_clk = int(report.get("n_clicks", 0))
@@ -821,11 +826,24 @@ def verdict(report):
     if sc:
         hyps.append(("electrical", sc, ev))
 
+    # ---- split in/out hand-off ------------------------------------------ #
+    su, so = int(meta.get("split_underflows") or 0), int(meta.get("split_out_blocks") or 0)
+    if meta.get("split") and su > 0:
+        frac = su / float(so) if so else 1.0
+        if frac >= 0.005 or su >= 20:
+            hyps.append(("split_handoff", 5, [
+                "Split in/out mode: %d of %d output blocks (%.1f %%) found no input block ready and played "
+                "silence (SplitStream underflow counter)." % (su, so, frac * 100.0)]))
+        else:
+            notes.append("Split in/out mode: %d underflow(s) in %d output blocks." % (su, so))
+    split_hit = any(h[0] == "split_handoff" for h in hyps)
+
     out_h = []
     for name, sc, ev in hyps:
         c = _conf(sc)
         out_h.append({"name": name, "confidence": c, "score": sc, "evidence": ev,
-                      "next_test": NEXT_TEST[name]})
+                      "next_test": NEXT_TEST["split_handoff"] if (split_hit and name == "software_scheduling")
+                      else NEXT_TEST[name]})
     out_h.sort(key=lambda h: (-_RANK[h["confidence"]], -h["score"]))
 
     if not out_h:

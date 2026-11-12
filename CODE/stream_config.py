@@ -34,14 +34,19 @@ class StreamConfig:
     out_device: Optional[int] = None
     channels_in: int = 1
     channels_out: int = 2
+    split: bool = False             # exclusive: separate input + output streams (see split_stream.py)
 
     def mode_label(self) -> str:
         mode = "WASAPI EXCLUSIVE" if self.exclusive else "SHARED"
+        if self.exclusive and self.split:
+            mode += " SPLIT"
         return f"{mode} {self.sample_rate} Hz / {self.block_size}"
 
     def short_label(self) -> str:
         """Used in the 'Trying ...' log line, e.g. 'exclusive 48000/64'."""
         mode = "exclusive" if self.exclusive else "shared"
+        if self.exclusive and self.split:
+            mode += "-split"
         return f"{mode} {self.sample_rate}/{self.block_size}"
 
 
@@ -59,7 +64,7 @@ def build_ladder(cfg: StreamConfig, tracks_exist: bool,
         if not tracks_exist:
             steps.append(replace(cfg, sample_rate=other_rate(cfg.sample_rate)))
         shared_rate = current_rate if tracks_exist else DEFAULT_RATE
-        steps.append(replace(cfg, exclusive=False, sample_rate=shared_rate))
+        steps.append(replace(cfg, exclusive=False, split=False, sample_rate=shared_rate))
     else:
         steps.append(cfg)
 

@@ -1,5 +1,11 @@
 # Change log (reconstructed from saved folders)
 
+## M12a
+
+Split input/output streams, with a trace test, after tone captures still showed faults.
+
+[Details](versions/M12a.md)
+
 ## M11
 
 Findings from real captures, analysis tools and a mouse-wheel crash fix.

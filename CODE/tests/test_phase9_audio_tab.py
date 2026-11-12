@@ -149,7 +149,7 @@ class AudioTabTests(unittest.TestCase):
                      "set_offset_ms", "record_offset_ms", "calib_btn", "calib_lbl", "mount_btn"):
             self.assertTrue(hasattr(panel, name), name)
         self.assertEqual(set(panel.get_settings()),
-                         {"driver", "exclusive", "sample_rate", "block_size", "record_offset_ms",
+                         {"driver", "exclusive", "split", "sample_rate", "block_size", "record_offset_ms",
                           "in_device", "out_device", "calibration"})
 
     def test_panel_buttons_use_the_theme(self):

@@ -22,7 +22,7 @@ LEVEL_COLORS = {"DEBUG": "#6C8F6C", "INFO": "#00FF66", "WARN": "#FFCC00",
 MAX_LINES = 500
 TAB_LOG, TAB_ENGINE, TAB_DEVICES, TAB_TRACKS, TAB_LOAD, TAB_REPORT = range(6)
 CARDS = (("state", "STATE"), ("mode", "MODE"), ("cpu", "CPU"), ("rtt", "ROUND TRIP"),
-         ("drops", "DROPOUTS"), ("blocks", "BLOCKS"), ("peak", "PEAK L / R / IN"))
+         ("drops", "DROPOUTS"), ("split", "SPLIT HAND-OFF"), ("blocks", "BLOCKS"), ("peak", "PEAK L / R / IN"))
 
 
 def _sort_key(v):
@@ -347,6 +347,7 @@ class DebugCenter(ttk.LabelFrame):
                 "cpu": f"{s['cpu_avg_pct']} % (peak {s['cpu_peak_pct']} %)",
                 "rtt": f"{rtt:.1f} ms measured" if rtt is not None else f"{snap['reported latency (ms)']} ms reported",
                 "drops": f"{tel.xruns} card, {tel.overruns} late",
+                "split": dl.split_text(e),
                 "blocks": str(s["blocks"]),
                 "peak": snap["peak L / R / in"]}
         for k, v in vals.items():
@@ -356,6 +357,8 @@ class DebugCenter(ttk.LabelFrame):
         bad = s["cpu_avg_pct"] > 70
         self.card_labels["cpu"].config(fg=p["error"] if bad else p["accent"])
         self.card_labels["drops"].config(fg=p["error"] if (tel.xruns or tel.overruns) else p["text"])
+        st = e.split_stats() if hasattr(e, "split_stats") else None
+        self.card_labels["split"].config(fg=p["error"] if (st and st["underflows"]) else p["text"])
         self.card_labels["state"].config(fg=p["accent"] if e.is_active else p["muted"])
 
     def draw_load(self):

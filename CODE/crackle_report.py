@@ -607,7 +607,8 @@ def run(input_path=None, out_dir=None, compare=None, offset=0, max_mb=20.0, n_ex
         meta["monitoring_off"] = monitoring == "off"
     if silent_input is not None:
         meta["silent_input"] = bool(silent_input)
-    core_meta = {k: meta[k] for k in ("source", "effects_off", "monitoring_off", "silent_input") if k in meta}
+    core_meta = {k: meta[k] for k in ("source", "effects_off", "monitoring_off", "silent_input",
+                                              "split", "split_underflows", "split_out_blocks") if k in meta}
 
     if cap["channels"] > 1:
         notes.append("The input has %d channels; channel %d was analysed (the engine uses channel 0)."

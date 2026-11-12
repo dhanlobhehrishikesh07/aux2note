@@ -123,6 +123,19 @@ def filter_records(recs, min_level="DEBUG", search=""):
 # ---------------------------------------------------------------------- #
 # Engine / tracks snapshots (used by the Debug Center tabs and the report)
 # ---------------------------------------------------------------------- #
+def split_text(engine, long=False):
+    """'-' unless the engine runs a split in/out stream; else its hand-off counters."""
+    f = getattr(engine, "split_stats", None)
+    st = f() if f else None
+    if not st:
+        return "-"
+    if long:
+        return (f"prefill {st['prefill_blocks']} block(s), ring {st['ring_blocks']}, underflows {st['underflows']} "
+                f"(silent blocks), overflows {st['overflows']}, trims {st['trims']}, "
+                f"output blocks {st['out_blocks']}")
+    return f"{st['underflows']} underflows, {st['trims']} trims, prefill {st['prefill_blocks']}"
+
+
 def engine_snapshot(engine):
     tel = engine.telemetry
     s = tel.summary()
@@ -139,6 +152,7 @@ def engine_snapshot(engine):
         ("CPU (ours)", f"{s['cpu_avg_pct']} % (peak {s['cpu_peak_pct']} %)"),
         ("CPU (PortAudio)", _f(engine.pa_cpu_load(), 100, " %")),
         ("xruns / overruns", f"{tel.xruns} / {tel.overruns}"),
+        ("split stream", split_text(engine, long=True)),
         ("blocks processed", s["blocks"]),
         ("tracks", len(engine.tracks)),
         ("playhead (s)", f"{engine.playhead / float(engine.sample_rate):.2f}"),

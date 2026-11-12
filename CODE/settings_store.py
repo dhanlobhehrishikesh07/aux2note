@@ -15,13 +15,14 @@ from dataclasses import replace
 
 from stream_config import StreamConfig, WASAPI_NAME, SUPPORTED_RATES
 
-BLOCK_SIZES = (32, 64, 128, 256, 512)
+BLOCK_SIZES = (32, 64, 128, 160, 256, 512)
 MAX_OFFSET_MS = 500.0
 UI_SCALE_MIN, UI_SCALE_MAX = 0.8, 2.0     # same range as ui_theme.set_scale
 
 DEFAULT_SETTINGS = {
     "driver": WASAPI_NAME,
     "exclusive": True,
+    "split": False,       # exclusive with separate input/output streams
     "sample_rate": 48000,
     "block_size": 128,
     "record_offset_ms": 0.0,
@@ -50,6 +51,8 @@ def sanitize(data):
         out["driver"] = d["driver"]
     if isinstance(d.get("exclusive"), bool):
         out["exclusive"] = d["exclusive"]
+    if isinstance(d.get("split"), bool):
+        out["split"] = d["split"]
     if d.get("sample_rate") in SUPPORTED_RATES and not isinstance(d.get("sample_rate"), bool):
         out["sample_rate"] = d["sample_rate"]
     if d.get("block_size") in BLOCK_SIZES and not isinstance(d.get("block_size"), bool):
@@ -190,11 +193,12 @@ def is_wasapi(driver):
     return driver == WASAPI_NAME
 
 
-def build_config(driver, exclusive, rate, block, in_id, out_id):
+def build_config(driver, exclusive, rate, block, in_id, out_id, split=False):
     """Exclusive only exists on WASAPI; on any other driver it is forced off."""
     return StreamConfig(api=driver, exclusive=bool(exclusive) and is_wasapi(driver),
                         sample_rate=int(rate), block_size=int(block),
-                        in_device=in_id, out_device=out_id)
+                        in_device=in_id, out_device=out_id,
+                        split=bool(split) and bool(exclusive) and is_wasapi(driver))
 
 
 def parse_offset_ms(text):

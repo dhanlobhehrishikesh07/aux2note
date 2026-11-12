@@ -1,32 +1,33 @@
 # Project state
 
 **Project:** Live Looper Pro
-**Last updated:** 2026-11-12 16:00
-**Version:** 37
+**Last updated:** 2026-11-12 17:15
+**Version:** 38
 **Status:** READY
 <!-- Status: READY | IN PROGRESS | INTERRUPTED -->
 **Docs current through:** T029
-**Code at:** T029
-**Doc lag:** 0
+**Code at:** T030
+**Doc lag:** 1
 <!-- Doc lag = number of unfolded notes below. 3+ -> DOC mode forced. 6+ -> coding refused unless user types `force`. -->
 **Audit due:** no
 
 ## Goal
-Make the GUI clear and comfortable (tabbed, full screen, zoomable). Then find out whether the crackle is hardware or software by capturing detailed, Claude-readable data in every engine mode, and clean recorded tracks offline. The older audio finish tasks come last.
+Owner goal (2026-11-12, mode: work): low-latency (20 ms or less) crackle-free audio on this PC (Realtek, Microsoft HD Audio). Success = RTT <= 20 ms (3 calibrations) and 3 clean 20 s Lab tone captures (< 1 % damaged windows, no all-zero blocks, underflows 0). Shared mode stays the safe default until then. Older goal: GUI phase done; Crackle Lab; offline cleanup; audio finish last.
 
 ## Current phase
 Phase 10 Crackle Lab: T018-T024 and T029 done and folded into docs; tool-defect fixes D-1..D-10 and a low-latency research phase still to plan (Phase 10b). Then Phase 11 offline cleanup T025-T027 and Phase 12 audio finish T002-T007.
 
 ## Last completed work
-DOC (2026-11-12): folded the two T024 notes and the T029 note into CHANGELOG / ROADMAP / README / DECISIONS (D059-D064) / PROJECT_MAP (line counts fixed, capture-path section); notes archived. Code unchanged since T029 (520 tests OK).
+T030 (2026-11-12): Split in/out mode (SplitStream) folded into CODE with the timing trace, 18 new tests, Debug Engine card and row, Lab meta split_* fields and a split_handoff verdict. 538 tests OK. NOT verified on the real PC: split mode was NOT clean in the owner's captures (20-22 % zero input blocks); cause unknown; the trace csv was not attached.
 
 ## Unfolded session notes
-(none)
+- SESSION_2026-11-12_1715_T030.md
 
 ## Next task
-PLAN: Phase 10b, Crackle Lab tool fixes D-1..D-10 (incl. ASIO in the matrix) and a low-latency research phase (owner goal 10-20 ms or less, no crackle), before T025. After planning re-check T025 Wave / Depends in card and QUEUE together (D063). Owner-side runs still open: exclusive range matrix, ASIO4ALL, real-PC check of T029.
+T031 (owner override): needs the owner's logs/split_timing_*.csv and looper.log (steps in DELIVERABLES/T030_split_stream/README.md). Then DOC (lag 1), then PLAN Phase 10b (D-1..D-10, low-latency research) and T025. Owner-side runs still open: exclusive range matrix, ASIO4ALL, real-PC check of T029.
 
 ## Known issues
+- Split in/out (owner, v037 + patch): mounts at exclusive 48000/160, RTT 19.8-22.2 ms, but 3 tone captures had 447-485 clicks and 20-22 % zero input blocks, 0 late blocks, 0 status flags. Likely SplitStream underflows, NOT proven; T031 reads the trace. Lab `split_handoff` verdict needs >= 0.5 % underflows or 20.
 - Correction (DOC 2026-11-12): the Phase 9 audit remark about stale PROJECT_MAP line counts is fixed. The T024 / T029 items below are folded into CHANGELOG; they stay here while open.
 - Real-PC finding (T024 final): WASAPI exclusive input gets bursts (excl256 twice bad, excl128 bad once and clean once); engine output.wav clean; shared and MME clean (5 of 5). Not attributable to playback vs capture side. Details: CODE/docs/CRACKLE_FINDINGS.md.
   Correction: the older line below ("attribution pending the output capture") is answered by the output capture: engine output clean, fault after it.

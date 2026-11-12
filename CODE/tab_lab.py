@@ -491,6 +491,7 @@ class Tab(BaseTab):
                 engine.add_track(tr)
                 engine.set_playhead_seconds(0)
                 engine.play()
+            self._split0 = engine.split_stats() if hasattr(engine, "split_stats") else None
             self._rec = engine.start_capture(max_seconds=seconds, capture_output=bool(t["tone"]))
         except Exception as e:                          # keep the engine as it was
             self._finish_engine()
@@ -541,6 +542,9 @@ class Tab(BaseTab):
                     "source": "raw", "effects_off": True, "monitoring_off": True,
                     "silent_input": bool(t["silent"]), "engine_mode": str(engine.mode_name),
                     "requested_seconds": cap["seconds"], "app": "Live Looper Pro"}
+            from split_stream import split_meta
+            meta.update(split_meta(getattr(self, "_split0", None),
+                                   engine.split_stats() if hasattr(engine, "split_stats") else None))
             if t["tone"]:
                 meta.update({"tone_hz": TONE_HZ, "tone_level": TONE_LEVEL})
             rec.to_files(cap["folder"], extra_meta=meta)

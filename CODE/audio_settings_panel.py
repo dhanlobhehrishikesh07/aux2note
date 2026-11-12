@@ -24,6 +24,7 @@ class AudioSettingsPanel(ttk.LabelFrame):
 
         self.driver_var = tk.StringVar(value=ss.DEFAULT_SETTINGS["driver"])
         self.exclusive_var = tk.BooleanVar(value=True)
+        self.split_var = tk.BooleanVar(value=False)
         self.rate_var = tk.StringVar(value="48000")
         self.block_var = tk.StringVar(value="128")
         self.in_var = tk.StringVar()
@@ -58,7 +59,10 @@ class AudioSettingsPanel(ttk.LabelFrame):
         self.excl_radio.pack(side="left", padx=(0, 8))
         self.shared_radio = ttk.Radiobutton(mode, text="Shared", value=False,
                                             variable=self.exclusive_var, command=self._changed)
-        self.shared_radio.pack(side="left")
+        self.shared_radio.pack(side="left", padx=(0, 8))
+        self.split_check = ttk.Checkbutton(mode, text="Split in/out", variable=self.split_var,
+                                           command=self._changed)
+        self.split_check.pack(side="left")
 
         self.rate_combo = ttk.Combobox(d, textvariable=self.rate_var, state="readonly",
                                        values=[str(r) for r in (44100, 48000)], width=8)
@@ -120,6 +124,7 @@ class AudioSettingsPanel(ttk.LabelFrame):
             elif drivers:
                 self.driver_var.set(ss.WASAPI_NAME if ss.WASAPI_NAME in drivers else drivers[0])
             self.exclusive_var.set(saved["exclusive"])
+            self.split_var.set(bool(saved.get("split", False)))
             self.rate_var.set(str(saved["sample_rate"]))
             self.block_var.set(str(saved["block_size"]))
             self.offset_var.set(f"{saved['record_offset_ms']:g}")
@@ -244,11 +249,12 @@ class AudioSettingsPanel(ttk.LabelFrame):
     def get_config(self):
         i, o = self.device_ids()
         return ss.build_config(self.driver_var.get(), self.exclusive_var.get(),
-                               self.rate_var.get(), self.block_var.get(), i, o)
+                               self.rate_var.get(), self.block_var.get(), i, o,
+                               split=self.split_var.get())
 
     def get_settings(self):
         cfg = self.get_config()
-        return dict(driver=cfg.api, exclusive=cfg.exclusive, sample_rate=cfg.sample_rate,
+        return dict(driver=cfg.api, exclusive=cfg.exclusive, split=cfg.split, sample_rate=cfg.sample_rate,
                     block_size=cfg.block_size, record_offset_ms=self.record_offset_ms(),
                     in_device=ss.name_of(self.in_var.get()) if self.in_var.get() else "",
                     out_device=ss.name_of(self.out_var.get()) if self.out_var.get() else "",

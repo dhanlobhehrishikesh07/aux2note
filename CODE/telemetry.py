@@ -116,6 +116,8 @@ def short_mode(engine):
     if cfg is None:
         return str(getattr(engine, "mode_name", "IDLE"))
     mode = "WASAPI EXCL" if cfg.exclusive else "SHARED"
+    if cfg.exclusive and getattr(cfg, "split", False):
+        mode += " SPLIT"
     return f"{mode} {cfg.sample_rate}/{cfg.block_size}"
 
 

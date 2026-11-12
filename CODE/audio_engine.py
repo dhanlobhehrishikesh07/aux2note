@@ -20,6 +20,7 @@ from stream_config import StreamConfig, build_ladder, check_same_hostapi
 from settings_store import default_device_ids
 from telemetry import Telemetry, short_mode
 import latency_core
+from split_stream import SplitStream
 from debug_log import TestSignal
 
 
@@ -212,7 +213,12 @@ class AudioEngine:
             try:
                 if step.sample_rate != self.sample_rate:
                     self._apply_sample_rate(step.sample_rate)
-                stream = sd.Stream(**self._build_stream_kwargs(step))
+                if step.exclusive and step.split:
+                    stream = SplitStream(step.in_device, step.out_device, step.sample_rate,
+                                         step.block_size, step.channels_out, self._callback,
+                                         latency=step.latency, exclusive=True)
+                else:
+                    stream = sd.Stream(**self._build_stream_kwargs(step))
                 stream.start()
             except Exception as e:
                 last_error = f"{type(e).__name__}: {e}"
@@ -257,12 +263,26 @@ class AudioEngine:
                 self.stream.close()
             except Exception:
                 pass
+            summ = getattr(self.stream, "summary", "")
+            if summ:
+                self._log("[AUDIO] " + summ + (" | trace: %s" % self.stream.trace_path
+                          if getattr(self.stream, "trace_path", None) else ""), "SYS")
             self.stream = None
         self.is_active = False
         self._test = None
         self.test_signal_name = None
         self.is_playing = False
         self.mode_name = "IDLE"
+
+    def split_stats(self):
+        """SplitStream counters (dict) when the running stream is a split stream, else None."""
+        f = getattr(self.stream, "stats", None)
+        if f is None:
+            return None
+        try:
+            return f()
+        except Exception:
+            return None
 
     def latency_ms(self):
         if self.stream is None:

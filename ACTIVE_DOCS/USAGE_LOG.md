@@ -41,3 +41,4 @@ Purpose: see what actually burns your allowance and tune task sizes.
 | 2026-11-12 | | | T024 addendum: looper.log + console output folded into findings | done: ASIO correction, late blocks = ANALYZE load, D-8..D-10, T029 confirmed; no code change; doc lag 2; v035 zip | |
 | 2026-11-12 | | | T029: mouse-wheel crash fix | done: fail-before / pass-after test, 520 tests OK, doc lag 3 (DOC next), v036 zip (started from the v035 built in this chat) | |
 | 2026-11-12 | | | DOC: fold T024 (x2) and T029 notes | done: docs current through T029, doc lag 0, D059-D064, PROJECT_MAP fixed, v037 zip (started from the v036 zip attached) | |
+| 2026-11-12 | | | T030: fold Split in/out patch + trace, counters, Lab verdict | partial: 538 tests OK, cause NOT analysed (trace csv not attached), T031 needs owner csv; doc lag 1; v038 zip | |
