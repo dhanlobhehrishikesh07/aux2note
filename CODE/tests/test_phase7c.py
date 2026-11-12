@@ -39,10 +39,15 @@ class PowerPlanTests(unittest.TestCase):
 
 
 class AutoDefaultTests(unittest.TestCase):
-    def test_auto_is_block_128(self):
-        self.assertEqual(ss.auto_choice()["block_size"], 128)
-        self.assertEqual(ss.DEFAULT_SETTINGS["block_size"], 128)
-        self.assertIn(128, ss.BLOCK_SIZES)
+    def test_auto_is_split_and_not_block_128(self):
+        # 128 crackles with split exclusive streams on the test PC (split_test.py)
+        a = ss.auto_choice()
+        self.assertEqual(a["block_size"], ss.AUTO_BLOCK)
+        self.assertEqual(ss.DEFAULT_SETTINGS["block_size"], ss.AUTO_BLOCK)
+        self.assertNotEqual(ss.AUTO_BLOCK, 128)
+        self.assertIn(ss.AUTO_BLOCK, ss.BLOCK_SIZES)
+        self.assertTrue(a["split"])
+        self.assertTrue(ss.DEFAULT_SETTINGS["split"])
 
 
 
@@ -105,3 +110,20 @@ class DefaultDeviceTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class LegacySettingsMigrationTests(unittest.TestCase):
+    def test_old_file_gets_split_and_new_block(self):
+        got = ss.sanitize({"driver": ss.WASAPI_NAME, "exclusive": True, "split": False,
+                           "block_size": 128, "sample_rate": 48000})
+        self.assertTrue(got["split"])
+        self.assertEqual(got["block_size"], ss.AUTO_BLOCK)
+
+    def test_old_file_other_block_kept(self):
+        self.assertEqual(ss.sanitize({"block_size": 256})["block_size"], 256)
+
+    def test_new_file_choice_is_kept(self):
+        got = ss.sanitize({"audio_defaults": ss.AUDIO_DEFAULTS_VERSION, "split": False,
+                           "block_size": 128})
+        self.assertFalse(got["split"])
+        self.assertEqual(got["block_size"], 128)

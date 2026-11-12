@@ -1,5 +1,11 @@
 # Change log (reconstructed from saved folders)
 
+## M14
+
+rc12 crackle fix: split streams on by default and AUTO block 160. The notes say 160 was not yet confirmed.
+
+[Details](versions/M14.md)
+
 ## M13
 
 Traces why split input callbacks arrive faster than real time; adds a replay tool.

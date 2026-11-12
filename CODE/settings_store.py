@@ -19,12 +19,21 @@ BLOCK_SIZES = (32, 64, 128, 160, 256, 512)
 MAX_OFFSET_MS = 500.0
 UI_SCALE_MIN, UI_SCALE_MAX = 0.8, 2.0     # same range as ui_theme.set_scale
 
+# AUTO / default block size. 128 is BAD on the test PC with split exclusive streams
+# (about 4000 clicks/min in split_test.py); 160 is the documented clean size.
+# Change this one number after more split_test.py runs.
+AUTO_BLOCK = 160
+# Bump when the audio defaults change. A settings.json without this number is from an older
+# version: its "split" and block 128 are replaced by the new defaults once.
+AUDIO_DEFAULTS_VERSION = 2
+
 DEFAULT_SETTINGS = {
     "driver": WASAPI_NAME,
     "exclusive": True,
-    "split": False,       # exclusive with separate input/output streams
+    "audio_defaults": AUDIO_DEFAULTS_VERSION,
+    "split": True,        # exclusive with separate input/output streams (a single exclusive duplex stream crackles on the test PC)
     "sample_rate": 48000,
-    "block_size": 128,
+    "block_size": AUTO_BLOCK,
     "record_offset_ms": 0.0,
     "in_device": "",     # device NAME (ids change between boots)
     "out_device": "",
@@ -51,11 +60,13 @@ def sanitize(data):
         out["driver"] = d["driver"]
     if isinstance(d.get("exclusive"), bool):
         out["exclusive"] = d["exclusive"]
-    if isinstance(d.get("split"), bool):
+    legacy = d.get("audio_defaults") != AUDIO_DEFAULTS_VERSION
+    if isinstance(d.get("split"), bool) and not legacy:
         out["split"] = d["split"]
     if d.get("sample_rate") in SUPPORTED_RATES and not isinstance(d.get("sample_rate"), bool):
         out["sample_rate"] = d["sample_rate"]
-    if d.get("block_size") in BLOCK_SIZES and not isinstance(d.get("block_size"), bool):
+    if (d.get("block_size") in BLOCK_SIZES and not isinstance(d.get("block_size"), bool)
+            and not (legacy and d.get("block_size") == 128)):
         out["block_size"] = d["block_size"]
     off = d.get("record_offset_ms")
     if isinstance(off, (int, float)) and not isinstance(off, bool) and 0.0 <= off <= MAX_OFFSET_MS:
@@ -217,9 +228,10 @@ def ms_to_samples(ms, sample_rate):
 
 
 def auto_choice():
-    """The AUTO (recommended) button: WASAPI exclusive 48000 / 128.
+    """The AUTO (recommended) button: WASAPI exclusive, split in/out streams, 48000 / AUTO_BLOCK (160).
 
     128 was chosen from real-PC measurements: round trip 9.6 ms (target 12 ms) and a
     10-minute soak with typical effects had 0 late blocks. Block 64 had rare late blocks
     with all effects on; block 256 is the cleanest but its round trip is 12.3 ms."""
-    return dict(driver=WASAPI_NAME, exclusive=True, sample_rate=48000, block_size=128)
+    return dict(driver=WASAPI_NAME, exclusive=True, split=True, sample_rate=48000,
+                block_size=AUTO_BLOCK)

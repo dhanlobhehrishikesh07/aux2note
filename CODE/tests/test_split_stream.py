@@ -176,9 +176,11 @@ class TestSplitStream(unittest.TestCase):
 
 class TestSplitSetting(unittest.TestCase):
     def test_default_off_and_validated(self):
-        self.assertIs(ss.DEFAULT_SETTINGS["split"], False)
-        self.assertIs(ss.sanitize({"split": True})["split"], True)
-        self.assertIs(ss.sanitize({"split": "yes"})["split"], False)
+        v = ss.AUDIO_DEFAULTS_VERSION
+        self.assertIs(ss.DEFAULT_SETTINGS["split"], True)
+        self.assertIs(ss.sanitize({"audio_defaults": v, "split": False})["split"], False)
+        self.assertIs(ss.sanitize({"audio_defaults": v, "split": True})["split"], True)
+        self.assertIs(ss.sanitize({"audio_defaults": v, "split": "yes"})["split"], True)
         self.assertIn(160, ss.BLOCK_SIZES)
 
     def test_build_config_split_only_for_exclusive_wasapi(self):

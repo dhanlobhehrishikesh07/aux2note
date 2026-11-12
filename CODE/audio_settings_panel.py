@@ -24,9 +24,9 @@ class AudioSettingsPanel(ttk.LabelFrame):
 
         self.driver_var = tk.StringVar(value=ss.DEFAULT_SETTINGS["driver"])
         self.exclusive_var = tk.BooleanVar(value=True)
-        self.split_var = tk.BooleanVar(value=False)
+        self.split_var = tk.BooleanVar(value=ss.DEFAULT_SETTINGS["split"])
         self.rate_var = tk.StringVar(value="48000")
-        self.block_var = tk.StringVar(value="128")
+        self.block_var = tk.StringVar(value=str(ss.DEFAULT_SETTINGS["block_size"]))
         self.in_var = tk.StringVar()
         self.out_var = tk.StringVar()
         self.offset_var = tk.StringVar(value="0")
@@ -124,7 +124,7 @@ class AudioSettingsPanel(ttk.LabelFrame):
             elif drivers:
                 self.driver_var.set(ss.WASAPI_NAME if ss.WASAPI_NAME in drivers else drivers[0])
             self.exclusive_var.set(saved["exclusive"])
-            self.split_var.set(bool(saved.get("split", False)))
+            self.split_var.set(bool(saved.get("split", ss.DEFAULT_SETTINGS["split"])))
             self.rate_var.set(str(saved["sample_rate"]))
             self.block_var.set(str(saved["block_size"]))
             self.offset_var.set(f"{saved['record_offset_ms']:g}")
@@ -191,13 +191,15 @@ class AudioSettingsPanel(ttk.LabelFrame):
         try:
             self.driver_var.set(a["driver"])
             self.exclusive_var.set(True)
+            self.split_var.set(bool(a.get("split", True)))
             self.rate_var.set(str(a["sample_rate"]))
             self.block_var.set(str(a["block_size"]))
             self._fill_devices()          # Windows default devices
             self._update_mode_state()
         finally:
             self._busy = False
-        self._log("AUTO: WASAPI exclusive 48000 Hz / block 128, default devices.", "SYS")
+        self._log("AUTO: WASAPI exclusive (split in/out) %d Hz / block %d, default devices."
+                  % (a["sample_rate"], a["block_size"]), "SYS")
         self._changed()
 
     def apply_settings(self, s):

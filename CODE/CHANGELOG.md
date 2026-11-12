@@ -1,5 +1,13 @@
 # Changelog
 
+## v2.0-rc12 - crackle fix: split streams on by default, AUTO block 160
+Found with tools/split_test.py on the test PC (WASAPI, Microsoft HD Audio): ONE exclusive duplex stream crackles at every block size (about 1000-2900 clicks/min, status flags 0, so it is not a callback overrun). Separate input and output streams are clean at block 256 and 64, but split with exclusive input at block 128 is BAD (about 4000 clicks/min).
+1. **Split in/out is now the default** (`DEFAULT_SETTINGS["split"]`, the panel checkbox and the AUTO button). The old default opened the single duplex stream.
+2. **AUTO block is 160** (was 128). One constant: `settings_store.AUTO_BLOCK`. 160 is not yet confirmed by a long split_test.py run on the test PC; change the constant if it is not clean.
+3. **Old settings.json is migrated once** (`audio_defaults` = 2): a file without it gets split on and block 128 replaced by 160. Other block sizes are kept; after the migration the user's own choice is kept.
+4. AUTO log line now prints the real rate and block size.
+- Tests: updated the defaults tests, added LegacySettingsMigrationTests. Latency: split adds about one block (PREFILL_BLOCKS) - re-measure the round trip.
+
 ## v2.0-rc11 - tabbed full-screen GUI (phase 9)
 The single crowded window is replaced by a top bar plus four tabs. No audio or DSP behaviour changed (golden files untouched).
 1. **App shell (T010):** persistent top bar (transport, master volume, meters, status line) and tabs Tracks / Mixer / Audio / Debug; opens maximized, F11 full screen, `Ctrl+1`..`Ctrl+4` switch tabs.
