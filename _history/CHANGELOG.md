@@ -1,5 +1,11 @@
 # Change log (reconstructed from saved folders)
 
+## C02
+
+v039 plus audio check tools and quad_bridge.py
+
+[Details](versions/C02.md)
+
 ## M13
 
 Traces why split input callbacks arrive faster than real time; adds a replay tool.

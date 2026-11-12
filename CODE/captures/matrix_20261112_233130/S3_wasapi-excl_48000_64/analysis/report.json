@@ -1,0 +1,388 @@
+{
+ "version": 1,
+ "tool": "crackle_report",
+ "input": {
+  "name": "S3_wasapi-excl_48000_64",
+  "kind": "folder",
+  "sr": 48000,
+  "channels": 1,
+  "channel": 0,
+  "n_samples": 962048,
+  "duration_s": 20.042667,
+  "block_size": 64,
+  "has_blocks": true,
+  "has_meta": true,
+  "ms_frame_samples": 48
+ },
+ "meta": {
+  "format": "live-looper-capture-1",
+  "created_unix": 1794506581.054571,
+  "sample_rate": 48000,
+  "block_size": 64,
+  "channels_in": 1,
+  "channels_out": 2,
+  "capture_output": true,
+  "frames": 962048,
+  "seconds": 20.042667,
+  "blocks": 15032,
+  "full": false,
+  "status_blocks": 0,
+  "raw_note": "raw.wav is the exact sound card input before CLEAN INPUT and effects.",
+  "status_bits": {
+   "1": "input underflow",
+   "2": "input overflow",
+   "4": "output underflow",
+   "8": "output overflow"
+  },
+  "scenario": "S3",
+  "scenario_title": "tone loopback",
+  "effects_off": true,
+  "monitoring_off": true,
+  "silent_input": false,
+  "engine_mode": "WASAPI EXCLUSIVE 48000 Hz / 64",
+  "api": "Windows WASAPI",
+  "matrix": true,
+  "source": "raw"
+ },
+ "verdict": {
+  "top": "software_scheduling",
+  "confidence": "medium",
+  "hypotheses": [
+   {
+    "name": "software_scheduling",
+    "confidence": "medium",
+    "score": 3,
+    "evidence": [
+     "3140 of 4114 events are in or next to a late block, status-flag block or ADC-time gap (chance level 54.7%, p=1.1e-181)."
+    ],
+    "next_test": "Record the same 60 s again with a larger block (256, then 512) in the same driver mode, and with the Windows power plan on High performance. If the clicks and late blocks disappear or drop sharply, scheduling is the cause."
+   }
+  ],
+  "notes": [
+   "0 late block(s), 0 with PortAudio status flags, 2752 ADC-time gap(s) in 15032 blocks."
+  ],
+  "summary": "Most likely: software_scheduling (confidence medium). 3140 of 4114 events are in or next to a late block, status-flag block or ADC-time gap (chance level 54.7%, p=1.1e-181).",
+  "disclaimer": "Judged from numbers (samples, spectra, timing), not from listening. These are hypotheses, not proof."
+ },
+ "counts": {
+  "clicks": 4114,
+  "clicks_per_min": 12315.72645,
+  "dropouts": 0,
+  "clip_runs": 0,
+  "events_total": 4114
+ },
+ "dc_noise": {
+  "dc": -0.0,
+  "dc_dbfs": -157.282522,
+  "rms_dbfs": -35.105266,
+  "peak_dbfs": -30.185296,
+  "noise_floor_dbfs": -35.243969,
+  "digital_silence_fraction": 0.0,
+  "frames_used": 101,
+  "quiet_parts": false
+ },
+ "hum": {
+  "peaks": [],
+  "mains_hz": null,
+  "n_distinct": 0,
+  "strongest_dbfs": null
+ },
+ "clipping": {
+  "n_samples": 0,
+  "fraction": 0.0,
+  "peak": 0.030955,
+  "n_runs": 0,
+  "max_run": 0
+ },
+ "alignment": {
+  "n": 4114,
+  "block_size": 64,
+  "R": 0.009688,
+  "p_value": 0.679716,
+  "preferred_offset": 6.310194,
+  "fraction_within_tol": 0.070734,
+  "tol": 2,
+  "clustered": false,
+  "at_block_start": false
+ },
+ "blocks": {
+  "n_blocks": 15032,
+  "n_late": 0,
+  "n_status": 0,
+  "n_gap": 2752,
+  "n_events": 4114,
+  "near_late": 0,
+  "near_status": 0,
+  "near_gap": 3140,
+  "near_any": 3140,
+  "fraction_near_any": 0.763247,
+  "chance_fraction": 0.547299,
+  "p_value": 0.0,
+  "linked": true
+ },
+ "compare": null,
+ "worst_events": [
+  {
+   "type": "click",
+   "start_sample": 894153,
+   "t_ms": 18628.1875,
+   "amplitude": 0.030744,
+   "width_samples": 21,
+   "hf_db": -51.209483,
+   "block_index": 13971,
+   "offset_in_block": 9,
+   "nearest_engine_event_ms": 1.146,
+   "confidence": "high"
+  },
+  {
+   "type": "click",
+   "start_sample": 131998,
+   "t_ms": 2749.958333,
+   "amplitude": 0.025267,
+   "width_samples": 7,
+   "hf_db": -53.48156,
+   "block_index": 2062,
+   "offset_in_block": 30,
+   "nearest_engine_event_ms": 3.375,
+   "confidence": "high"
+  },
+  {
+   "type": "click",
+   "start_sample": 513891,
+   "t_ms": 10706.0625,
+   "amplitude": 0.028282,
+   "width_samples": 8,
+   "hf_db": -54.660588,
+   "block_index": 8029,
+   "offset_in_block": 35,
+   "nearest_engine_event_ms": 2.062,
+   "confidence": "high"
+  },
+  {
+   "type": "click",
+   "start_sample": 328809,
+   "t_ms": 6850.1875,
+   "amplitude": 0.024928,
+   "width_samples": 18,
+   "hf_db": -52.891431,
+   "block_index": 5137,
+   "offset_in_block": 41,
+   "nearest_engine_event_ms": 7.146,
+   "confidence": "high"
+  },
+  {
+   "type": "click",
+   "start_sample": 333027,
+   "t_ms": 6938.0625,
+   "amplitude": 0.028481,
+   "width_samples": 8,
+   "hf_db": -54.674467,
+   "block_index": 5203,
+   "offset_in_block": 35,
+   "nearest_engine_event_ms": 5.938,
+   "confidence": "high"
+  },
+  {
+   "type": "click",
+   "start_sample": 278298,
+   "t_ms": 5797.875,
+   "amplitude": 0.037863,
+   "width_samples": 11,
+   "hf_db": -51.482429,
+   "block_index": 4348,
+   "offset_in_block": 26,
+   "nearest_engine_event_ms": 6.125,
+   "confidence": "high"
+  },
+  {
+   "type": "click",
+   "start_sample": 714902,
+   "t_ms": 14893.791667,
+   "amplitude": 0.025218,
+   "width_samples": 14,
+   "hf_db": -53.908944,
+   "block_index": 11170,
+   "offset_in_block": 22,
+   "nearest_engine_event_ms": 6.208,
+   "confidence": "high"
+  },
+  {
+   "type": "click",
+   "start_sample": 1203,
+   "t_ms": 25.0625,
+   "amplitude": 0.019296,
+   "width_samples": 16,
+   "hf_db": -58.661657,
+   "block_index": 18,
+   "offset_in_block": 51,
+   "nearest_engine_event_ms": 4.271,
+   "confidence": "high"
+  },
+  {
+   "type": "click",
+   "start_sample": 60244,
+   "t_ms": 1255.083333,
+   "amplitude": 0.019313,
+   "width_samples": 16,
+   "hf_db": -58.664734,
+   "block_index": 941,
+   "offset_in_block": 20,
+   "nearest_engine_event_ms": 1.75,
+   "confidence": "high"
+  },
+  {
+   "type": "click",
+   "start_sample": 2067,
+   "t_ms": 43.0625,
+   "amplitude": 0.01934,
+   "width_samples": 16,
+   "hf_db": -58.651053,
+   "block_index": 32,
+   "offset_in_block": 19,
+   "nearest_engine_event_ms": 7.062,
+   "confidence": "high"
+  },
+  {
+   "type": "click",
+   "start_sample": 374889,
+   "t_ms": 7810.1875,
+   "amplitude": 0.026067,
+   "width_samples": 19,
+   "hf_db": -52.967212,
+   "block_index": 5857,
+   "offset_in_block": 41,
+   "nearest_engine_event_ms": 2.188,
+   "confidence": "high"
+  },
+  {
+   "type": "click",
+   "start_sample": 77812,
+   "t_ms": 1621.083333,
+   "amplitude": 0.019319,
+   "width_samples": 16,
+   "hf_db": -58.675215,
+   "block_index": 1215,
+   "offset_in_block": 52,
+   "nearest_engine_event_ms": 1.083,
+   "confidence": "high"
+  },
+  {
+   "type": "click",
+   "start_sample": 493403,
+   "t_ms": 10279.229167,
+   "amplitude": 0.027988,
+   "width_samples": 19,
+   "hf_db": -51.075862,
+   "block_index": 7709,
+   "offset_in_block": 27,
+   "nearest_engine_event_ms": 1.896,
+   "confidence": "high"
+  },
+  {
+   "type": "click",
+   "start_sample": 513849,
+   "t_ms": 10705.1875,
+   "amplitude": 0.019343,
+   "width_samples": 16,
+   "hf_db": -58.383472,
+   "block_index": 8028,
+   "offset_in_block": 57,
+   "nearest_engine_event_ms": 1.188,
+   "confidence": "high"
+  },
+  {
+   "type": "click",
+   "start_sample": 1779,
+   "t_ms": 37.0625,
+   "amplitude": 0.019274,
+   "width_samples": 16,
+   "hf_db": -58.711219,
+   "block_index": 27,
+   "offset_in_block": 51,
+   "nearest_engine_event_ms": 1.062,
+   "confidence": "high"
+  },
+  {
+   "type": "click",
+   "start_sample": 96532,
+   "t_ms": 2011.083333,
+   "amplitude": 0.019321,
+   "width_samples": 16,
+   "hf_db": -58.641098,
+   "block_index": 1508,
+   "offset_in_block": 20,
+   "nearest_engine_event_ms": 7.083,
+   "confidence": "high"
+  },
+  {
+   "type": "click",
+   "start_sample": 373019,
+   "t_ms": 7771.229167,
+   "amplitude": 0.028741,
+   "width_samples": 19,
+   "hf_db": -51.088879,
+   "block_index": 5828,
+   "offset_in_block": 27,
+   "nearest_engine_event_ms": 0.771,
+   "confidence": "high"
+  },
+  {
+   "type": "click",
+   "start_sample": 131958,
+   "t_ms": 2749.125,
+   "amplitude": 0.022222,
+   "width_samples": 4,
+   "hf_db": -57.788462,
+   "block_index": 2061,
+   "offset_in_block": 54,
+   "nearest_engine_event_ms": 4.208,
+   "confidence": "high"
+  },
+  {
+   "type": "click",
+   "start_sample": 495459,
+   "t_ms": 10322.0625,
+   "amplitude": 0.028463,
+   "width_samples": 8,
+   "hf_db": -54.69555,
+   "block_index": 7741,
+   "offset_in_block": 35,
+   "nearest_engine_event_ms": 0.604,
+   "confidence": "high"
+  },
+  {
+   "type": "click",
+   "start_sample": 709731,
+   "t_ms": 14786.0625,
+   "amplitude": 0.028508,
+   "width_samples": 8,
+   "hf_db": -54.654312,
+   "block_index": 11089,
+   "offset_in_block": 35,
+   "nearest_engine_event_ms": 2.062,
+   "confidence": "high"
+  }
+ ],
+ "band_edges_hz": [
+  0.0,
+  500.0,
+  1000.0,
+  2000.0,
+  4000.0,
+  8000.0,
+  12000.0,
+  16000.0,
+  null
+ ],
+ "pack": {
+  "max_mb": 20.0,
+  "ms_every": 1,
+  "ms_rows": 20042,
+  "excerpts_kept": 10,
+  "png": "skipped",
+  "over_limit": false
+ },
+ "notes": [
+  "Pictures: skipped (--no-png)."
+ ]
+}

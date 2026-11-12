@@ -1,0 +1,156 @@
+23:03:48 DEBUG [BOOT] ==============================================================================
+23:03:48 DEBUG [BOOT]            AUDIO DRIVER & DEVICE INVENTORY (FULL SYSTEM SCAN)
+23:03:48 DEBUG [BOOT] ==============================================================================
+23:03:48 DEBUG [PROBE] ID 00 | Driver: MME            | In: 2 Out: 0 | 44100 Hz |  - Input
+23:03:48 DEBUG [PROBE] ID 01 | Driver: MME            | In: 2 Out: 0 | 44100 Hz | Line In (High Definition Audio  [DEFAULT-IN]
+23:03:48 DEBUG [PROBE] ID 02 | Driver: MME            | In: 0 Out: 2 | 44100 Hz |  - Output
+23:03:48 DEBUG [PROBE] ID 03 | Driver: MME            | In: 0 Out: 2 | 44100 Hz | Speakers (High Definition Audio [DEFAULT-OUT]
+23:03:48 DEBUG [PROBE] ID 04 | Driver: Windows DirectSound | In: 2 Out: 0 | 44100 Hz | Primary Sound Capture Driver [DEFAULT-IN]
+23:03:48 DEBUG [PROBE] ID 05 | Driver: Windows DirectSound | In: 2 Out: 0 | 44100 Hz | Line In (High Definition Audio Device)
+23:03:48 DEBUG [PROBE] ID 06 | Driver: Windows DirectSound | In: 0 Out: 2 | 44100 Hz | Primary Sound Driver [DEFAULT-OUT]
+23:03:48 DEBUG [PROBE] ID 07 | Driver: Windows DirectSound | In: 0 Out: 2 | 44100 Hz | Speakers (High Definition Audio Device)
+23:03:48 DEBUG [PROBE] ID 08 | Driver: ASIO           | In: 2 Out: 2 | 44100 Hz | ASIO4ALL v2 [DEFAULT-IN, DEFAULT-OUT]
+23:03:48 DEBUG [PROBE] ID 09 | Driver: Windows WASAPI | In: 0 Out: 2 | 48000 Hz | Speakers (High Definition Audio Device) [DEFAULT-OUT]
+23:03:48 DEBUG [PROBE] ID 10 | Driver: Windows WASAPI | In: 2 Out: 0 | 44100 Hz | Line In (High Definition Audio Device) [DEFAULT-IN]
+23:03:48 DEBUG [PROBE] ID 11 | Driver: Windows WDM-KS | In: 0 Out: 2 | 44100 Hz | Speakers (HD Audio Speaker) [DEFAULT-OUT]
+23:03:48 DEBUG [PROBE] ID 12 | Driver: Windows WDM-KS | In: 2 Out: 0 | 44100 Hz | Microphone (HD Audio Mixed capture) [DEFAULT-IN]
+23:03:48 DEBUG [BOOT] ==============================================================================
+23:03:48 INFO  [SYS] 13 device(s) total | 7 usable input(s), 7 usable output(s). Select devices and MOUNT AUDIO ENGINE.
+23:05:08 INFO  [SYS] [AUDIO] Trying exclusive 48000/160 ...
+23:05:08 INFO  [SUCCESS] [AUDIO] Trying exclusive 48000/160 ... OK
+23:05:08 INFO  [SUCCESS] [AUDIO] Running: WASAPI EXCLUSIVE 48000 Hz / 160
+23:05:08 INFO  [SUCCESS] Audio engine mounted (WASAPI EXCLUSIVE 48000 Hz / 160). Press PLAY to start the transport.
+23:05:08 WARN  [WARN] [AUDIO] Exclusive mode: other programs cannot use this sound card until you UNMOUNT.
+23:05:11 INFO  [SYS] [CALIB] Started. Do not touch the audio settings for 6 seconds.
+23:05:11 INFO  [SYS] [CALIB] Playing test chirps ...
+23:05:17 INFO  [SUCCESS] [CALIB] RTT 10.63 ms, jitter 0.00 ms, level -9.8 dBFS (WASAPI EXCL 48000/160)
+23:05:26 INFO  [SYS] [CALIB] Started. Do not touch the audio settings for 6 seconds.
+23:05:26 INFO  [SYS] [CALIB] Playing test chirps ...
+23:05:32 INFO  [SUCCESS] [CALIB] RTT 10.63 ms, jitter 0.00 ms, level -9.8 dBFS (WASAPI EXCL 48000/160)
+23:05:41 INFO  [SYS] [CALIB] Started. Do not touch the audio settings for 6 seconds.
+23:05:41 INFO  [SYS] [CALIB] Playing test chirps ...
+23:05:48 INFO  [SUCCESS] [CALIB] RTT 10.63 ms, jitter 0.00 ms, level -10.4 dBFS (WASAPI EXCL 48000/160)
+23:06:22 INFO  [SYS] [CAPTURE] Raw capture started (20 s max).
+23:06:42 INFO  [SYS] [CAPTURE] Raw capture stopped: 20.0 s, 6000 blocks (buffer full).
+23:06:45 INFO  [SYS] Audio engine unmounted.
+23:07:26 INFO  [SYS] [AUDIO] Trying exclusive 48000/160 ...
+23:07:26 INFO  [SUCCESS] [AUDIO] Trying exclusive 48000/160 ... OK
+23:07:26 INFO  [SUCCESS] [AUDIO] Running: WASAPI EXCLUSIVE 48000 Hz / 160
+23:07:26 INFO  [SYS] [CALIB] Using saved calibration: RTT 10.6 ms (WASAPI EXCL 48000/160).
+23:07:26 INFO  [SUCCESS] Audio engine mounted (WASAPI EXCLUSIVE 48000 Hz / 160). Press PLAY to start the transport.
+23:07:26 WARN  [WARN] [AUDIO] Exclusive mode: other programs cannot use this sound card until you UNMOUNT.
+23:07:28 INFO  [SYS] [CALIB] Started. Do not touch the audio settings for 6 seconds.
+23:07:28 INFO  [SYS] [CALIB] Playing test chirps ...
+23:07:34 INFO  [SUCCESS] [CALIB] RTT 10.57 ms, jitter 0.00 ms, level -9.8 dBFS (WASAPI EXCL 48000/160)
+23:07:47 INFO  [SYS] [CAPTURE] Raw capture started (20 s max).
+23:08:07 INFO  [SYS] [CAPTURE] Raw capture stopped: 20.0 s, 6000 blocks (buffer full).
+23:08:10 INFO  [SYS] Audio engine unmounted.
+23:09:17 INFO  [SYS] [AUDIO] Trying exclusive 48000/160 ...
+23:09:17 INFO  [SUCCESS] [AUDIO] Trying exclusive 48000/160 ... OK
+23:09:17 INFO  [SUCCESS] [AUDIO] Running: WASAPI EXCLUSIVE 48000 Hz / 160
+23:09:17 INFO  [SYS] [CALIB] Using saved calibration: RTT 10.6 ms (WASAPI EXCL 48000/160).
+23:09:17 INFO  [SUCCESS] Audio engine mounted (WASAPI EXCLUSIVE 48000 Hz / 160). Press PLAY to start the transport.
+23:09:17 WARN  [WARN] [AUDIO] Exclusive mode: other programs cannot use this sound card until you UNMOUNT.
+23:09:22 INFO  [SYS] [CALIB] Started. Do not touch the audio settings for 6 seconds.
+23:09:22 INFO  [SYS] [CALIB] Playing test chirps ...
+23:09:29 INFO  [SUCCESS] [CALIB] RTT 10.57 ms, jitter 0.00 ms, level -10.0 dBFS (WASAPI EXCL 48000/160)
+23:09:41 INFO  [SYS] [CAPTURE] Raw capture started (20 s max).
+23:10:01 INFO  [SYS] [CAPTURE] Raw capture stopped: 20.0 s, 6000 blocks (buffer full).
+23:10:06 INFO  [SYS] Audio engine unmounted.
+23:10:07 INFO  [SYS] [AUDIO] Trying exclusive 48000/160 ...
+23:10:07 INFO  [SUCCESS] [AUDIO] Trying exclusive 48000/160 ... OK
+23:10:07 INFO  [SUCCESS] [AUDIO] Running: WASAPI EXCLUSIVE 48000 Hz / 160
+23:10:07 INFO  [SYS] [CALIB] Using saved calibration: RTT 10.6 ms (WASAPI EXCL 48000/160).
+23:10:07 INFO  [SUCCESS] Audio engine mounted (WASAPI EXCLUSIVE 48000 Hz / 160). Press PLAY to start the transport.
+23:10:07 WARN  [WARN] [AUDIO] Exclusive mode: other programs cannot use this sound card until you UNMOUNT.
+23:10:12 INFO  [SYS] [CAPTURE] Raw capture started (20 s max).
+23:10:32 INFO  [SYS] [CAPTURE] Raw capture stopped: 20.0 s, 6000 blocks (buffer full).
+23:10:35 INFO  [SYS] Audio engine unmounted.
+23:10:36 INFO  [SYS] [AUDIO] Trying exclusive 48000/160 ...
+23:10:36 INFO  [SUCCESS] [AUDIO] Trying exclusive 48000/160 ... OK
+23:10:36 INFO  [SUCCESS] [AUDIO] Running: WASAPI EXCLUSIVE 48000 Hz / 160
+23:10:36 INFO  [SYS] [CALIB] Using saved calibration: RTT 10.6 ms (WASAPI EXCL 48000/160).
+23:10:36 INFO  [SUCCESS] Audio engine mounted (WASAPI EXCLUSIVE 48000 Hz / 160). Press PLAY to start the transport.
+23:10:36 WARN  [WARN] [AUDIO] Exclusive mode: other programs cannot use this sound card until you UNMOUNT.
+23:10:42 INFO  [SYS] [CAPTURE] Raw capture started (20 s max).
+23:11:02 INFO  [SYS] [CAPTURE] Raw capture stopped: 20.0 s, 6000 blocks (buffer full).
+23:11:04 INFO  [SYS] Audio engine unmounted.
+23:11:04 INFO  [SYS] [AUDIO] Trying exclusive 48000/160 ...
+23:11:05 INFO  [SUCCESS] [AUDIO] Trying exclusive 48000/160 ... OK
+23:11:05 INFO  [SUCCESS] [AUDIO] Running: WASAPI EXCLUSIVE 48000 Hz / 160
+23:11:05 INFO  [SYS] [CALIB] Using saved calibration: RTT 10.6 ms (WASAPI EXCL 48000/160).
+23:11:05 INFO  [SUCCESS] Audio engine mounted (WASAPI EXCLUSIVE 48000 Hz / 160). Press PLAY to start the transport.
+23:11:05 WARN  [WARN] [AUDIO] Exclusive mode: other programs cannot use this sound card until you UNMOUNT.
+23:11:18 INFO  [SYS] [CAPTURE] Raw capture started (20 s max).
+23:11:38 INFO  [SYS] [CAPTURE] Raw capture stopped: 20.0 s, 6000 blocks (buffer full).
+23:11:41 INFO  [SYS] Audio engine unmounted.
+23:11:42 INFO  [SYS] [AUDIO] Trying exclusive 48000/160 ...
+23:11:42 INFO  [SUCCESS] [AUDIO] Trying exclusive 48000/160 ... OK
+23:11:42 INFO  [SUCCESS] [AUDIO] Running: WASAPI EXCLUSIVE 48000 Hz / 160
+23:11:42 INFO  [SYS] [CALIB] Using saved calibration: RTT 10.6 ms (WASAPI EXCL 48000/160).
+23:11:42 INFO  [SUCCESS] Audio engine mounted (WASAPI EXCLUSIVE 48000 Hz / 160). Press PLAY to start the transport.
+23:11:42 WARN  [WARN] [AUDIO] Exclusive mode: other programs cannot use this sound card until you UNMOUNT.
+23:11:51 INFO  [SYS] [CAPTURE] Raw capture started (20 s max).
+23:12:11 INFO  [SYS] [CAPTURE] Raw capture stopped: 20.0 s, 6000 blocks (buffer full).
+23:12:49 INFO  [SYS] Audio engine unmounted.
+23:12:49 INFO  [SYS] [AUDIO] Trying exclusive 48000/160 ...
+23:12:49 INFO  [SUCCESS] [AUDIO] Trying exclusive 48000/160 ... OK
+23:12:49 INFO  [SUCCESS] [AUDIO] Running: WASAPI EXCLUSIVE 48000 Hz / 160
+23:12:49 INFO  [SYS] [CALIB] Using saved calibration: RTT 10.6 ms (WASAPI EXCL 48000/160).
+23:12:49 INFO  [SUCCESS] Audio engine mounted (WASAPI EXCLUSIVE 48000 Hz / 160). Press PLAY to start the transport.
+23:12:49 WARN  [WARN] [AUDIO] Exclusive mode: other programs cannot use this sound card until you UNMOUNT.
+23:12:55 INFO  [SYS] [CAPTURE] Raw capture started (20 s max).
+23:13:15 INFO  [SYS] [CAPTURE] Raw capture stopped: 20.0 s, 6000 blocks (buffer full).
+23:13:17 INFO  [SYS] Audio engine unmounted.
+23:14:51 INFO  [SUCCESS] Debug report copied to the clipboard and saved: D:\PROJECT_v039\PROJECT\CODE\logs\report_20261112_231451.txt
+23:49:38 DEBUG [BOOT] ==============================================================================
+23:49:38 DEBUG [BOOT]            AUDIO DRIVER & DEVICE INVENTORY (FULL SYSTEM SCAN)
+23:49:38 DEBUG [BOOT] ==============================================================================
+23:49:38 DEBUG [PROBE] ID 00 | Driver: MME            | In: 2 Out: 0 | 44100 Hz |  - Input
+23:49:38 DEBUG [PROBE] ID 01 | Driver: MME            | In: 2 Out: 0 | 44100 Hz | Line In (High Definition Audio  [DEFAULT-IN]
+23:49:38 DEBUG [PROBE] ID 02 | Driver: MME            | In: 0 Out: 2 | 44100 Hz |  - Output
+23:49:38 DEBUG [PROBE] ID 03 | Driver: MME            | In: 0 Out: 2 | 44100 Hz | Speakers (High Definition Audio [DEFAULT-OUT]
+23:49:38 DEBUG [PROBE] ID 04 | Driver: Windows DirectSound | In: 2 Out: 0 | 44100 Hz | Primary Sound Capture Driver [DEFAULT-IN]
+23:49:38 DEBUG [PROBE] ID 05 | Driver: Windows DirectSound | In: 2 Out: 0 | 44100 Hz | Line In (High Definition Audio Device)
+23:49:38 DEBUG [PROBE] ID 06 | Driver: Windows DirectSound | In: 0 Out: 2 | 44100 Hz | Primary Sound Driver [DEFAULT-OUT]
+23:49:38 DEBUG [PROBE] ID 07 | Driver: Windows DirectSound | In: 0 Out: 2 | 44100 Hz | Speakers (High Definition Audio Device)
+23:49:38 DEBUG [PROBE] ID 08 | Driver: ASIO           | In: 2 Out: 2 | 44100 Hz | ASIO4ALL v2 [DEFAULT-IN, DEFAULT-OUT]
+23:49:38 DEBUG [PROBE] ID 09 | Driver: Windows WASAPI | In: 0 Out: 2 | 48000 Hz | Speakers (High Definition Audio Device) [DEFAULT-OUT]
+23:49:38 DEBUG [PROBE] ID 10 | Driver: Windows WASAPI | In: 2 Out: 0 | 48000 Hz | Line In (High Definition Audio Device) [DEFAULT-IN]
+23:49:38 DEBUG [PROBE] ID 11 | Driver: Windows WDM-KS | In: 0 Out: 2 | 44100 Hz | Speakers (HD Audio Speaker) [DEFAULT-OUT]
+23:49:38 DEBUG [PROBE] ID 12 | Driver: Windows WDM-KS | In: 2 Out: 0 | 44100 Hz | Microphone (HD Audio Mixed capture) [DEFAULT-IN]
+23:49:38 DEBUG [BOOT] ==============================================================================
+23:49:38 INFO  [SYS] 13 device(s) total | 7 usable input(s), 7 usable output(s). Select devices and MOUNT AUDIO ENGINE.
+23:49:43 INFO  [SYS] [AUDIO] Trying shared 48000/160 ...
+23:49:43 INFO  [SUCCESS] [AUDIO] Trying shared 48000/160 ... OK
+23:49:43 INFO  [SUCCESS] [AUDIO] Running: SHARED 48000 Hz / 160
+23:49:43 WARN  [WARN] [AUDIO] Shared mode: expect higher latency (about 37 ms round trip).
+23:49:43 WARN  [WARN] [CALIB] Saved calibration is for WASAPI EXCL 48000/160, not SHARED 48000/160: press CALIBRATE LATENCY again.
+23:49:43 INFO  [SUCCESS] Audio engine mounted (SHARED 48000 Hz / 160). Press PLAY to start the transport.
+23:49:51 INFO  [SYS] Input loopback monitoring ON.
+23:49:57 INFO  [SYS] Audio engine unmounted.
+23:49:59 INFO  [SYS] [AUDIO] Trying shared 44100/160 ...
+23:49:59 INFO  [SYS] [AUDIO] Engine sample rate 48000 -> 44100 Hz
+23:49:59 WARN  [WARN] [AUDIO] Trying shared 44100/160 ... FAILED (PortAudioError: Error opening Stream: Invalid sample rate [PaErrorCode -9997])
+23:49:59 INFO  [SYS] [AUDIO] Engine sample rate 44100 -> 48000 Hz
+23:49:59 CRIT  [CRIT] Failed to mount audio engine: No audio mode could be opened. Last error: PortAudioError: Error opening Stream: Invalid sample rate [PaErrorCode -9997]. Close other programs that use the sound card (browsers, Teams, music players), check that the selected input and output are the WASAPI devices, then try again.
+23:50:04 INFO  [SYS] [AUDIO] Trying shared 48000/160 ...
+23:50:04 INFO  [SUCCESS] [AUDIO] Trying shared 48000/160 ... OK
+23:50:04 INFO  [SUCCESS] [AUDIO] Running: SHARED 48000 Hz / 160
+23:50:04 WARN  [WARN] [AUDIO] Shared mode: expect higher latency (about 37 ms round trip).
+23:50:04 WARN  [WARN] [CALIB] Saved calibration is for WASAPI EXCL 48000/160, not SHARED 48000/160: press CALIBRATE LATENCY again.
+23:50:04 INFO  [SUCCESS] Audio engine mounted (SHARED 48000 Hz / 160). Press PLAY to start the transport.
+23:50:12 INFO  [SYS] [CALIB] Started. Do not touch the audio settings for 6 seconds.
+23:50:12 INFO  [SYS] [CALIB] Playing test chirps ...
+23:50:18 INFO  [SUCCESS] [CALIB] RTT 39.05 ms, jitter 0.00 ms, level -30.7 dBFS (SHARED 48000/160)
+23:50:57 INFO  [SYS] Audio engine unmounted.
+23:50:57 INFO  [SYS] [AUDIO] Trying shared 48000/160 ...
+23:50:57 INFO  [SUCCESS] [AUDIO] Trying shared 48000/160 ... OK
+23:50:57 INFO  [SUCCESS] [AUDIO] Running: SHARED 48000 Hz / 160
+23:50:57 WARN  [WARN] [AUDIO] Shared mode: expect higher latency (about 37 ms round trip).
+23:50:57 INFO  [SYS] [CALIB] Using saved calibration: RTT 39.0 ms (SHARED 48000/160).
+23:50:57 INFO  [SUCCESS] Audio engine mounted (SHARED 48000 Hz / 160). Press PLAY to start the transport.
+23:51:03 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 1, worst 121%).
+23:51:36 INFO  [SYS] [CAPTURE] Raw capture started (20 s max).
+23:51:56 INFO  [SYS] [CAPTURE] Raw capture stopped: 20.0 s, 6000 blocks (buffer full).
+23:52:03 INFO  [SYS] Audio engine unmounted.

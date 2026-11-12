@@ -1,0 +1,9 @@
+scenario,api,mode,rate,block,seconds,status,clicks_per_min,dropouts,clipping,xruns,cb_ms_p99,verdict,folder
+S3,Windows WASAPI,exclusive,44100,64,20,ok,12395.342365,0,0,0,0.174,software_scheduling (medium),S3_wasapi-excl_44100_64
+S3,Windows WASAPI,exclusive,44100,128,20,ok,8687.223572,0,0,0,0.232,software_scheduling (low),S3_wasapi-excl_44100_128
+S3,Windows WASAPI,exclusive,44100,256,20,ok,5608.463053,0,0,0,0.226,hardware_or_driver_input (high),S3_wasapi-excl_44100_256
+S3,Windows WASAPI,exclusive,44100,512,20,ok,5684.765625,0,0,0,0.221,hardware_or_driver_input (high),S3_wasapi-excl_44100_512
+S3,Windows WASAPI,exclusive,48000,64,20,ok,12315.72645,0,0,0,0.166,software_scheduling (medium),S3_wasapi-excl_48000_64
+S3,Windows WASAPI,exclusive,48000,128,20,ok,10132.35098,0,0,0,0.16,hardware_or_driver_input (medium),S3_wasapi-excl_48000_128
+S3,Windows WASAPI,exclusive,48000,256,20,ok,5786.311737,0,0,0,0.171,hardware_or_driver_input (high),S3_wasapi-excl_48000_256
+S3,Windows WASAPI,exclusive,48000,512,20,ok,4358.404142,0,0,0,0.222,hardware_or_driver_input (high),S3_wasapi-excl_48000_512

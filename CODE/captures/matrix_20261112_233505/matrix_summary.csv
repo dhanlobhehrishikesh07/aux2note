@@ -1,0 +1,3 @@
+scenario,api,mode,rate,block,seconds,status,clicks_per_min,dropouts,clipping,xruns,cb_ms_p99,verdict,folder
+S3,Windows WASAPI,shared,48000,256,20,open_failed,,,,,,"No audio mode could be opened. Last error: PortAudioError: Error opening Stream: Invalid sample rate [PaErrorCode -9997]. Close other programs that use the sound card (browsers, Teams, music players),",
+S3,MME,shared,48000,256,20,ok,2.996005,0,0,0,0.183,electrical (medium),S3_mme_48000_256

@@ -1,0 +1,4 @@
+type,start_sample,t_ms,amplitude,width_samples,hf_db,block_index,offset_in_block,nearest_engine_event_ms,confidence
+click,10,0.208,0.00494003,2,-63.9658,0,10,2399.79,high
+click,4121,85.854,0.01072,8,-57.4629,16,25,2314.15,high
+click,4601,95.854,0.00948079,4,-57.0863,17,249,2304.15,high

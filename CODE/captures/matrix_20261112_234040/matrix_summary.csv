@@ -1,0 +1,2 @@
+scenario,api,mode,rate,block,seconds,status,clicks_per_min,dropouts,clipping,xruns,cb_ms_p99,verdict,folder
+S3,Windows WASAPI,shared,48000,256,20,ok,8.964143,0,0,0,0.182,hardware_or_driver_input (medium),S3_wasapi-shared_48000_256

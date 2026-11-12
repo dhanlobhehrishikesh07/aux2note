@@ -1,0 +1,247 @@
+{
+ "version": 1,
+ "tool": "crackle_report",
+ "input": {
+  "name": "S3_wdmks_48000_256",
+  "kind": "folder",
+  "sr": 48000,
+  "channels": 1,
+  "channel": 0,
+  "n_samples": 957952,
+  "duration_s": 19.957333,
+  "block_size": 256,
+  "has_blocks": true,
+  "has_meta": true,
+  "ms_frame_samples": 48
+ },
+ "meta": {
+  "format": "live-looper-capture-1",
+  "created_unix": 1794507433.644686,
+  "sample_rate": 48000,
+  "block_size": 256,
+  "channels_in": 1,
+  "channels_out": 2,
+  "capture_output": true,
+  "frames": 957952,
+  "seconds": 19.957333,
+  "blocks": 3742,
+  "full": false,
+  "status_blocks": 0,
+  "raw_note": "raw.wav is the exact sound card input before CLEAN INPUT and effects.",
+  "status_bits": {
+   "1": "input underflow",
+   "2": "input overflow",
+   "4": "output underflow",
+   "8": "output overflow"
+  },
+  "scenario": "S3",
+  "scenario_title": "tone loopback",
+  "effects_off": true,
+  "monitoring_off": true,
+  "silent_input": false,
+  "engine_mode": "SHARED 48000 Hz / 256",
+  "api": "Windows WDM-KS",
+  "matrix": true,
+  "source": "raw"
+ },
+ "verdict": {
+  "top": "hardware_or_driver_input",
+  "confidence": "high",
+  "hypotheses": [
+   {
+    "name": "hardware_or_driver_input",
+    "confidence": "high",
+    "score": 4,
+    "evidence": [
+     "5 click(s), 15.0 per minute, at random positions inside the block (no fixed offset).",
+     "The capture was made with nothing playing / effects and monitoring off, so the clicks were not produced by the program's own sound.",
+     "No late block, status flag or ADC-time gap in 3742 blocks.",
+     "The clicks are present in the raw sound-card capture, before any DSP."
+    ],
+    "next_test": "Record 60 s of the RAW input with effects and monitoring off and nothing playing, then repeat with another USB port / cable and in another driver (WASAPI exclusive, ASIO). Clicks at the same rate in every engine mode point at the interface or its driver."
+   },
+   {
+    "name": "electrical",
+    "confidence": "medium",
+    "score": 3,
+    "evidence": [
+     "50 Hz hum with 4 distinct harmonic(s), strongest -81.1 dBFS."
+    ],
+    "next_test": "Run the interface from a different USB port or a powered hub, unplug other devices (laptop charger, monitors), use balanced cables, and record 30 s of silence again. Note whether the hum level or the DC offset changes."
+   }
+  ],
+  "notes": [],
+  "summary": "Most likely: hardware_or_driver_input (confidence high). 5 click(s), 15.0 per minute, at random positions inside the block (no fixed offset).",
+  "disclaimer": "Judged from numbers (samples, spectra, timing), not from listening. These are hypotheses, not proof."
+ },
+ "counts": {
+  "clicks": 5,
+  "clicks_per_min": 15.032068,
+  "dropouts": 0,
+  "clip_runs": 0,
+  "events_total": 5
+ },
+ "dc_noise": {
+  "dc": -1.7e-05,
+  "dc_dbfs": -95.577091,
+  "rms_dbfs": -35.064717,
+  "peak_dbfs": -31.896099,
+  "noise_floor_dbfs": -35.353464,
+  "digital_silence_fraction": 0.001003,
+  "frames_used": 100,
+  "quiet_parts": false
+ },
+ "hum": {
+  "peaks": [
+   {
+    "freq": 50.0,
+    "base": 50,
+    "harmonic": 1,
+    "level_dbfs": -81.123833,
+    "prominence_db": 35.113079
+   },
+   {
+    "freq": 150.0,
+    "base": 50,
+    "harmonic": 3,
+    "level_dbfs": -83.923572,
+    "prominence_db": 36.586035
+   },
+   {
+    "freq": 250.5,
+    "base": 50,
+    "harmonic": 5,
+    "level_dbfs": -92.469192,
+    "prominence_db": 29.750634
+   },
+   {
+    "freq": 350.5,
+    "base": 50,
+    "harmonic": 7,
+    "level_dbfs": -104.651788,
+    "prominence_db": 18.96146
+   }
+  ],
+  "mains_hz": 50,
+  "n_distinct": 4,
+  "strongest_dbfs": -81.123833
+ },
+ "clipping": {
+  "n_samples": 0,
+  "fraction": 0.0,
+  "peak": 0.025421,
+  "n_runs": 0,
+  "max_run": 0
+ },
+ "alignment": {
+  "n": 5,
+  "block_size": 256,
+  "R": 0.577734,
+  "p_value": 0.194112,
+  "preferred_offset": 14.525304,
+  "fraction_within_tol": 0.2,
+  "tol": 8,
+  "clustered": false,
+  "at_block_start": false
+ },
+ "blocks": {
+  "n_blocks": 3742,
+  "n_late": 0,
+  "n_status": 0,
+  "n_gap": 0,
+  "n_events": 5,
+  "near_late": 0,
+  "near_status": 0,
+  "near_gap": 0,
+  "near_any": 0,
+  "fraction_near_any": 0.0,
+  "chance_fraction": 0.0,
+  "p_value": 1.0,
+  "linked": false
+ },
+ "compare": null,
+ "worst_events": [
+  {
+   "type": "click",
+   "start_sample": 14,
+   "t_ms": 0.291667,
+   "amplitude": 0.000169,
+   "width_samples": 18,
+   "hf_db": -94.752135,
+   "block_index": 0,
+   "offset_in_block": 14,
+   "nearest_engine_event_ms": "",
+   "confidence": "high"
+  },
+  {
+   "type": "click",
+   "start_sample": 7710,
+   "t_ms": 160.625,
+   "amplitude": 0.009369,
+   "width_samples": 4,
+   "hf_db": -57.700992,
+   "block_index": 30,
+   "offset_in_block": 30,
+   "nearest_engine_event_ms": "",
+   "confidence": "high"
+  },
+  {
+   "type": "click",
+   "start_sample": 9664,
+   "t_ms": 201.333333,
+   "amplitude": 0.011169,
+   "width_samples": 4,
+   "hf_db": -56.44841,
+   "block_index": 37,
+   "offset_in_block": 192,
+   "nearest_engine_event_ms": "",
+   "confidence": "high"
+  },
+  {
+   "type": "click",
+   "start_sample": 9535,
+   "t_ms": 198.645833,
+   "amplitude": 0.009567,
+   "width_samples": 5,
+   "hf_db": -56.552778,
+   "block_index": 37,
+   "offset_in_block": 63,
+   "nearest_engine_event_ms": "",
+   "confidence": "high"
+  },
+  {
+   "type": "click",
+   "start_sample": 7680,
+   "t_ms": 160.0,
+   "amplitude": 0.006673,
+   "width_samples": 3,
+   "hf_db": -68.193282,
+   "block_index": 30,
+   "offset_in_block": 0,
+   "nearest_engine_event_ms": "",
+   "confidence": "low"
+  }
+ ],
+ "band_edges_hz": [
+  0.0,
+  500.0,
+  1000.0,
+  2000.0,
+  4000.0,
+  8000.0,
+  12000.0,
+  16000.0,
+  null
+ ],
+ "pack": {
+  "max_mb": 20.0,
+  "ms_every": 1,
+  "ms_rows": 19957,
+  "excerpts_kept": 5,
+  "png": "skipped",
+  "over_limit": false
+ },
+ "notes": [
+  "Pictures: skipped (--no-png)."
+ ]
+}

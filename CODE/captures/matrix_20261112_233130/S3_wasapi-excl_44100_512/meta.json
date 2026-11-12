@@ -1,0 +1,29 @@
+{
+  "format": "live-looper-capture-1",
+  "created_unix": 1794506559.95203,
+  "sample_rate": 44100,
+  "block_size": 512,
+  "channels_in": 1,
+  "channels_out": 2,
+  "capture_output": true,
+  "frames": 885760,
+  "seconds": 20.085261,
+  "blocks": 1730,
+  "full": false,
+  "status_blocks": 0,
+  "raw_note": "raw.wav is the exact sound card input before CLEAN INPUT and effects.",
+  "status_bits": {
+    "1": "input underflow",
+    "2": "input overflow",
+    "4": "output underflow",
+    "8": "output overflow"
+  },
+  "scenario": "S3",
+  "scenario_title": "tone loopback",
+  "effects_off": true,
+  "monitoring_off": true,
+  "silent_input": false,
+  "engine_mode": "WASAPI EXCLUSIVE 44100 Hz / 512",
+  "api": "Windows WASAPI",
+  "matrix": true
+}

@@ -1,0 +1,2 @@
+scenario,api,mode,rate,block,seconds,status,clicks_per_min,dropouts,clipping,xruns,cb_ms_p99,verdict,folder
+S3,Windows WDM-KS,shared,48000,256,20,ok,15.032068,0,0,0,0.175,hardware_or_driver_input (high),S3_wdmks_48000_256
