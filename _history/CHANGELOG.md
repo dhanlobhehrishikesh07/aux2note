@@ -1,5 +1,11 @@
 # Change log (reconstructed from saved folders)
 
+## M15b
+
+Variant of M15: same code, with differences in documents or data
+
+[Details](versions/M15b.md)
+
 ## M15a
 
 Adds the research track (v041 process upgrade) for studies and experiments.
