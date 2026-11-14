@@ -4,6 +4,9 @@ Exit code 1 if any ERROR. Doc lag only warns (it must never block delivering a z
 import re, sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import rlib
+
 root = Path(sys.argv[1] if len(sys.argv) > 1 else ".").resolve()
 errors, warns = [], []
 err, warn = errors.append, warns.append
@@ -13,7 +16,8 @@ required = ["START_HERE.md", "PROMPT.txt", "HOW_TO_USE.md", "CODE", "DELIVERABLE
             "ARCHIVE/retired_sessions", "ACTIVE_DOCS/STATE.md", "ACTIVE_DOCS/QUEUE.md",
             "ACTIVE_DOCS/PROJECT_MAP.md", "ACTIVE_DOCS/DECISIONS.md", "ACTIVE_DOCS/README.md",
             "ACTIVE_DOCS/ROADMAP.md", "ACTIVE_DOCS/CHANGELOG.md", "ACTIVE_DOCS/USAGE_LOG.md",
-            "ACTIVE_DOCS/sessions/TEMPLATE_SESSION_NOTE.md", "ACTIVE_DOCS/tasks/TEMPLATE_TASK_CARD.md"]
+            "ACTIVE_DOCS/sessions/TEMPLATE_SESSION_NOTE.md", "ACTIVE_DOCS/tasks/TEMPLATE_TASK_CARD.md",
+            "tools/rlib.py", "tools/research.py", "tools/pack.py"]
 for r in required:
     if not (root / r).exists():
         err(f"missing: {r}")
@@ -154,6 +158,21 @@ for w, ids in by_wave.items():
                 err(f"W{w}: {a} and {b} both write {x} / {y}; not independent")
             for x, y in any_overlap(ta["writes"], tb["reads"]) + any_overlap(tb["writes"], ta["reads"]):
                 err(f"W{w}: {a}/{b} write a file the other must read ({x} / {y}); not independent")
+
+# ---------- research track ----------
+r_err, r_warn, gate_all = rlib.check_research(root)
+errors.extend(r_err)
+warns.extend(r_warn)
+for tid, t in tasks.items():
+    cp = A / "tasks" / f"{tid}.md"
+    if not cp.exists():
+        continue
+    gv = rlib.card_fields(cp.read_text(encoding="utf-8")).get("Gate", "none")
+    for gid in rlib.split_ids(gv):
+        if gid not in gate_all:
+            err(f"{tid}: Gate {gid} is not a known gate")
+        elif gate_all[gid]["status"] == "pending" and t["mark"] in ("~", "x"):
+            err(f"{tid}: marked {'in progress' if t['mark'] == '~' else 'done'} but gate {gid} is still pending (research decides first)")
 
 # ---------- secrets ----------
 pats = [re.compile(r"(?i)\b(api[_-]?key|secret|passw(or)?d|token)\b\s*[:=]\s*['\"]?[A-Za-z0-9_\-/+]{12,}"),

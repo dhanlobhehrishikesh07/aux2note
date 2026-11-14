@@ -43,3 +43,8 @@ Purpose: see what actually burns your allowance and tune task sizes.
 | 2026-11-12 | | | DOC: fold T024 (x2) and T029 notes | done: docs current through T029, doc lag 0, D059-D064, PROJECT_MAP fixed, v037 zip (started from the v036 zip attached) | |
 | 2026-11-12 | | | T030: fold Split in/out patch + trace, counters, Lab verdict | partial: 538 tests OK, cause NOT analysed (trace csv not attached), T031 needs owner csv; doc lag 1; v038 zip | |
 | 2026-11-12 | | | T031: read split trace, add diagnostics | partial: cause of 1.45x input frame rate open, no fix claimed, doc lag 2, v039 zip | |
+| 2026-11-14 | | | PROCESS: research track added to the template | done: RESEARCH/ + 5 research modes + gates + result packs + research tools and validate checks; no code touched; v041 zip | |
+| 2026-11-14 | | | R-IMPORT S001: CrackleLab evidence v2 -> study S001 | done: V001-V014, E001-E003 (retroactive), H001-H006, F-01..F-23, legacy_index; no latency evidence exists; CODE untouched; v042 zip | |
+| 2026-11-14 | | | PROCESS: research learning + showcase layer (D066) | done: LEARNING_LOG / SHOWCASE / DOMAIN templates, showcase command, Depth deep, rule 13, 5 tests; S001 filled; no code touched; v043 zip | |
+| 2026-11-14 | | | R-PLAN S001: stages, gates, hypotheses, cards E004-E008 | done: G001-G003, H007-H008, 5 planned cards (2 sandbox, 3 owner), statistics plan, learning log +5, T007 gated; no run yet; CODE untouched; v044 zip | |
+| 2026-11-14 | | | R-BUILD E006: latency repeatability script + run sheet | done: selftest PASSED (simulated loopback), pack check OK, E006 ready, awaiting owner run; CODE untouched; v045 zip | |

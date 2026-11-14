@@ -11,6 +11,9 @@ May search: CODE/path/
 Writes: CODE/path/file.py; CODE/path/new_file.py
 Interfaces: [contracts that must not break, e.g. signature of foo(); "none"]
 Acceptance: [pass/fail check, concrete and runnable]
+Gate: none
+
+<!-- Gate: none, or a research gate id (G###). A task whose gate is still `pending` is not ready; the study decides first. Optional. -->
 
 ## Notes
 [Optional context. Hints are the point: name exact files and symbols so the session does not explore.

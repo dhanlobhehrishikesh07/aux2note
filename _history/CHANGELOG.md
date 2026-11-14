@@ -1,5 +1,11 @@
 # Change log (reconstructed from saved folders)
 
+## M15a
+
+Adds the research track (v041 process upgrade) for studies and experiments.
+
+[Details](versions/M15a.md)
+
 ## M14
 
 rc12 crackle fix: split streams on by default and AUTO block 160. The notes say 160 was not yet confirmed.

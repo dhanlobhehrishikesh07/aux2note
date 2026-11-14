@@ -77,3 +77,46 @@ WORK / RESUME: Sonnet 5.5, medium effort. PLAN or a hard bug: high effort only i
 
 ## 9. What Claude cannot do for you
 The sandbox has no sound card, no Tk window and no Windows: live soak, GUI checks and the .exe build need you. Claude will say so in the session note and mark those parts unverified.
+
+## 10. Research: start or plan a study
+```
+Read START_HERE.md in the attached zip and follow it exactly.
+mode: r-plan
+study: new
+goal: <the question, e.g. what is the lowest real round-trip latency this PC can do, and which setting gives it>
+```
+Add `type: investigate` (find a cause), `explore` (try a direction, end with go / no-go) or `optimize` (baseline vs change) on a line if you want to force it.
+
+## 11. Research: bring older evidence into a study (one-time migration)
+Attach the latest PROJECT zip and the older evidence zip (for the Crackle Lab, attach only `CrackleLab_Evidence_and_Report_v2_...zip`; it contains the first package unchanged).
+```
+Read START_HERE.md in the attached zip and follow it exactly.
+mode: r-import
+study: new
+goal: Crackle Lab low-latency research (goal: round trip 20 ms or less, no crackle), stage 1 lowest real latency, stage 2 remove crackle
+```
+
+## 12. Research: build the next experiment (usually automatic; use after a plan)
+```
+Read START_HERE.md in the attached zip and follow it exactly.
+mode: r-build
+exp: E001
+```
+
+## 13. Research: send results back (Claude analyses by itself)
+Attach the latest PROJECT zip and every `results\E###_*.zip` for that experiment. No override needed:
+```
+Read START_HERE.md in the attached zip and follow it exactly.
+```
+If you only have text results (no pack), paste them as `results:` lines and name the experiment: `exp: E003`.
+
+## 14. Research: decide now (synthesis) or check where things stand
+```
+Read START_HERE.md in the attached zip and follow it exactly.
+mode: r-synth
+```
+Coursework or portfolio use: add the words `academic` or `portfolio` to the `goal:` line; the study gets `Depth: deep`, a learning log and a showcase page (`python3 tools/research.py showcase S001` refreshes the generated facts).
+To only see the dashboard, ask in the same chat after boot: `python3 tools/research.py status` is what Claude runs first.
+
+## 15. Research priority (edit STATE.md by hand, bump nothing else)
+`**Research priority:** high` makes research run before the next work task; `normal` (default) runs work first; `paused` ignores research unless you attach packs or override.

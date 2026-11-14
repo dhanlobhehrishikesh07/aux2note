@@ -72,3 +72,7 @@ The code was imported flat into `CODE/` (D001); the folder name no longer carrie
 - UI scale (T016): `app.change_ui_scale`, `ui_theme.set_scale` + listeners; every widget with fixed pixel sizes needs a scale listener. Selection is `Tab.selected_track_id` (view state). Timers inside tabs must be cancelled from a `<Destroy>` binding (compare `str(event.widget)`).
 - Mixer meters need `engine.is_active` and read `getattr(track, "peak", 0.0)` (D035). Tk widgets must not use an attribute named `master` (D037).
 - Not read in depth: fx_dialog.py, latency_lab.py, debug_center.py (symbols only), and the Tracks tab's drag code. Open them only if a card needs them and log it under "Reads added".
+
+## Process tools and research track (not product code)
+- `tools/validate.py` (checks), `tools/pack.py` (zip), `tools/research.py` (research CLI: status, new-study, new-exp, add, set, ingest, import, fold), `tools/rlib.py` (shared parsing and research rules), `tools/test_research_tools.py` (self-test: `python3 tools/test_research_tools.py`).
+- `RESEARCH/`: `PROTOCOL.md` (rules, read in research modes only), `templates/`, `lib/rpack.py` (runs on the owner's PC; builds result packs), `studies/S###_<slug>/`, `notes/` (unfolded research notes = Research lag). Research modes never edit `CODE/`.

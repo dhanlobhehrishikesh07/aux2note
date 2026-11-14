@@ -1,8 +1,8 @@
 # Project state
 
 **Project:** Live Looper Pro
-**Last updated:** 2026-11-12 23:00
-**Version:** 39
+**Last updated:** 2026-11-14 15:45
+**Version:** 45
 **Status:** INTERRUPTED
 <!-- Status: READY | IN PROGRESS | INTERRUPTED -->
 **Docs current through:** T029
@@ -10,14 +10,33 @@
 **Doc lag:** 2
 <!-- Doc lag = number of unfolded notes below. 3+ -> DOC mode forced. 6+ -> coding refused unless user types `force`. -->
 **Audit due:** no
+**Research active:** S001
+**Research priority:** normal
+**Research lag:** 3
+**Awaiting owner:** E006
+<!-- Research fields: see RESEARCH/PROTOCOL.md. active = study id or none; priority = high | normal | paused; lag = files in RESEARCH/notes (3+ -> R-SYNTH); awaiting = experiments with Status ready. -->
 
 ## Goal
+Owner goal (2026-11-14 15:10, mode: r-plan, study: S001): academic / portfolio use; round trip 20 ms or less with no crackle; stage 1 lowest real latency, stage 2 remove crackle.
+
+Owner goal (2026-11-14, mode: r-import, study: new): Crackle Lab low-latency research. Goal: round trip 20 ms or less, no crackle. Stage 1: lowest real latency. Stage 2: remove crackle.
+
 Owner goal (2026-11-12, mode: work): low-latency (20 ms or less) crackle-free audio on this PC (Realtek, Microsoft HD Audio). Success = RTT <= 20 ms (3 calibrations) and 3 clean 20 s Lab tone captures (< 1 % damaged windows, no all-zero blocks, underflows 0). Shared mode stays the safe default until then. Older goal: GUI phase done; Crackle Lab; offline cleanup; audio finish last.
 
 ## Current phase
 Phase 10 Crackle Lab: T018-T024 and T029 done and folded into docs; tool-defect fixes D-1..D-10 and a low-latency research phase still to plan (Phase 10b). Then Phase 11 offline cleanup T025-T027 and Phase 12 audio finish T002-T007.
 
 ## Last completed work
+R-BUILD E006 (2026-11-14, research only, CODE untouched; the owner's message carried no zip, so the session worked from the v044 zip built in the same chat): script `RESEARCH/studies/S001_low_latency_without_crackle/scripts/e006_latency_repeatability_on_the_control_pat.py` (wrapper over CODE/latency_lab.py run_one / aggregate, one fresh process per run, level check, 5 + 5 runs on shared and MME, unplugged-cable control, pack via rpack) and `experiments/E006_RUNSHEET.md`. `--selftest` (simulated loopback) PASSED 10 checks and the pack passes `rpack.py check`. E006 Status `ready`; rules locked. NOT verified in the sandbox: real device names, real signal levels, Windows subprocess behaviour, whether a 1.0 ms spread is realistic.
+
+R-PLAN S001 (2026-11-14, research only, CODE untouched): stages 0 to 2 with gates G001-G003 (numeric rules written before any run); new hypotheses H007 (3 ms burst grid = device period, blocks 144 / 288 vs 128 / 256) and H008 (RTT is linear in block time); five experiment cards, all `planned`: E004 latency analyser on known delays (sandbox), E005 crackle detector on injected bursts (sandbox), E006 latency repeatability + unplugged-cable control on shared and MME (owner, about 5 min), E007 round trip per path at block 256 (exclusive, WDM-KS, DirectSound, ASIO4ALL), E008 round trip versus block 32-288. STUDY.md: stages, background, statistics plan, ablation table, data dictionary, authorship; learning log +5 concepts; T007 got `Gate: G003`. No run yet: still no measured latency anywhere.
+
+Process upgrade v043 (2026-11-14, template + S001 only, no code change, D066): research track gets a learning and showcase layer. New: LEARNING_LOG.md and SHOWCASE.md in every study, `research.py showcase S###` (generated showcase/FACTS.md), `--depth deep` (statistics plan, background, data dictionary, report sections 9-10), `--domain audio` (DOMAIN.md annex), PROTOCOL rule 13, 5 new tests (28 research-tool tests OK). S001 filled: Depth deep, Domain audio, 9 concepts, draft showcase.
+
+R-IMPORT (2026-11-14, research only, CODE untouched): the CrackleLab evidence v2 became study S001 (low latency without crackle): 14 evidence rows V001-V014, retroactive experiments E001-E003, hypotheses H001-H006, findings F-01..F-23, legacy_index.md. New from the replay: no latency was ever measured (F-22); burst starts in one exclusive 256 capture sit exactly on a 3.000 ms grid (F-21, low). T031 stays INTERRUPTED with its own resume point; Status below is T031's.
+
+Process upgrade v041 (2026-11-14, template only, no code change, D065): research track added (RESEARCH/, modes R-PLAN / R-BUILD / R-IMPORT / R-ANALYZE / R-SYNTH, gates that block tasks, result packs, tools/research.py). No study yet. Version continues from the zip name PROJECT_v040 (STATE had said 39).
+
 T031 (2026-11-12, partial): trace read. Both streams run on a 6 ms hardware period with bursts; the INPUT stream delivers about 70 000 frames/s at 48 kHz (1.45x), SplitStream trims the surplus (about 78 trims/s = clicks); output blocks are silent 16-18 % of the time (stream phase mismatch, prefill 1). Cause of the surplus unknown; diagnostic columns added, no behaviour change.
 
 Earlier: T030 (2026-11-12): Split in/out mode (SplitStream) folded into CODE with the timing trace, 18 new tests, Debug Engine card and row, Lab meta split_* fields and a split_handoff verdict. 538 tests OK. NOT verified on the real PC: split mode was NOT clean in the owner's captures (20-22 % zero input blocks); cause unknown; the trace csv was not attached.
@@ -30,9 +49,20 @@ Earlier: T030 (2026-11-12): Split in/out mode (SplitStream) folded into CODE wit
 Acceptance (1) done from the owner csv (DELIVERABLES/T031_split_trace/README.md). Needs one new owner capture with the v039 diagnostic columns (adc_ms, chk, repeats), then choose the fix (acceptance 2) and test it. Do not raise prefill as the fix: replay shows it removes underflows but not the trims.
 
 ## Next task
+OWNER: run E006 on the real PC (about 7 minutes, steps in experiments/E006_RUNSHEET.md), then attach the new zip (PROJECT_v045) + results\E006_<label>.zip and paste the standard prompt with `mode: r-analyze`, `study: S001`, `exp: E006` (a pack attached selects R-ANALYZE by itself; without a pack, Research lag 3 would pick R-SYNTH, so give an override). In parallel, sandbox-only builds need no owner time: `mode: r-build` `exp: E007` (then E004, E005; E008 after E007 is analyzed). T031 keeps its resume point. Then DOC (lag 2).
+
+(Earlier next-task text, done:) R-BUILD E006 first.
+R-BUILD for S001. Recommended order (owner time first): `mode: r-build` + `exp: E006` (owner runs it, about 5 minutes), then E007, then E004 and E005 (sandbox only, no owner time), then E008 (needs E007 analyzed). G001 needs E004, E005 and E006 before any measure counts. Attach this zip, paste the one-line prompt plus the override lines (without `mode:` START_HERE would RESUME T031 because Status is INTERRUPTED). T031 keeps its resume point (owner capture with the v039 diagnostic columns). Then DOC (lag 2).
+
+(Previous next-task text, now done:) R-PLAN for S001.
+
+R-PLAN for S001: attach this zip and paste the one-line prompt plus `mode: r-plan` and `study: S001` (without the override START_HERE would RESUME T031 first because Status is INTERRUPTED). T031 keeps its resume point (needs one owner capture with the v039 diagnostic columns). Then DOC (lag 2).
+
+(Earlier next-task text:)
 T031 (owner override): needs the owner's logs/split_timing_*.csv and looper.log (steps in DELIVERABLES/T030_split_stream/README.md). Then DOC (lag 1), then PLAN Phase 10b (D-1..D-10, low-latency research) and T025. Owner-side runs still open: exclusive range matrix, ASIO4ALL, real-PC check of T029.
 
 ## Known issues
+- Doc vs code (R-PLAN 2026-11-14): `latency_lab.py` --latency help says "'default' reproduces the looper app's current setting", but the app passes "low" (stream_config.py StreamConfig.latency = "low"; audio_engine.py passes cfg.latency). latency_lab also opens 2 input channels, the app 1. Code wins; S001 cards use latency "low". No code change made (research never edits CODE/).
 - Split in/out (T031, from the owner csv): input callbacks deliver about 1.45x the real-time frame rate; cause open (stale data vs extra callbacks). Input stream also stopped at 21.6 s in one run. Corrects the older line below ("likely underflows, not proven"): underflows are real (16-18 %) AND trims are the larger problem.
 - Split in/out (owner, v037 + patch): mounts at exclusive 48000/160, RTT 19.8-22.2 ms, but 3 tone captures had 447-485 clicks and 20-22 % zero input blocks, 0 late blocks, 0 status flags. Likely SplitStream underflows, NOT proven; T031 reads the trace. Lab `split_handoff` verdict needs >= 0.5 % underflows or 20.
 - Correction (DOC 2026-11-12): the Phase 9 audit remark about stale PROJECT_MAP line counts is fixed. The T024 / T029 items below are folded into CHANGELOG; they stay here while open.

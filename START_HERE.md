@@ -10,27 +10,37 @@ If you cannot unzip or create files, tell the user in one line and use FALLBACK 
 ## Hard rules
 1. Read ONLY: this file, `ACTIVE_DOCS/STATE.md`, and the card of the task you will do (`ACTIVE_DOCS/tasks/T###.md`).
    Never read `ARCHIVE/`. Never read all of `CODE/`. Never read other task cards.
+   In a research mode (R-PLAN, R-BUILD, R-IMPORT, R-ANALYZE, R-SYNTH) also read `RESEARCH/PROTOCOL.md` and follow it; it names what to read for the study in scope.
 2. Code beats docs. If they disagree, trust the code and log it in STATE "Known issues".
 3. One task per session. Deliver a new zip after EACH finished task. Never batch deliveries:
    a usage limit can hit any moment and anything not delivered is lost.
 4. Never write secrets (keys, passwords, tokens) into any file.
 5. Be concise. In chat show only changed code or key results; full files go in the zip.
 6. Never silently rewrite an earlier "done" claim. Add a line starting `Correction:` and keep the original.
-7. User overrides win. A line after the prompt such as `mode: doc`, `task: T004`, `goal: ...`, `force`, `skip audit`.
+7. User overrides win. A line after the prompt such as `mode: doc`, `task: T004`, `goal: ...`, `force`, `skip audit`,
+   or for research `mode: r-plan | r-build | r-import | r-analyze | r-synth`, `study: S001` (or `new`), `exp: E003`.
 8. Control files (STATE, QUEUE, session notes, DELIVERABLES/INDEX, USAGE_LOG, task cards) are exempt from a card's Writes list.
 
-## Step 1: Boot report (max 4 lines)
-Say: version, phase, doc lag, mode (Step 2), task you will do.
+## Step 1: Boot report (max 5 lines)
+Say: version, phase, doc lag, research lag, mode (Step 2), task or experiment you will do.
+If `RESEARCH/studies/` holds a study, run `python3 tools/research.py status` first; its `NEXT:` lines feed Step 2 and its dashboard is the research state.
 If the user gave `goal: ...`, copy it into STATE "Goal" first.
 
 ## Step 2: Pick mode (automatic, in this order; do not ask)
-1. User override `mode: X` -> use it. Exception: if Doc lag is 6 or more, refuse WORK/DETAIL unless the user typed `force`; run DOC.
-2. STATE Status is `IN PROGRESS` or `INTERRUPTED` -> **RESUME** (continue from STATE "Resume point").
-3. Doc lag 3 or more -> **DOC**.
-4. STATE "Audit due: yes" -> **AUDIT** (unless the user typed `skip audit`; then set it to `no`).
-5. A *ready* task exists -> its card says `Detail: stub` -> **DETAIL**; otherwise **WORK**.
-   Ready = marked `[ ]` and every task in its `deps:` is `[x]`. Pick the lowest wave, then lowest ID.
-6. Otherwise -> **PLAN**.
+1. User override `mode: X` -> use it. Exceptions: if Doc lag is 6 or more, refuse WORK/DETAIL unless the user typed `force`; run DOC.
+   If Research lag is 6 or more, refuse R-PLAN / R-BUILD / R-IMPORT unless `force`; run R-SYNTH. R-ANALYZE is never refused (evidence intake is cheap).
+2. A research result pack is attached (a zip with `manifest.json`) or the user pasted a `results:` block for an experiment -> **R-ANALYZE**.
+3. STATE Status is `IN PROGRESS` or `INTERRUPTED` -> **RESUME** (continue from STATE "Resume point").
+4. Doc lag 3 or more -> **DOC**.
+5. Research lag 3 or more, or `research.py status` says `NEXT: R-SYNTH` (a stage gate is ready to decide) -> **R-SYNTH**.
+6. STATE "Audit due: yes" -> **AUDIT** (unless the user typed `skip audit`; then set it to `no`).
+7. STATE `Research priority: high` and status says `NEXT: R-PLAN` or `R-BUILD` -> that mode.
+8. A *ready* task exists -> its card says `Detail: stub` -> **DETAIL**; otherwise **WORK**.
+   Ready = marked `[ ]`, every task in its `deps:` is `[x]`, and its card's `Gate:` line (if any) names no gate that is still `pending`.
+   Pick the lowest wave, then lowest ID.
+9. `Research priority: normal` and status says `NEXT: R-PLAN` or `R-BUILD` -> that mode. (`paused`: research runs only on an override or an attached pack.)
+10. Status says `NEXT: WAIT-OWNER` and nothing else is ready -> do no work; tell the user which run sheet to run and what to attach back.
+11. Otherwise -> **PLAN**.
 
 ## WORK mode (one task)
 1. Mark the task `[~]` in QUEUE. Read its card.
@@ -70,6 +80,8 @@ Set `Detail: full`. No code changes. CLOSE.
 
 ## PLAN mode (scope new work, no code)
 1. Goal = STATE "Goal". If empty, ask the user ONE question. Read `PROJECT_MAP.md` first; open code only to write accurate hints.
+1b. If the plan hinges on a technical question nobody has measured (an architectural bet, an unknown cause), do not guess: plan a study (R-PLAN) and
+   put a `Gate: G###` line on the cards that depend on its answer.
 2. Add a named phase to ROADMAP.md. Split it into small tasks. For EACH task write a card (copy `ACTIVE_DOCS/tasks/TEMPLATE_TASK_CARD.md`)
    and one index line in QUEUE.md: `- [ ] T### | W# | S/M | deps: T001, T002 or none | title`.
 3. Waves: tasks that depend on nothing unfinished share a wave; a task's wave must be greater than every dependency's wave.
@@ -85,6 +97,15 @@ Set `Detail: full`. No code changes. CLOSE.
 `T001` fills `PROJECT_MAP.md` before any planning. Read the directory tree and the main entry points only. If `CODE/` is empty, record
 "greenfield" and mark it done. For a large repo map the top level in T001 and add further "Map CODE/<dir>" tasks, each depending on the previous.
 
+## Research modes (details in `RESEARCH/PROTOCOL.md`; they never change `CODE/`)
+- **R-PLAN** question -> hypotheses (prediction + what would refute) -> experiments -> stage gates with pass/fail rules written before any run.
+- **R-BUILD** write and sandbox-test one experiment script and its run sheet; status `ready`; the owner runs it and sends a result pack.
+- **R-IMPORT** file older, template-less evidence into a study as retroactive evidence (confidence capped at medium).
+- **R-ANALYZE** ingest result packs, compare with the pre-registered rules, update hypotheses and findings (no plan change).
+- **R-SYNTH** at a gate: decide, rewrite the study report, change the main plan (add / edit / cancel tasks), fold the research notes.
+Every study also keeps a learning log and a showcase page (PROTOCOL rule 13): research modes update them; never invent citations, never mark a concept "understood" for the owner, never state a showcase claim stronger than findings.csv.
+Research sessions write a research note in `RESEARCH/notes/` (Research lag), not a session note (Doc lag), and close as PROTOCOL.md says.
+
 ## CLOSE (every session, in this order)
 1. Update `ACTIVE_DOCS/STATE.md`: timestamp, **Version + 1**, Status (`READY` unless interrupted), last work, unfolded notes list,
    **Doc lag** (= number of unfolded notes), `Code at` (= last finished task), next task, known issues, resume point if not READY.
@@ -93,6 +114,8 @@ Set `Detail: full`. No code changes. CLOSE.
 4. Run `python3 tools/pack.py .` -> produces `PROJECT_v<NNN>.zip`. Deliver that zip to the user.
 5. Final chat message, max 5 lines: what was done, what is now usable, doc lag, the next task, and
    "Next session: attach this new zip and paste the same one-line prompt."
+
+For a research mode use the closing steps in `RESEARCH/PROTOCOL.md` instead of steps 1 and 2 above; steps 3 to 5 are the same.
 
 ## FALLBACK (no file creation possible)
 Print each changed file as a fenced block headed by its path: STATE.md first, then QUEUE.md, the task card, the session note, then the rest.
