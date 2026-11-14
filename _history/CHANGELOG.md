@@ -1,5 +1,11 @@
 # Change log (reconstructed from saved folders)
 
+## M15c
+
+Variant of M15: same code, with differences in documents or data
+
+[Details](versions/M15c.md)
+
 ## M15b
 
 Variant of M15: same code, with differences in documents or data

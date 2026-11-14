@@ -4,7 +4,7 @@ ID: E006
 Study: S001
 Stage: 0
 Kind: calibration
-Status: ready
+Status: analyzed
 Tests: H006
 Registered: 2026-11-14
 Repeats: 5
@@ -36,3 +36,9 @@ Per path: n = 5 run medians, min, max, mean, spread; within-run ranges; detectio
 [Filled in R-ANALYZE only. One table row per run.]
 | run | setting | metrics | verdict (supports / refutes / inconclusive) | evidence id |
 |---|---|---|---|---|
+| shared plugged 1-5 | WASAPI shared 48000/256 low | run medians 40.744, 40.932, 40.786, 40.890, 40.786 ms; 6/6 bursts, xruns 0, peak -15.6 dBFS, within-run range 0.0 ms; n=5, min 40.744, max 40.932, mean 40.827, spread 0.188 ms | meets the plugged-run part of the pass rule | V015 |
+| mme plugged 1-5 | MME 48000/256 low | run medians 127.619, 127.473, 127.494, 127.473, 127.286 ms; 6/6 bursts, xruns 0, peak -15.6 dBFS, within-run range 0.0 ms; n=5, min 127.286, max 127.619, mean 127.469, spread 0.333 ms | meets the plugged-run part of the pass rule | V015 |
+| shared unplugged 1 | cable out of Line In | status FAILED, detected 0/6, error "child process produced no result" (not NO SIGNAL) | inconclusive: pass rule needs NO SIGNAL; fail rule (a burst heard) not met | V015 |
+| mme unplugged 1 | cable out of Line In | status FAILED, detected 0/6, error "child process produced no result" (not NO SIGNAL) | inconclusive: same as above | V015 |
+
+**Verdict (R-ANALYZE 2026-11-14):** the pass rule is NOT met, because the unplugged-cable control needed NO SIGNAL in 2 of 2 and got FAILED in 2 of 2. The fail rule is not met either (no burst was detected with the cable out). Result: inconclusive on the control, so E006 does not pass and Instrument trust stays untrusted. The plugged data meet their numeric conditions (spread 0.188 and 0.333 ms), but without the working control they do not show that the sweep travelled only through the cable. The script's PREVIEW line "unplugged heard nothing: yes" is wrong (F-26); the pack metrics are right. Shared about 40.8 ms and MME about 127.5 ms are against 20 ms for H006 only provisionally (low confidence). Correction: the Held-fixed line says Realtek; the driver in use is Microsoft High Definition Audio Device 10.0.19041.1 (F-27).

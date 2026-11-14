@@ -1,8 +1,8 @@
 # Project state
 
 **Project:** Live Looper Pro
-**Last updated:** 2026-11-14 15:45
-**Version:** 45
+**Last updated:** 2026-11-14 16:10
+**Version:** 46
 **Status:** INTERRUPTED
 <!-- Status: READY | IN PROGRESS | INTERRUPTED -->
 **Docs current through:** T029
@@ -12,8 +12,8 @@
 **Audit due:** no
 **Research active:** S001
 **Research priority:** normal
-**Research lag:** 3
-**Awaiting owner:** E006
+**Research lag:** 4
+**Awaiting owner:** none
 <!-- Research fields: see RESEARCH/PROTOCOL.md. active = study id or none; priority = high | normal | paused; lag = files in RESEARCH/notes (3+ -> R-SYNTH); awaiting = experiments with Status ready. -->
 
 ## Goal
@@ -27,6 +27,8 @@ Owner goal (2026-11-12, mode: work): low-latency (20 ms or less) crackle-free au
 Phase 10 Crackle Lab: T018-T024 and T029 done and folded into docs; tool-defect fixes D-1..D-10 and a low-latency research phase still to plan (Phase 10b). Then Phase 11 offline cleanup T025-T027 and Phase 12 audio finish T002-T007.
 
 ## Last completed work
+R-ANALYZE E006 (2026-11-14, research only, CODE untouched): pack V015 ingested (owner run 20261114_1533, Microsoft HD Audio driver 10.0.19041.1, High performance, 2 ch 24 bit 48000 Hz). Plugged runs 5 of 5 per path, 6/6 bursts, xruns 0, peak -15.6 dBFS: shared run medians 40.744-40.932 ms (spread 0.188 ms), MME 127.286-127.619 ms (spread 0.333 ms), within-run range 0.0 ms. The unplugged-cable control FAILED in 2 of 2 (child process produced no result), not NO SIGNAL: pass rule not met, fail rule not met, so E006 is inconclusive on the control and does not pass; Instrument trust stays untrusted (F-24..F-27). The wrapper preview wrongly printed "unplugged heard nothing: yes" (F-26, defect). Cause of the crash unknown (stderr not saved; inference: Line In endpoint hidden with the jack empty). Driver is Microsoft, not Realtek (F-27). E006 Status analyzed; H006 evidence V015, low; RNOTE_2026-11-14_1610_S001. Round trips (about 40.8 and 127.5 ms) are provisional, not counted.
+
 R-BUILD E006 (2026-11-14, research only, CODE untouched; the owner's message carried no zip, so the session worked from the v044 zip built in the same chat): script `RESEARCH/studies/S001_low_latency_without_crackle/scripts/e006_latency_repeatability_on_the_control_pat.py` (wrapper over CODE/latency_lab.py run_one / aggregate, one fresh process per run, level check, 5 + 5 runs on shared and MME, unplugged-cable control, pack via rpack) and `experiments/E006_RUNSHEET.md`. `--selftest` (simulated loopback) PASSED 10 checks and the pack passes `rpack.py check`. E006 Status `ready`; rules locked. NOT verified in the sandbox: real device names, real signal levels, Windows subprocess behaviour, whether a 1.0 ms spread is realistic.
 
 R-PLAN S001 (2026-11-14, research only, CODE untouched): stages 0 to 2 with gates G001-G003 (numeric rules written before any run); new hypotheses H007 (3 ms burst grid = device period, blocks 144 / 288 vs 128 / 256) and H008 (RTT is linear in block time); five experiment cards, all `planned`: E004 latency analyser on known delays (sandbox), E005 crackle detector on injected bursts (sandbox), E006 latency repeatability + unplugged-cable control on shared and MME (owner, about 5 min), E007 round trip per path at block 256 (exclusive, WDM-KS, DirectSound, ASIO4ALL), E008 round trip versus block 32-288. STUDY.md: stages, background, statistics plan, ablation table, data dictionary, authorship; learning log +5 concepts; T007 got `Gate: G003`. No run yet: still no measured latency anywhere.
@@ -49,7 +51,9 @@ Earlier: T030 (2026-11-12): Split in/out mode (SplitStream) folded into CODE wit
 Acceptance (1) done from the owner csv (DELIVERABLES/T031_split_trace/README.md). Needs one new owner capture with the v039 diagnostic columns (adc_ms, chk, repeats), then choose the fix (acceptance 2) and test it. Do not raise prefill as the fix: replay shows it removes underflows but not the trims.
 
 ## Next task
-OWNER: run E006 on the real PC (about 7 minutes, steps in experiments/E006_RUNSHEET.md), then attach the new zip (PROJECT_v045) + results\E006_<label>.zip and paste the standard prompt with `mode: r-analyze`, `study: S001`, `exp: E006` (a pack attached selects R-ANALYZE by itself; without a pack, Research lag 3 would pick R-SYNTH, so give an override). In parallel, sandbox-only builds need no owner time: `mode: r-build` `exp: E007` (then E004, E005; E008 after E007 is analyzed). T031 keeps its resume point. Then DOC (lag 2).
+Research: E006 is analyzed but not passed (unplugged control crashed). Options, in this order: (1) `mode: r-build` `exp: E004` then `exp: E005` (sandbox only, no owner time; G001 needs both); (2) a new control card that repeats the unplugged runs with the child's error text saved (decided in R-PLAN or R-SYNTH, then R-BUILD, then the owner re-runs about 3 minutes); (3) R-SYNTH is due (Research lag 4); G001 cannot pass yet. Owner idea not carded: a driver sweep (Realtek, Microsoft, ASIO4ALL) for H004. Then DOC (lag 2). T031 keeps its own resume point. Attach the new zip (PROJECT_v046) and paste the one-line prompt plus override lines (without `mode:` START_HERE would RESUME T031 because Status is INTERRUPTED).
+
+(Earlier next-task text, done: OWNER run E006 and attach the pack.)
 
 (Earlier next-task text, done:) R-BUILD E006 first.
 R-BUILD for S001. Recommended order (owner time first): `mode: r-build` + `exp: E006` (owner runs it, about 5 minutes), then E007, then E004 and E005 (sandbox only, no owner time), then E008 (needs E007 analyzed). G001 needs E004, E005 and E006 before any measure counts. Attach this zip, paste the one-line prompt plus the override lines (without `mode:` START_HERE would RESUME T031 because Status is INTERRUPTED). T031 keeps its resume point (owner capture with the v039 diagnostic columns). Then DOC (lag 2).
