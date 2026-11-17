@@ -1,5 +1,11 @@
 # Change log (reconstructed from saved folders)
 
+## M16a
+
+Renamed Aux2Note, with write-up and figures. This is the version on GitHub as v0.1.
+
+[Details](versions/M16a.md)
+
 ## M15c
 
 Variant of M15: same code, with differences in documents or data
