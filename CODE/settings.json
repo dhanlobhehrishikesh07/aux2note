@@ -1,0 +1,13 @@
+{
+  "driver": "Windows WASAPI",
+  "exclusive": false,
+  "audio_defaults": 2,
+  "split": true,
+  "sample_rate": 48000,
+  "block_size": 160,
+  "record_offset_ms": 0.0,
+  "in_device": "Microphone Array (Intel\u00ae Smart Sound Technology for Digital Microphones)",
+  "out_device": "Speaker (2- Realtek(R) Audio)",
+  "calibration": null,
+  "ui_scale": 0.8
+}
