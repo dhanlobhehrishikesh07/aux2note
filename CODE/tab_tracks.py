@@ -341,7 +341,7 @@ class Tab(BaseTab):
     # ------------------------------------------------------------------ #
     # Public interface used by app.py
     # ------------------------------------------------------------------ #
-    def add_track_strip(self, track):
+    def add_track_strip(self, track, _defer_measure=False):
         self.empty_state_lbl.pack_forget()
         self.hint_frame.grid_remove()          # the quick-start hint is for the empty first run
         strip = TrackStrip(self.header_frame, self.tracks_frame, track, self.engine, self.view,
@@ -355,7 +355,8 @@ class Tab(BaseTab):
         self.track_strips[track.id] = strip
         self._bind_wheel_tree(strip.header)
         self._bind_wheel_tree(strip.waveform)
-        self._remeasure()
+        if not _defer_measure:
+            self._remeasure()
         return strip
 
     def remove_track_strip(self, track):
@@ -382,7 +383,7 @@ class Tab(BaseTab):
             strip.destroy()
         self.track_strips = {}
         for track in self.engine.tracks:
-            self.add_track_strip(track)
+            self.add_track_strip(track, _defer_measure=True)
         if not self.engine.tracks:
             self.empty_state_lbl.pack(pady=40)
         self._remeasure()
@@ -528,6 +529,8 @@ class Tab(BaseTab):
 
     # ---- tab contract ---------------------------------------------------- #
     def on_show(self):
+        sec = self.engine.playhead / float(self.engine.sample_rate)
+        self.set_playhead(sec)
         self.redraw_all()
         self.ruler.redraw()
 

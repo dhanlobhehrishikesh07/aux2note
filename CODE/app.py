@@ -841,6 +841,7 @@ class LiveLooperApp:
 
     def _on_track_changed(self):
         self.engine._recompute_loop_end()
+        self.engine.invalidate_lookahead()
         self.refresh_track_ui_states()
 
     def refresh_track_ui_states(self):
@@ -888,9 +889,11 @@ class LiveLooperApp:
     def tick_playhead(self):
         self.engine.housekeeping()
         sec = self.engine.playhead / float(self.engine.sample_rate)
-        self.tracks_tab.set_playhead(sec)
         self._set_time(sec)
-        self.tracks_tab.redraw_recording()
+        # Only redraw 100+ waveform playhead lines when the Tracks tab is visible
+        if self.current_tab_name() == "tracks":
+            self.tracks_tab.set_playhead(sec)
+            self.tracks_tab.redraw_recording()
         self._after("playhead", 60, self.tick_playhead)
 
     def _set_time(self, sec):

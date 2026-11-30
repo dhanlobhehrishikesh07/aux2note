@@ -219,6 +219,14 @@ class Tab(BaseTab):
             font=theme.font("UI_BOLD"),
         ).pack(side="left", padx=(0, 8))
 
+        self.mt_lookahead_var = tk.BooleanVar(value=True)
+        tk.Checkbutton(
+            bar, text="MT LOOKAHEAD", variable=self.mt_lookahead_var,
+            command=self._on_scene_change, bg=p["surface1"], activebackground=p["surface1"],
+            selectcolor=p["surface2"], fg="#00CFFF", activeforeground="#00CFFF",
+            font=theme.font("SMALL"),
+        ).pack(side="left", padx=(0, 8))
+
         tk.Label(bar, text="Output:", bg=p["surface1"], fg=p["muted"],
                  font=theme.font("SMALL")).pack(side="left")
         self.listen_var = tk.StringVar(value=sa.LISTENING_LABELS["headphones"])
@@ -521,6 +529,7 @@ class Tab(BaseTab):
         try:
             sc = self.engine.spatial_scene
             self.scene_en_var.set(bool(sc.enabled))
+            self.mt_lookahead_var.set(bool(getattr(self.engine, 'lookahead_enabled', True)))
             self.listen_var.set(sa.LISTENING_LABELS.get(sc.listening_mode, sa.LISTENING_LABELS["headphones"]))
             self.master_rot_var.set(round(sc.master_rotation_deg, 1))
             self.master_spin_var.set(round(sc.master_spin_rpm, 2))
@@ -555,6 +564,8 @@ class Tab(BaseTab):
             return
         sc = self.engine.spatial_scene
         sc.enabled = bool(self.scene_en_var.get())
+        self.engine.lookahead_enabled = bool(self.mt_lookahead_var.get())
+        self.engine.invalidate_lookahead()
         label = self.listen_var.get()
         for k, v in sa.LISTENING_LABELS.items():
             if v == label:
@@ -582,6 +593,7 @@ class Tab(BaseTab):
                 sp.mode = k
                 break
         sp.path_loop = bool(self.path_loop_var.get())
+        self.engine.invalidate_lookahead()
         self._refresh_track_list(force=True)
         self.redraw_stage()
 
@@ -600,7 +612,8 @@ class Tab(BaseTab):
             self.tr_en_var.set(True)
         if key == "manual_angle_deg":
             self.rot_wheel.set_angle(val)
-            self._maybe_record_current_point(t)
+            self.engine.invalidate_lookahead()
+        self._maybe_record_current_point(t)
         self.redraw_stage()
 
     def _on_wheel_rotate(self, deg):
@@ -617,6 +630,7 @@ class Tab(BaseTab):
             self._param_lbls["manual_angle_deg"].config(text=f"{deg:.2f}")
         finally:
             self._syncing_ui = False
+        self.engine.invalidate_lookahead()
         self._maybe_record_current_point(t)
         self.redraw_stage()
 
@@ -664,6 +678,7 @@ class Tab(BaseTab):
         t.spatial.mode = "recorded"
         t.spatial.manual_angle_deg = 0.0
         self._sync_inspector()
+        self.engine.invalidate_lookahead()
         self._refresh_track_list(force=True)
         self.redraw_stage()
 
@@ -675,6 +690,7 @@ class Tab(BaseTab):
         if t.spatial.mode == "recorded":
             t.spatial.mode = "static"
         self._sync_inspector()
+        self.engine.invalidate_lookahead()
         self._refresh_track_list(force=True)
         self.redraw_stage()
 
@@ -933,13 +949,14 @@ class Tab(BaseTab):
             if is_sel:
                 sel_info = (t, x, y, z, az, el, dist)
 
-            fl = proj(x, y, 0.0)
-            if fl:
-                c.create_line(fl[0], fl[1], sx, sy,
-                              fill=t.color if is_sel else "#2D3748",
-                              width=1, dash=(2, 3))
-                c.create_oval(fl[0] - 2.5, fl[1] - 2.5, fl[0] + 2.5, fl[1] + 2.5,
-                              fill="#334155", outline="")
+            if n_tracks <= 48 or is_sel or is_hov:
+                fl = proj(x, y, 0.0)
+                if fl:
+                    c.create_line(fl[0], fl[1], sx, sy,
+                                  fill=t.color if is_sel else "#2D3748",
+                                  width=1, dash=(2, 3))
+                    c.create_oval(fl[0] - 2.5, fl[1] - 2.5, fl[0] + 2.5, fl[1] + 2.5,
+                                  fill="#334155", outline="")
 
             peak = float(getattr(t, "peak", 0.0)) if self.engine.is_active else 0.0
             base_r = max(4.5, min(14.0, (0.22 if n_tracks <= 32 else 0.15) * scale))
@@ -968,7 +985,7 @@ class Tab(BaseTab):
                 )
 
         hud_lines = [
-            f"3D Stage: {n_3d_active}/{n_tracks} active 3D  |  Mode: {scene.listening_mode.upper()}  |  t = {t_sec:.2f} s"
+            f"3D Stage: {n_3d_active}/{n_tracks} active 3D  |  Mode: {scene.listening_mode.upper()}  |  t = {t_sec:.2f} s" + (f"  |  CB {self.engine.cpu_load() * 100:.0f}% / MT {self.engine.lookahead_cpu_load() * 100:.0f}%" if self.engine.lookahead_active else f"  |  CPU {self.engine.cpu_load() * 100:.0f}%")
         ]
         if sel_info is not None:
             t, x, y, z, az, el, dist = sel_info
@@ -988,7 +1005,8 @@ class Tab(BaseTab):
     def _start_anim(self):
         if self._anim_id is None:
             try:
-                self._anim_id = self.after(ANIM_MS, self._anim_tick)
+                ms = 50 if len(self.engine._tracks_view) > 60 else ANIM_MS
+                self._anim_id = self.after(ms, self._anim_tick)
             except tk.TclError:
                 self._anim_id = None
 
@@ -1011,6 +1029,7 @@ class Tab(BaseTab):
 
     def on_show(self):
         self._sync_scene_controls()
+        self.engine.invalidate_lookahead()
         self._refresh_track_list(force=True)
         self.redraw_stage()
         self._start_anim()

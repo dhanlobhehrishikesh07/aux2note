@@ -739,6 +739,18 @@ class EffectsChain:
                 for l in self.reverb.allpasses:
                     flush_small(l.buf)
 
+    def is_bypassed(self):
+        """Fast O(1) check: True when every stage is off/flat so dry tracks
+        skip the chain completely (essential for 100+ instrument mixes)."""
+        if (self.compressor.enabled or self.distortion.enabled
+                or self.delay.enabled or self.reverb.enabled):
+            return False
+        if self.eq.enabled:
+            for b in self.eq.bands:
+                if abs(b.gain_db) >= 0.001:
+                    return False
+        return True
+
     def process(self, x):
         x = self.eq.process(x)
         x = self.compressor.process(x)

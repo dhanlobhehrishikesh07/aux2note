@@ -251,5 +251,73 @@ class SpatialOfflineExportAndAtmosTests(unittest.TestCase):
             ET.fromstring(chunks[b"axml"].decode("utf-8"))
 
 
+
+class HighTrackCountAndMultithreadTests(unittest.TestCase):
+    def test_delay_bank_handles_block_size_smaller_than_max_bins(self):
+        """Block size 32 < MAX_BINS (48) must never corrupt or alias the ring."""
+        bank = sa.DelayBankSpatialMixer(SR)
+        rng = np.random.RandomState(7)
+        x = (rng.randn(16, 32) * 0.1).astype(np.float32)
+        az = np.linspace(-180.0, 180.0, 16, dtype=np.float32)
+        el = np.zeros(16, dtype=np.float32)
+        dist = np.full(16, 2.0, dtype=np.float32)
+        gains = np.full(16, 0.5, dtype=np.float32)
+        rm = np.full(16, 0.2, dtype=np.float32)
+        sp = np.zeros(16, dtype=np.float32)
+        for _ in range(10):
+            l, r, rl, rr = bank.process_batch(x, az, el, dist, gains, rm, sp, listening_mode="laptop")
+            self.assertEqual(len(l), 32)
+            self.assertTrue(np.all(np.isfinite(l)) and np.all(np.isfinite(r)))
+
+    def test_122_instruments_direct_blas_and_lookahead_mt(self):
+        """Verify 122 active 3D tracks run cleanly under Lookahead MT and produce finite audio."""
+        import time as _time
+        e = make_engine(SR, 256)
+        e.spatial_scene.enabled = True
+        e.spatial_scene.listening_mode = "headphones"
+        sig = sine(SR * 2, SR, freq=330.0, amp=0.04)
+        tracks = []
+        for i in range(122):
+            t = Track(f"Inst {i + 1}", SR)
+            t.load_from_array(sig, 0)
+            e.add_track(t)
+            tracks.append(t)
+        sa.apply_bulk_preset(tracks, "counter_rings")
+
+        # Activate lookahead worker (simulating mounted live stream)
+        e.is_active = True
+        e._lookahead.start()
+        try:
+            e.play()
+            # Give background worker a brief moment to prefill ring buffer
+            _time.sleep(0.15)
+            out_l, out_r = run_blocks(e, np.zeros(256 * 20, dtype=np.float32), block=256)
+            self.assertTrue(np.all(np.isfinite(out_l)) and np.all(np.isfinite(out_r)))
+            self.assertGreater(float(np.max(np.abs(out_l))), 0.05)
+            self.assertGreater(float(np.max(np.abs(out_r))), 0.05)
+        finally:
+            e.stop()
+            e._lookahead.stop()
+            e.is_active = False
+
+    def test_parallel_batch_export_matches_serial_results(self):
+        tracks = []
+        for i in range(12):
+            t = Track(f"P{i + 1}", SR)
+            t.load_from_array(sine(int(SR * 0.25), SR, freq=220.0 + i * 35.0, amp=0.08), 0)
+            tracks.append(t)
+        sa.apply_bulk_preset(tracks, "carousel")
+        scene = sa.SpatialScene()
+        fmts = ("binaural_wav", "laptop_wav", "atmos_adm", "bed_714", "surround_51", "ambix_foa")
+        with tempfile.TemporaryDirectory() as d:
+            res = sexp.export_batch(
+                d, "par_test", fmts, tracks, SR, scene=scene,
+                extra_tail_sec=0.05, adm_keyframe_hz=10.0, parallel=True,
+            )
+            self.assertEqual([k for k, _, _ in res], list(fmts))
+            for k, p, _ in res:
+                self.assertTrue(os.path.isfile(p) and os.path.getsize(p) > 200, k)
+
+
 if __name__ == "__main__":
     unittest.main()

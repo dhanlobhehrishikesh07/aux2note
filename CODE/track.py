@@ -192,6 +192,38 @@ class Track:
             out[dst_start:dst_end] = self.buffer[src_start:src_end]
         return out
 
+    def read_into(self, timeline_pos, dst):
+        """Zero-allocation gather into pre-allocated 1D float32 `dst`.
+        Returns True if the clip overlapped `[timeline_pos, timeline_pos + n)`,
+        False if completely silent/out-of-range (caller can skip DSP)."""
+        n = len(dst)
+        blen = len(self.buffer)
+        if blen == 0 or n == 0:
+            dst.fill(0.0)
+            return False
+        if self.loop_enabled:
+            rel = (timeline_pos - self.offset) % blen
+            if rel + n <= blen:
+                dst[:] = self.buffer[rel:rel + n]
+            else:
+                idx = (rel + np.arange(n)) % blen
+                dst[:] = self.buffer[idx]
+            return True
+        start = timeline_pos - self.offset
+        end = start + n
+        if end <= 0 or start >= blen:
+            dst.fill(0.0)
+            return False
+        if start >= 0 and end <= blen:
+            dst[:] = self.buffer[start:end]
+            return True
+        dst.fill(0.0)
+        src_start = max(start, 0)
+        src_end = min(end, blen)
+        dst_start = src_start - start
+        dst[dst_start:dst_start + (src_end - src_start)] = self.buffer[src_start:src_end]
+        return True
+
     # ------------------------------------------------------------------ #
     # Waveform peaks for drawing (min/max per pixel column)
     # ------------------------------------------------------------------ #

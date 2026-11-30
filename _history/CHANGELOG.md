@@ -1,5 +1,11 @@
 # Change log (reconstructed from saved folders)
 
+## M18a
+
+Faster playback for very large track counts: background lookahead and batched 3D mixing.
+
+[Details](versions/M18a.md)
+
 ## M17b
 
 Variant of M17: same code, with differences in documents or data

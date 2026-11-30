@@ -137,8 +137,12 @@ def format_status(engine, with_rtt=True):
     tel = engine.telemetry
     peak = max(engine.peak_l, engine.peak_r)
     rtt = f" | {rtt_text(engine)}" if with_rtt else ""
+    mt_txt = ""
+    if getattr(engine, "lookahead_active", False):
+        mt_pct = engine.lookahead_cpu_load() * 100.0
+        mt_txt = f" | 3D-MT {mt_pct:.0f}%"
     return (f"{short_mode(engine)}{rtt} | "
-            f"CPU {tel.cpu_load() * 100:.0f}% | xruns {tel.xruns} | peak {peak:.2f}")
+            f"CPU {tel.cpu_load() * 100:.0f}%{mt_txt} | xruns {tel.xruns} | peak {peak:.2f}")
 
 
 def load_color(load, peak):
