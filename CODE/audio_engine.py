@@ -22,6 +22,7 @@ from telemetry import Telemetry, short_mode
 import latency_core
 from split_stream import SplitStream
 from debug_log import TestSignal
+from spatial_audio import SpatialScene, SpatialPanner, SpatialRoomFX
 
 
 class AudioEngine:
@@ -49,6 +50,9 @@ class AudioEngine:
         # Pre-allocated callback scratch arrays (re-made only if `frames` changes)
         self._scratch_frames = 0
         self._mix_l = self._mix_r = self._in_buf = None
+        self._room_l = self._room_r = None
+        self.spatial_scene = SpatialScene()
+        self._spatial_room = SpatialRoomFX(sample_rate)
 
         # Transport state
         self.playhead = 0
@@ -172,6 +176,7 @@ class AudioEngine:
         self.master_fx_r = EffectsChain(rate)
         self.master_fx_l.from_dict(old)
         self.master_fx_r.from_dict(old)
+        self._spatial_room = SpatialRoomFX(rate)
 
     def open_stream(self, in_device, out_device, cfg=None):
         """Open the audio stream, walking the fallback ladder.
@@ -536,6 +541,8 @@ class AudioEngine:
         if frames != self._scratch_frames:
             self._mix_l = np.zeros(frames, dtype=np.float32)
             self._mix_r = np.zeros(frames, dtype=np.float32)
+            self._room_l = np.zeros(frames, dtype=np.float32)
+            self._room_r = np.zeros(frames, dtype=np.float32)
             self._in_buf = np.zeros(frames, dtype=np.float32)
             self._scratch_frames = frames
 
@@ -578,8 +585,12 @@ class AudioEngine:
 
         mix_l = self._mix_l
         mix_r = self._mix_r
+        room_l = self._room_l
+        room_r = self._room_r
         mix_l.fill(0.0)
         mix_r.fill(0.0)
+        room_l.fill(0.0)
+        room_r.fill(0.0)
 
         # One atomic read of an immutable tuple. No lock in the audio thread.
         tracks = self._tracks_view
@@ -597,6 +608,13 @@ class AudioEngine:
         pg = self._play_smooth.step(1.0 if self.is_playing else 0.0, frames)
         stopped = _scalar_float(pg) and pg == 0.0
 
+        scene = self.spatial_scene
+        scene_on = bool(scene.enabled)
+        t_mid = (pos + 0.5 * frames) / float(self.sample_rate)
+        mrot = scene.effective_rotation_deg(t_mid) if scene_on else 0.0
+        lmode = scene.listening_mode
+        used_3d = False
+
         # 1) Mix every already-existing, non-recording track first, so the
         #    "outline" loopback below can capture what's already playing.
         for t in tracks:
@@ -607,6 +625,9 @@ class AudioEngine:
                 if t.tail_samples_left > 0:          # drop stale effect state
                     t.tail_samples_left = 0
                     t.effects.reset_state()
+                sp_pan = getattr(t, "_spatial_panner", None)
+                if sp_pan is not None:
+                    sp_pan.reset()
                 continue
             samples = t.get_samples(pos, frames)
             if np.any(samples):
@@ -624,13 +645,44 @@ class AudioEngine:
                     samples = samples * _fade_out(frames)
                     t.effects.reset_state()
             active = (not t.mute) and (not any_solo or t.solo)
-            lg, rg = _track_gains(t, active, frames, self.sample_rate, pg)
-            if _scalar_float(lg) and lg == 0.0 and _scalar_float(rg) and rg == 0.0:
-                t.peak = 0.0
-                continue
-            t.peak = _abs_peak(samples) * t.gain   # T014: post-fader level, one float, no allocation
-            mix_l += samples * lg
-            mix_r += samples * rg
+            sp = getattr(t, "spatial", None)
+            if scene_on and sp is not None and sp.enabled:
+                mg_t = _track_mono_gain(t, active, frames, self.sample_rate, pg)
+                if _scalar_float(mg_t) and mg_t == 0.0:
+                    t.peak = 0.0
+                    continue
+                t.peak = _abs_peak(samples) * t.gain
+                panner = getattr(t, "_spatial_panner", None)
+                if panner is None or panner.sample_rate != float(self.sample_rate):
+                    panner = t._spatial_panner = SpatialPanner(self.sample_rate)
+                _, _, _, az, el, dist = sp.evaluate(t_mid, master_rot_deg=mrot)
+                scaled_sig = (samples * mg_t).astype(np.float32) if not (_scalar_float(mg_t) and mg_t == 1.0) else samples
+                tl, tr, rl, rr = panner.process(
+                    scaled_sig, az, el, dist,
+                    listening_mode=lmode,
+                    room_send=sp.room_send,
+                    spread=sp.spread,
+                )
+                mix_l += tl
+                mix_r += tr
+                room_l += rl
+                room_r += rr
+                used_3d = True
+            else:
+                lg, rg = _track_gains(t, active, frames, self.sample_rate, pg)
+                if _scalar_float(lg) and lg == 0.0 and _scalar_float(rg) and rg == 0.0:
+                    t.peak = 0.0
+                    continue
+                t.peak = _abs_peak(samples) * t.gain   # T014: post-fader level, one float, no allocation
+                mix_l += samples * lg
+                mix_r += samples * rg
+
+        if used_3d and scene.room_wet > 1e-4:
+            wl, wr = self._spatial_room.process(room_l, room_r, wet=scene.room_wet, room_size=scene.room_size)
+            mix_l += wl
+            mix_r += wr
+        elif stopped:
+            self._spatial_room.reset()
 
         # 2) "Outline" loopback: what's already playing gets folded into
         #    the material captured by any armed/recording track.
@@ -755,3 +807,15 @@ def _pan_gains(gain, pan):
     l_gain = gain * (1.0 - max(pan, 0.0))
     r_gain = gain * (1.0 + min(pan, 0.0))
     return l_gain, r_gain
+
+
+def _track_mono_gain(t, active, frames, sample_rate, pg):
+    """Smoothed mono track gain (volume + mute/solo + transport gate) for 3D tracks."""
+    sm = getattr(t, "_mono_smooth", None)
+    if sm is None:
+        sm = t._mono_smooth = ParamSmoother(sample_rate, 8.0)
+    target = float(t.gain) if active else 0.0
+    g = sm.step(target, frames)
+    if not (_scalar_float(pg) and pg == 1.0):
+        g = g * pg
+    return g

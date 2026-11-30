@@ -44,6 +44,7 @@ def save_project(path, engine):
             "input_monitor_enabled": engine.input_monitor_enabled,
             "record_with_output_enabled": engine.record_with_output_enabled,
             "monitor_gain": engine.monitor_gain,
+            "spatial_scene": engine.spatial_scene.to_dict() if hasattr(engine, "spatial_scene") else None,
             "tracks": [],
         }
         track_audio = []
@@ -91,6 +92,7 @@ def load_project(path, sample_rate_hint=48000):
         "input_monitor_enabled": data.get("input_monitor_enabled", False),
         "record_with_output_enabled": data.get("record_with_output_enabled", False),
         "monitor_gain": data.get("monitor_gain", 1.0),
+        "spatial_scene": data.get("spatial_scene"),
         "sample_rate": sr,
         # Phase 4b: old files have no "audio" section -> rate from the file,
         # block size left to the user's current setting ("present" False).
@@ -106,13 +108,23 @@ def load_project(path, sample_rate_hint=48000):
 # --------------------------------------------------------------------------- #
 # Offline mixdown rendering (does not touch the live realtime effect state)
 # --------------------------------------------------------------------------- #
-def render_mix(tracks, sample_rate, loop_count=1, master_gain=1.0, master_fx=None, extra_tail_sec=1.5):
+def render_mix(tracks, sample_rate, loop_count=1, master_gain=1.0, master_fx=None, extra_tail_sec=1.5,
+               spatial_scene=None, listening_mode=None):
     """`tracks` should be a stable snapshot (see AudioEngine.snapshot_tracks)
     taken by the caller, not a live reference to engine.tracks, since this
     runs on a background thread while the realtime thread may still be
     adding/removing tracks."""
     if not tracks:
         return np.zeros((sample_rate, 2), dtype=np.float32)
+
+    scene_enabled = True if spatial_scene is None else bool(spatial_scene.enabled)
+    if scene_enabled and any(getattr(t, "spatial", None) is not None and t.spatial.enabled for t in tracks):
+        from spatial_export import render_spatial_stereo
+        return render_spatial_stereo(
+            tracks, sample_rate, scene=spatial_scene, listening_mode=listening_mode,
+            loop_count=loop_count, master_gain=master_gain,
+            master_fx=master_fx, extra_tail_sec=extra_tail_sec,
+        )
 
     arrangement_len = max((t.end_offset for t in tracks), default=0)
     total_len = max(1, arrangement_len * max(1, loop_count) + int(extra_tail_sec * sample_rate))

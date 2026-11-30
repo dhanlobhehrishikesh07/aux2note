@@ -34,6 +34,8 @@ import debug_log
 import power_plan
 from debug_center import DebugCenter
 import project_io
+from spatial_audio import SpatialScene
+from spatial_export_dialog import SpatialExportDialog
 import tabs
 import ui_theme as theme
 from version import APP_NAME, APP_VERSION
@@ -218,8 +220,10 @@ class LiveLooperApp:
         filem.add_command(label="Quit", command=self.on_close)
         menubar.add_cascade(label="File", menu=filem)
         viewm = tk.Menu(menubar, **opts)
+        _tab_menu_labels = {"spatial": "3D Stage"}
         for i, name in enumerate(tabs.TAB_NAMES):
-            viewm.add_command(label=name.capitalize() + " tab", accelerator=f"Ctrl+{i + 1}",
+            lbl = _tab_menu_labels.get(name, name.capitalize())
+            viewm.add_command(label=lbl + " tab", accelerator=f"Ctrl+{i + 1}",
                               command=lambda n=name: self.select_tab(n))
         viewm.add_separator()
         viewm.add_command(label="Full screen", accelerator="F11", command=self.toggle_fullscreen)
@@ -869,7 +873,9 @@ class LiveLooperApp:
             if not messagebox.askyesno("New project", msg):
                 return
         self.engine.clear_all_tracks()
+        self.engine.spatial_scene = SpatialScene()
         self.rebuild_all_strips()
+        self._refresh_spatial_tab()
         self.current_project_path = None
         self.loop_var.set(False)
         self.play_btn.config(text="\u25B6 PLAY", style="Action.TButton")
@@ -1018,6 +1024,9 @@ class LiveLooperApp:
             self.engine.input_monitor_enabled = transport.get("input_monitor_enabled", False)
             self.engine.record_with_output_enabled = transport.get("record_with_output_enabled", False)
             self.engine.monitor_gain = transport.get("monitor_gain", 1.0)
+            self.engine.spatial_scene = SpatialScene()
+            if transport.get("spatial_scene"):
+                self.engine.spatial_scene.from_dict(transport["spatial_scene"])
             self.engine._recompute_loop_end()
 
         self.loop_var.set(self.engine.loop_enabled)
@@ -1025,36 +1034,30 @@ class LiveLooperApp:
         self.rec_output_var.set(self.engine.record_with_output_enabled)
         self.master_vol.set(self.engine.master_gain)
         self.rebuild_all_strips()
+        self._refresh_spatial_tab()
         self.current_project_path = path
         self.log(f"Project loaded: {path} ({len(tracks)} track(s)).", "SUCCESS")
 
     # ------------------------------------------------------------------ #
     # Export
     # ------------------------------------------------------------------ #
+    def _refresh_spatial_tab(self):
+        st = self.tab_widgets.get("spatial") if hasattr(self, "tab_widgets") else None
+        if st is not None and hasattr(st, "on_show"):
+            try:
+                st._sync_scene_controls()
+                st._refresh_track_list(force=True)
+                st.redraw_stage()
+            except Exception:
+                pass
+
     def export_mix(self):
         if self.export_in_progress:
             return
         if not self.engine.tracks:
             messagebox.showinfo("Nothing to export", "Add or record at least one track first.")
             return
-        path = filedialog.asksaveasfilename(
-            defaultextension=".mp3",
-            filetypes=[("MP3 Audio", "*.mp3"), ("WAV Audio", "*.wav")])
-        if not path:
-            return
-        self.export_in_progress = True
-        self.export_btn.config(state="disabled", text="RENDERING\u2026")
-        self.log("Rendering mixdown...", "SYS")
-        # Snapshot everything the render needs under the engine lock before
-        # handing off to the worker thread, so a track being added/removed
-        # or a recording committing mid-export can't race the renderer.
-        tracks_snapshot = self.engine.snapshot_tracks()
-        with self.engine.lock:
-            master_gain = self.engine.master_gain
-            master_fx_snapshot = self.engine.master_fx_l.clone()
-        threading.Thread(target=self._export_worker,
-                          args=(path, tracks_snapshot, master_gain, master_fx_snapshot),
-                          daemon=True).start()
+        SpatialExportDialog.open_for(self.root, self)
 
     def _export_worker(self, path, tracks_snapshot, master_gain, master_fx_snapshot):
         try:

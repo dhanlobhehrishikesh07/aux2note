@@ -62,7 +62,7 @@ class AppShellTests(unittest.TestCase):
     def test_notebook_tabs_in_order(self):
         nb = self.app.notebook
         titles = [nb.tab(t, "text").strip() for t in nb.tabs()]
-        self.assertEqual(titles, ["Tracks", "Mixer", "Audio", "Debug", "Lab"])
+        self.assertEqual(titles, ["Tracks", "Mixer", "Audio", "Debug", "Lab", "3D Stage"])
 
     def test_ctrl_1_to_4_select_tabs(self):
         for i, name in enumerate(("tracks", "mixer", "audio", "debug")):

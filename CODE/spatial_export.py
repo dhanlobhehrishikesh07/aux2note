@@ -1,0 +1,860 @@
+"""
+spatial_export.py
+Offline multi-format 3D spatial, surround, and Dolby Atmos ADM BWF renderer.
+
+Supported output formats (all rendered offline from a stable track snapshot
+without touching live playback DSP state):
+  * binaural_mp3  - Stereo 3D Binaural MP3 via lameenc (Headphones HRTF)
+  * binaural_wav  - 24-bit Stereo 3D Binaural WAV (Headphones HRTF)
+  * laptop_mp3    - Stereo Wide-3D MP3 via lameenc (Normal Laptop Speakers)
+  * laptop_wav    - 24-bit Stereo Wide-3D WAV (Normal Laptop Speakers)
+  * atmos_adm     - Dolby Atmos ADM BWF .wav (ITU-R BS.2076 bext + chna + axml
+                    with per-track 3D Cartesian motion keyframes, RF64-safe)
+  * bed_714       - 12-channel 7.1.4 Dolby Atmos Bed WAV (L R C LFE Ls Rs Lrs Rrs Ltf Rtf Ltr Rtr)
+  * surround_51   - 6-channel 5.1 Surround WAV (L R C LFE Ls Rs)
+  * ambix_foa     - 4-channel First-Order Ambisonics WAV (AmbiX ACN/SN3D: W Y Z X)
+"""
+
+import datetime
+import math
+import os
+import struct
+import xml.sax.saxutils as xml_escape
+
+import numpy as np
+from scipy.signal import lfilter
+
+from effects import soft_limit
+from spatial_audio import (
+    SpatialPanner,
+    SpatialRoomFX,
+    SpatialScene,
+    cartesian_to_adm,
+    clamp,
+    spherical_to_cartesian,
+)
+
+RENDER_BLOCK = 2048
+MAX_ADM_OBJECTS = 118        # Dolby Atmos standard limit (128 ch total minus 10 bed)
+RIFF_MAX_BYTES = 0xFFFFFF00  # Switch to RF64 above ~4 GB
+
+EXPORT_FORMATS = (
+    ("binaural_mp3", "3D Binaural MP3 (Headphones)", "_3D_headphones.mp3"),
+    ("binaural_wav", "3D Binaural WAV 24-bit (Headphones)", "_3D_headphones.wav"),
+    ("laptop_mp3", "3D Laptop-Speaker MP3 (Normal Laptop)", "_3D_laptop.mp3"),
+    ("laptop_wav", "3D Laptop-Speaker WAV 24-bit (Normal Laptop)", "_3D_laptop.wav"),
+    ("atmos_adm", "Dolby Atmos ADM BWF (.wav, Dynamic 3D Objects)", "_DolbyAtmos_ADM.wav"),
+    ("bed_714", "7.1.4 Surround Bed WAV (12-ch Atmos Bed)", "_7.1.4_AtmosBed.wav"),
+    ("surround_51", "5.1 Surround WAV (6-ch Home Theater)", "_5.1_Surround.wav"),
+    ("ambix_foa", "Ambisonics AmbiX FOA WAV (4-ch 360/VR)", "_Ambisonics_FOA.wav"),
+)
+
+FORMAT_MAP = {k: (label, suffix) for k, label, suffix in EXPORT_FORMATS}
+
+
+def _unit_vec(az_deg, el_deg):
+    x, y, z = spherical_to_cartesian(az_deg, el_deg, 1.0)
+    n = math.sqrt(x * x + y * y + z * z)
+    return (x / n, y / n, z / n)
+
+
+# SMPTE / ITU 7.1.4 order: L, R, C, LFE(index 3), Ls, Rs, Lrs, Rrs, Ltf, Rtf, Ltr, Rtr
+SPEAKERS_714 = (
+    (0, _unit_vec(-30.0, 0.0)),    # L
+    (1, _unit_vec(+30.0, 0.0)),    # R
+    (2, _unit_vec(0.0, 0.0)),      # C
+    (4, _unit_vec(-90.0, 0.0)),    # Ls
+    (5, _unit_vec(+90.0, 0.0)),    # Rs
+    (6, _unit_vec(-135.0, 0.0)),   # Lrs
+    (7, _unit_vec(+135.0, 0.0)),   # Rrs
+    (8, _unit_vec(-45.0, 45.0)),   # Ltf
+    (9, _unit_vec(+45.0, 45.0)),   # Rtf
+    (10, _unit_vec(-135.0, 45.0)), # Ltr
+    (11, _unit_vec(+135.0, 45.0)), # Rtr
+)
+
+# SMPTE 5.1 order: L, R, C, LFE(index 3), Ls, Rs
+SPEAKERS_51 = (
+    (0, _unit_vec(-30.0, 0.0)),    # L
+    (1, _unit_vec(+30.0, 0.0)),    # R
+    (2, _unit_vec(0.0, 0.0)),      # C
+    (4, _unit_vec(-110.0, 0.0)),   # Ls
+    (5, _unit_vec(+110.0, 0.0)),   # Rs
+)
+
+
+def compute_speaker_gains(x, y, z, layout, n_channels, spread=0.0, sharpness=4.5):
+    """Smooth 3D vector-base directional panning gains (energy-normalized) for
+    7.1.4 or 5.1 speaker layouts. Returns array of length `n_channels`."""
+    gains = np.zeros(n_channels, dtype=np.float32)
+    dist = math.sqrt(x * x + y * y + z * z)
+    if dist < 1e-6:
+        ux, uy, uz = 0.0, 1.0, 0.0
+    else:
+        ux, uy, uz = x / dist, y / dist, z / dist
+
+    d_att = 1.0 / (1.0 + 0.30 * max(0.0, dist - 0.9))
+    sp = clamp(float(spread), 0.0, 1.0)
+    p = max(1.0, sharpness * (1.0 - 0.72 * sp))
+
+    w_sum2 = 0.0
+    for ch, (sx, sy, sz) in layout:
+        dot = ux * sx + uy * sy + uz * sz
+        w = max(0.0, 0.5 * (dot + 1.0)) ** p
+        gains[ch] = w
+        w_sum2 += w * w
+
+    if w_sum2 > 1e-12:
+        inv = d_att / math.sqrt(w_sum2)
+        for ch, _ in layout:
+            gains[ch] *= inv
+    else:
+        gains[2] = d_att
+    return gains
+
+
+def ambix_foa_gains(x, y, z):
+    """First-Order Ambisonics (AmbiX ACN order, SN3D normalization): W, Y, Z, X."""
+    dist = math.sqrt(x * x + y * y + z * z)
+    if dist < 1e-6:
+        ux, uy, uz = 0.0, 1.0, 0.0
+    else:
+        ux, uy, uz = x / dist, y / dist, z / dist
+    d_att = 1.0 / (1.0 + 0.30 * max(0.0, dist - 0.9))
+    w = 0.70710678 * d_att
+    y_ambi = (-ux) * d_att   # AmbiX +Y is Left
+    z_ambi = uz * d_att      # AmbiX +Z is Up
+    x_ambi = uy * d_att      # AmbiX +X is Front
+    return w, y_ambi, z_ambi, x_ambi
+
+
+def _active_tracks(tracks):
+    any_solo = any(t.solo for t in tracks)
+    return [t for t in tracks if (not t.mute) and (not any_solo or t.solo)]
+
+
+def _arrangement_total(tracks, sample_rate, loop_count, extra_tail_sec):
+    arr_len = max((t.end_offset for t in tracks), default=0)
+    loops = max(1, int(loop_count))
+    total_len = max(1, arr_len * loops + int(float(extra_tail_sec) * sample_rate))
+    return arr_len, loops, total_len
+
+
+def _render_track_mono(track, chain, timeline_pos, n):
+    samples = track.get_samples(timeline_pos, n)
+    if np.any(samples):
+        samples = chain.process(samples)
+    return (samples * float(track.gain)).astype(np.float32)
+
+
+def _track_3d_pos(track, t_sec, scene):
+    sp = getattr(track, "spatial", None)
+    if sp is not None and sp.enabled and (scene is None or scene.enabled):
+        mrot = scene.effective_rotation_deg(t_sec) if scene is not None else 0.0
+        return sp.evaluate(t_sec, master_rot_deg=mrot)
+    az = clamp(float(getattr(track, "pan", 0.0)), -1.0, 1.0) * 60.0
+    x, y, z = spherical_to_cartesian(az, 0.0, 1.5)
+    return x, y, z, az, 0.0, 1.5
+
+
+def render_spatial_stereo(
+    tracks,
+    sample_rate,
+    scene=None,
+    listening_mode=None,
+    loop_count=1,
+    master_gain=1.0,
+    master_fx=None,
+    extra_tail_sec=1.5,
+    progress_cb=None,
+):
+    """Render all tracks offline into stereo float32 (N, 2) with full 3D motion."""
+    if not tracks:
+        return np.zeros((sample_rate, 2), dtype=np.float32)
+
+    sc = scene.clone() if scene is not None else SpatialScene()
+    lmode = listening_mode or sc.listening_mode
+    active = _active_tracks(tracks)
+    arr_len, loops, total_len = _arrangement_total(tracks, sample_rate, loop_count, extra_tail_sec)
+
+    chains = [t.effects.clone() for t in active]
+    panners = [SpatialPanner(sample_rate) for _ in active]
+    room_fx = SpatialRoomFX(sample_rate)
+    fx_l = master_fx.clone() if master_fx is not None else None
+    fx_r = master_fx.clone() if master_fx is not None else None
+
+    out_l = np.zeros(total_len, dtype=np.float32)
+    out_r = np.zeros(total_len, dtype=np.float32)
+    use_3d_any = sc.enabled and any(getattr(t, "spatial", None) and t.spatial.enabled for t in active)
+
+    pos = 0
+    while pos < total_len:
+        n = min(RENDER_BLOCK, total_len - pos)
+        block_l = np.zeros(n, dtype=np.float32)
+        block_r = np.zeros(n, dtype=np.float32)
+        room_l = np.zeros(n, dtype=np.float32)
+        room_r = np.zeros(n, dtype=np.float32)
+        t_mid = (pos + 0.5 * n) / float(sample_rate)
+
+        for loop_idx in range(loops):
+            timeline_pos = pos - loop_idx * arr_len
+            if arr_len > 0 and (timeline_pos + n <= 0 or timeline_pos >= arr_len):
+                continue
+            for t, chain, panner in zip(active, chains, panners):
+                mono = _render_track_mono(t, chain, timeline_pos, n)
+                if not np.any(mono):
+                    continue
+                sp = getattr(t, "spatial", None)
+                if sc.enabled and sp is not None and sp.enabled:
+                    _, _, _, az, el, dist = _track_3d_pos(t, t_mid, sc)
+                    tl, tr, rl, rr = panner.process(
+                        mono, az, el, dist,
+                        listening_mode=lmode,
+                        room_send=sp.room_send,
+                        spread=sp.spread,
+                    )
+                    block_l += tl
+                    block_r += tr
+                    room_l += rl
+                    room_r += rr
+                else:
+                    pan = clamp(t.pan, -1.0, 1.0)
+                    block_l += mono * (1.0 - max(pan, 0.0))
+                    block_r += mono * (1.0 + min(pan, 0.0))
+
+        if use_3d_any and sc.room_wet > 1e-4:
+            wl, wr = room_fx.process(room_l, room_r, wet=sc.room_wet, room_size=sc.room_size)
+            block_l += wl
+            block_r += wr
+
+        if fx_l is not None:
+            block_l = fx_l.process(block_l)
+            block_r = fx_r.process(block_r)
+
+        out_l[pos:pos + n] = block_l * float(master_gain)
+        out_r[pos:pos + n] = block_r * float(master_gain)
+        pos += n
+        if progress_cb is not None:
+            progress_cb(min(1.0, pos / float(total_len)))
+
+    out_l = soft_limit(out_l)
+    out_r = soft_limit(out_r)
+    return np.stack([out_l, out_r], axis=1)
+
+
+def render_surround_bed(
+    tracks,
+    sample_rate,
+    scene=None,
+    layout_name="7.1.4",
+    loop_count=1,
+    master_gain=1.0,
+    extra_tail_sec=1.5,
+    progress_cb=None,
+):
+    """Render offline 7.1.4 (12-ch) or 5.1 (6-ch) surround float32 array."""
+    if layout_name == "7.1.4":
+        layout = SPEAKERS_714
+        n_ch = 12
+    else:
+        layout = SPEAKERS_51
+        n_ch = 6
+
+    if not tracks:
+        return np.zeros((sample_rate, n_ch), dtype=np.float32)
+
+    sc = scene.clone() if scene is not None else SpatialScene()
+    active = _active_tracks(tracks)
+    arr_len, loops, total_len = _arrangement_total(tracks, sample_rate, loop_count, extra_tail_sec)
+    chains = [t.effects.clone() for t in active]
+    prev_gains = [None] * len(active)
+
+    a_lfe = float(math.exp(-2.0 * math.pi * 120.0 / float(sample_rate)))
+    lfe_z = 0.0
+
+    out = np.zeros((total_len, n_ch), dtype=np.float32)
+    pos = 0
+    while pos < total_len:
+        n = min(RENDER_BLOCK, total_len - pos)
+        block = np.zeros((n, n_ch), dtype=np.float32)
+        lfe_bus = np.zeros(n, dtype=np.float32)
+        t_mid = (pos + 0.5 * n) / float(sample_rate)
+        ramp = np.linspace(0.0, 1.0, n, dtype=np.float32)
+
+        for loop_idx in range(loops):
+            timeline_pos = pos - loop_idx * arr_len
+            if arr_len > 0 and (timeline_pos + n <= 0 or timeline_pos >= arr_len):
+                continue
+            for idx, (t, chain) in enumerate(zip(active, chains)):
+                mono = _render_track_mono(t, chain, timeline_pos, n)
+                if not np.any(mono):
+                    continue
+                x, y, z, _, _, _ = _track_3d_pos(t, t_mid, sc)
+                sp = getattr(t, "spatial", None)
+                spread = sp.spread if sp is not None else 0.0
+                g_new = compute_speaker_gains(x, y, z, layout, n_ch, spread=spread)
+                g_old = prev_gains[idx]
+                if g_old is None:
+                    g_old = g_new
+                prev_gains[idx] = g_new
+                for ch, _ in layout:
+                    g0, g1 = float(g_old[ch]), float(g_new[ch])
+                    if g0 > 1e-5 or g1 > 1e-5:
+                        if abs(g1 - g0) < 1e-5:
+                            block[:, ch] += mono * g1
+                        else:
+                            block[:, ch] += mono * (g0 + (g1 - g0) * ramp)
+                lfe_bus += mono * 0.18
+
+        if np.any(lfe_bus):
+            lfe_filt, zf = lfilter([1.0 - a_lfe], [1.0, -a_lfe], lfe_bus, zi=[lfe_z])
+            lfe_z = float(zf[0]) if abs(float(zf[0])) > 1e-30 else 0.0
+            block[:, 3] = lfe_filt.astype(np.float32)
+
+        out[pos:pos + n, :] = block * float(master_gain)
+        pos += n
+        if progress_cb is not None:
+            progress_cb(min(1.0, pos / float(total_len)))
+
+    for ch in range(n_ch):
+        out[:, ch] = soft_limit(out[:, ch])
+    return out
+
+
+def render_ambix_foa(
+    tracks,
+    sample_rate,
+    scene=None,
+    loop_count=1,
+    master_gain=1.0,
+    extra_tail_sec=1.5,
+    progress_cb=None,
+):
+    """Render 4-channel First-Order Ambisonics (AmbiX ACN/SN3D: W, Y, Z, X)."""
+    if not tracks:
+        return np.zeros((sample_rate, 4), dtype=np.float32)
+
+    sc = scene.clone() if scene is not None else SpatialScene()
+    active = _active_tracks(tracks)
+    arr_len, loops, total_len = _arrangement_total(tracks, sample_rate, loop_count, extra_tail_sec)
+    chains = [t.effects.clone() for t in active]
+    prev_g = [None] * len(active)
+
+    out = np.zeros((total_len, 4), dtype=np.float32)
+    pos = 0
+    while pos < total_len:
+        n = min(RENDER_BLOCK, total_len - pos)
+        block = np.zeros((n, 4), dtype=np.float32)
+        t_mid = (pos + 0.5 * n) / float(sample_rate)
+        ramp = np.linspace(0.0, 1.0, n, dtype=np.float32)
+
+        for loop_idx in range(loops):
+            timeline_pos = pos - loop_idx * arr_len
+            if arr_len > 0 and (timeline_pos + n <= 0 or timeline_pos >= arr_len):
+                continue
+            for idx, (t, chain) in enumerate(zip(active, chains)):
+                mono = _render_track_mono(t, chain, timeline_pos, n)
+                if not np.any(mono):
+                    continue
+                x, y, z, _, _, _ = _track_3d_pos(t, t_mid, sc)
+                g_new = ambix_foa_gains(x, y, z)
+                g_old = prev_g[idx] if prev_g[idx] is not None else g_new
+                prev_g[idx] = g_new
+                for ch in range(4):
+                    g0, g1 = g_old[ch], g_new[ch]
+                    if abs(g1 - g0) < 1e-5:
+                        block[:, ch] += mono * g1
+                    else:
+                        block[:, ch] += mono * (g0 + (g1 - g0) * ramp)
+
+        out[pos:pos + n, :] = block * float(master_gain)
+        pos += n
+        if progress_cb is not None:
+            progress_cb(min(1.0, pos / float(total_len)))
+
+    for ch in range(4):
+        out[:, ch] = soft_limit(out[:, ch])
+    return out
+
+
+# --------------------------------------------------------------------------- #
+# Low-level 24-bit PCM WAV / RF64 Writer (supports bext, chna, axml chunks)
+# --------------------------------------------------------------------------- #
+def _float_to_pcm24_bytes(audio_2d):
+    a = np.clip(np.asarray(audio_2d, dtype=np.float32), -1.0, 1.0)
+    if a.ndim == 1:
+        a = a[:, None]
+    i32 = np.rint(a * 8388607.0).astype("<i4")
+    raw4 = i32.view(np.uint8).reshape(-1, 4)
+    return np.ascontiguousarray(raw4[:, :3]).tobytes()
+
+
+def write_wav_pcm24(path, audio_2d, sample_rate, extra_chunks=None):
+    """Write a standard 24-bit PCM WAV (or RF64 WAV automatically if >4 GB)
+    with optional extra RIFF chunks (e.g. bext, chna, axml for Dolby Atmos ADM)."""
+    arr = np.asarray(audio_2d, dtype=np.float32)
+    if arr.ndim == 1:
+        arr = arr[:, None]
+    n_frames, n_ch = arr.shape
+    sr = int(sample_rate)
+    bytes_per_sample = 3
+    block_align = n_ch * bytes_per_sample
+    byte_rate = sr * block_align
+    data_size = n_frames * block_align
+
+    if n_ch <= 2:
+        fmt_payload = struct.pack(
+            "<HHIIHH",
+            1,                  # WAVE_FORMAT_PCM
+            n_ch,
+            sr,
+            byte_rate,
+            block_align,
+            24,
+        )
+    else:
+        subformat_pcm = b"\x01\x00\x00\x00\x00\x00\x10\x00\x80\x00\x00\xaa\x00\x38\x9b\x71"
+        ch_mask = 0x0000003F if n_ch == 6 else (0x0000063F if n_ch == 12 else 0)
+        fmt_payload = struct.pack(
+            "<HHIIHHHHI16s",
+            0xFFFE,
+            n_ch,
+            sr,
+            byte_rate,
+            block_align,
+            24,
+            22,
+            24,
+            ch_mask,
+            subformat_pcm,
+        )
+
+    chunks_before_data = []
+    chunks_after_data = []
+    if extra_chunks:
+        for cid, payload in extra_chunks:
+            if cid in (b"bext", b"chna"):
+                chunks_before_data.append((cid, payload))
+            else:
+                chunks_after_data.append((cid, payload))
+
+    def _chunk_len(payload):
+        return 8 + len(payload) + (len(payload) & 1)
+
+    total_body = (
+        4
+        + _chunk_len(fmt_payload)
+        + sum(_chunk_len(p) for _, p in chunks_before_data)
+        + 8 + data_size + (data_size & 1)
+        + sum(_chunk_len(p) for _, p in chunks_after_data)
+    )
+    use_rf64 = (total_body >= RIFF_MAX_BYTES) or (data_size >= RIFF_MAX_BYTES)
+    if use_rf64:
+        ds64_size = 28
+        total_body += 8 + ds64_size
+
+    def _write_chunk(fh, cid, payload):
+        fh.write(cid)
+        fh.write(struct.pack("<I", len(payload)))
+        fh.write(payload)
+        if len(payload) & 1:
+            fh.write(b"\x00")
+
+    with open(path, "wb") as fh:
+        if use_rf64:
+            fh.write(b"RF64")
+            fh.write(struct.pack("<I", 0xFFFFFFFF))
+            fh.write(b"WAVE")
+            ds64_payload = struct.pack("<QQQI", total_body, data_size, n_frames, 0)
+            _write_chunk(fh, b"ds64", ds64_payload)
+        else:
+            fh.write(b"RIFF")
+            fh.write(struct.pack("<I", total_body))
+            fh.write(b"WAVE")
+
+        for cid, payload in chunks_before_data:
+            _write_chunk(fh, cid, payload)
+
+        _write_chunk(fh, b"fmt ", fmt_payload)
+
+        fh.write(b"data")
+        fh.write(struct.pack("<I", 0xFFFFFFFF if use_rf64 else data_size))
+        chunk_frames = max(1, (4 * 1024 * 1024) // max(block_align, 1))
+        pos = 0
+        while pos < n_frames:
+            end = min(n_frames, pos + chunk_frames)
+            fh.write(_float_to_pcm24_bytes(arr[pos:end]))
+            pos = end
+        if data_size & 1:
+            fh.write(b"\x00")
+
+        for cid, payload in chunks_after_data:
+            _write_chunk(fh, cid, payload)
+
+
+# --------------------------------------------------------------------------- #
+# Dolby Atmos ADM BWF Builder (ITU-R BS.2076: bext + chna + axml)
+# --------------------------------------------------------------------------- #
+def _fmt_adm_time(sec):
+    sec = max(0.0, float(sec))
+    h = int(sec // 3600)
+    rem = sec - h * 3600
+    m = int(rem // 60)
+    s = rem - m * 60
+    return f"{h:02d}:{m:02d}:{s:08.5f}"
+
+
+def _build_bext_chunk(description="Live Looper Pro 3D Atmos ADM Master",
+                      originator="Live Looper Pro 2.0"):
+    """Build a 602-byte EBU Tech 3285 Broadcast Audio Extension (bext) chunk."""
+    now = datetime.datetime.now()
+    date_str = now.strftime("%Y-%m-%d").encode("ascii")
+    time_str = now.strftime("%H:%M:%S").encode("ascii")
+
+    def _pad(s, length):
+        b = s.encode("ascii", "replace")[:length]
+        return b + b"\x00" * (length - len(b))
+
+    return struct.pack(
+        "<256s32s32s10s8sQH64s5H180s",
+        _pad(description, 256),
+        _pad(originator, 32),
+        _pad("LLP3D_ADM_0001", 32),
+        date_str,
+        time_str,
+        0,              # TimeReference (uint64)
+        1,              # Version (uint16)
+        b"\x00" * 64,   # UMID
+        0, 0, 0, 0, 0,  # Loudness values (5x uint16)
+        b"\x00" * 180,  # Reserved
+    )
+
+
+def _build_chna_chunk(n_objects):
+    """Build ITU-R BS.2076 chna chunk mapping each WAV channel (1..N) to its
+    audioTrackUID, audioTrackFormatID, and audioPackFormatID."""
+    header = struct.pack("<HH", n_objects, n_objects)
+    entries = []
+    for idx in range(1, n_objects + 1):
+        uid = f"ATU_{idx:08x}".encode("ascii")
+        tf_id = f"AT_0003{idx:04x}_01".encode("ascii")
+        pf_id = f"AP_0003{idx:04x}".encode("ascii")
+        entries.append(struct.pack("<H12s14s11sx", idx, uid, tf_id, pf_id))
+    return header + b"".join(entries)
+
+
+def _build_axml_chunk(tracks_used, scene, total_sec, keyframe_hz=15.0,
+                      programme_name="Live Looper Pro 3D Mix"):
+    """Generate ITU-R BS.2076 ADM XML with dynamic Cartesian 3D motion blocks
+    for every track object."""
+    n_obj = len(tracks_used)
+    step = 1.0 / clamp(float(keyframe_hz), 1.0, 60.0)
+    dur_str = _fmt_adm_time(total_sec)
+    stage_r = scene.stage_radius if scene is not None else 5.0
+
+    lines = [
+        '<?xml version="1.0" encoding="UTF-8"?>',
+        '<ebuCoreMain xmlns:dc="http://purl.org/dc/elements/1.1/" '
+        'xmlns="urn:ebu:metadata-schema:ebuCore_2016">',
+        '  <coreMetadata>',
+        '    <format>',
+        '      <audioFormatExtended version="ITU-R_BS.2076-2">',
+        f'        <audioProgramme audioProgrammeID="APR_1001" '
+        f'audioProgrammeName="{xml_escape.escape(programme_name)}" '
+        f'start="00:00:00.00000" end="{dur_str}">',
+        '          <audioContentIDRef>ACO_1001</audioContentIDRef>',
+        '        </audioProgramme>',
+        '        <audioContent audioContentID="ACO_1001" audioContentName="3D Objects">',
+    ]
+    for idx in range(1, n_obj + 1):
+        lines.append(f'          <audioObjectIDRef>AO_{0x1000 + idx:04x}</audioObjectIDRef>')
+    lines.append('        </audioContent>')
+
+    for idx, t in enumerate(tracks_used, 1):
+        safe_name = xml_escape.escape(str(t.name or f"Track {idx}"))
+        lines.append(
+            f'        <audioObject audioObjectID="AO_{0x1000 + idx:04x}" '
+            f'audioObjectName="{safe_name}" start="00:00:00.00000" duration="{dur_str}">'
+        )
+        lines.append(f'          <audioPackFormatIDRef>AP_0003{idx:04x}</audioPackFormatIDRef>')
+        lines.append(f'          <audioTrackUIDRef>ATU_{idx:08x}</audioTrackUIDRef>')
+        lines.append('        </audioObject>')
+
+    for idx, t in enumerate(tracks_used, 1):
+        safe_name = xml_escape.escape(str(t.name or f"Track {idx}"))
+        lines.append(
+            f'        <audioPackFormat audioPackFormatID="AP_0003{idx:04x}" '
+            f'audioPackFormatName="{safe_name}" typeLabel="0003" typeDefinition="Objects">'
+        )
+        lines.append(f'          <audioChannelFormatIDRef>AC_0003{idx:04x}</audioChannelFormatIDRef>')
+        lines.append('        </audioPackFormat>')
+
+    for idx, t in enumerate(tracks_used, 1):
+        safe_name = xml_escape.escape(str(t.name or f"Track {idx}"))
+        sp = getattr(t, "spatial", None)
+        is_moving = (
+            sp is not None
+            and sp.enabled
+            and (
+                sp.mode != "static"
+                or (scene is not None and abs(scene.master_spin_rpm) > 1e-4)
+            )
+        )
+        lines.append(
+            f'        <audioChannelFormat audioChannelFormatID="AC_0003{idx:04x}" '
+            f'audioChannelFormatName="{safe_name}" typeLabel="0003" typeDefinition="Objects">'
+        )
+        if not is_moving:
+            x, y, z, _, _, _ = _track_3d_pos(t, 0.0, scene)
+            ax, ay, az = cartesian_to_adm(x, y, z, stage_r)
+            lines.append(
+                f'          <audioBlockFormat audioBlockFormatID="AB_0003{idx:04x}_00000001" '
+                f'rtime="00:00:00.00000" duration="{dur_str}">'
+            )
+            lines.append('            <cartesian>1</cartesian>')
+            lines.append(f'            <position coordinate="X">{ax:.4f}</position>')
+            lines.append(f'            <position coordinate="Y">{ay:.4f}</position>')
+            lines.append(f'            <position coordinate="Z">{az:.4f}</position>')
+            lines.append('          </audioBlockFormat>')
+        else:
+            t_cur = 0.0
+            blk_idx = 1
+            while t_cur < total_sec - 1e-5:
+                t_next = min(total_sec, t_cur + step)
+                dt = max(t_next - t_cur, 1e-5)
+                x, y, z, _, _, _ = _track_3d_pos(t, t_cur + 0.5 * dt, scene)
+                ax, ay, az = cartesian_to_adm(x, y, z, stage_r)
+                lines.append(
+                    f'          <audioBlockFormat audioBlockFormatID="AB_0003{idx:04x}_{blk_idx:08x}" '
+                    f'rtime="{_fmt_adm_time(t_cur)}" duration="{_fmt_adm_time(dt)}">'
+                )
+                lines.append('            <cartesian>1</cartesian>')
+                lines.append(f'            <position coordinate="X">{ax:.4f}</position>')
+                lines.append(f'            <position coordinate="Y">{ay:.4f}</position>')
+                lines.append(f'            <position coordinate="Z">{az:.4f}</position>')
+                lines.append('          </audioBlockFormat>')
+                t_cur = t_next
+                blk_idx += 1
+        lines.append('        </audioChannelFormat>')
+
+    for idx, t in enumerate(tracks_used, 1):
+        safe_name = xml_escape.escape(str(t.name or f"Track {idx}"))
+        lines.append(
+            f'        <audioStreamFormat audioStreamFormatID="AS_0003{idx:04x}" '
+            f'audioStreamFormatName="{safe_name}" formatLabel="0001" formatDefinition="PCM">'
+        )
+        lines.append(f'          <audioChannelFormatIDRef>AC_0003{idx:04x}</audioChannelFormatIDRef>')
+        lines.append(f'          <audioTrackFormatIDRef>AT_0003{idx:04x}_01</audioTrackFormatIDRef>')
+        lines.append('        </audioStreamFormat>')
+
+        lines.append(
+            f'        <audioTrackFormat audioTrackFormatID="AT_0003{idx:04x}_01" '
+            f'audioTrackFormatName="{safe_name}" formatLabel="0001" formatDefinition="PCM">'
+        )
+        lines.append(f'          <audioStreamFormatIDRef>AS_0003{idx:04x}</audioStreamFormatIDRef>')
+        lines.append('        </audioTrackFormat>')
+
+        lines.append(
+            f'        <audioTrackUID UID="ATU_{idx:08x}" sampleRate="48000" bitDepth="24">'
+        )
+        lines.append(f'          <audioTrackFormatIDRef>AT_0003{idx:04x}_01</audioTrackFormatIDRef>')
+        lines.append(f'          <audioPackFormatIDRef>AP_0003{idx:04x}</audioPackFormatIDRef>')
+        lines.append('        </audioTrackUID>')
+
+    lines += [
+        '      </audioFormatExtended>',
+        '    </format>',
+        '  </coreMetadata>',
+        '</ebuCoreMain>',
+        '',
+    ]
+    return "\n".join(lines).encode("utf-8")
+
+
+def export_atmos_adm_bwf(
+    path,
+    tracks,
+    sample_rate,
+    scene=None,
+    loop_count=1,
+    master_gain=1.0,
+    extra_tail_sec=1.5,
+    keyframe_hz=15.0,
+    programme_name="Live Looper Pro 3D Mix",
+    progress_cb=None,
+):
+    """Render an ITU-R BS.2076 Dolby Atmos ADM BWF (.wav) file with one discrete
+    mono object channel per active track (up to 118 objects) and full time-stamped
+    3D Cartesian trajectory metadata."""
+    sc = scene.clone() if scene is not None else SpatialScene()
+    active = _active_tracks(tracks)
+    if not active:
+        arr = np.zeros((sample_rate, 1), dtype=np.float32)
+        write_wav_pcm24(path, arr, sample_rate)
+        return path
+
+    objects = active[:MAX_ADM_OBJECTS]
+    overflow = active[MAX_ADM_OBJECTS:]
+    n_obj = len(objects)
+    arr_len, loops, total_len = _arrangement_total(tracks, sample_rate, loop_count, extra_tail_sec)
+    total_sec = total_len / float(sample_rate)
+
+    chains_obj = [t.effects.clone() for t in objects]
+    chains_ov = [t.effects.clone() for t in overflow]
+
+    audio = np.zeros((total_len, n_obj), dtype=np.float32)
+    pos = 0
+    while pos < total_len:
+        n = min(RENDER_BLOCK, total_len - pos)
+        for loop_idx in range(loops):
+            timeline_pos = pos - loop_idx * arr_len
+            if arr_len > 0 and (timeline_pos + n <= 0 or timeline_pos >= arr_len):
+                continue
+            for i, (t, chain) in enumerate(zip(objects, chains_obj)):
+                mono = _render_track_mono(t, chain, timeline_pos, n)
+                if np.any(mono):
+                    audio[pos:pos + n, i] += mono * float(master_gain)
+            for t, chain in zip(overflow, chains_ov):
+                mono = _render_track_mono(t, chain, timeline_pos, n)
+                if np.any(mono):
+                    audio[pos:pos + n, n_obj - 1] += mono * float(master_gain)
+        pos += n
+        if progress_cb is not None:
+            progress_cb(min(0.85, 0.85 * pos / float(total_len)))
+
+    for ch in range(n_obj):
+        audio[:, ch] = soft_limit(audio[:, ch])
+
+    bext = _build_bext_chunk(description=f"{programme_name} ({n_obj} 3D objects)")
+    chna = _build_chna_chunk(n_obj)
+    axml = _build_axml_chunk(objects, sc, total_sec, keyframe_hz=keyframe_hz,
+                             programme_name=programme_name)
+    if int(sample_rate) != 48000:
+        axml = axml.replace(b'sampleRate="48000"', f'sampleRate="{int(sample_rate)}"'.encode("ascii"))
+
+    write_wav_pcm24(
+        path,
+        audio,
+        sample_rate,
+        extra_chunks=[(b"bext", bext), (b"chna", chna), (b"axml", axml)],
+    )
+    if progress_cb is not None:
+        progress_cb(1.0)
+    return path
+
+
+def export_stereo_mp3(path, stereo_float, sample_rate, bitrate=320):
+    import lameenc
+
+    pcm = np.clip(np.asarray(stereo_float, dtype=np.float32), -1.0, 1.0)
+    pcm16 = (pcm * 32767.0).astype(np.int16)
+
+    encoder = lameenc.Encoder()
+    encoder.set_bit_rate(int(bitrate))
+    encoder.set_in_sample_rate(int(sample_rate))
+    encoder.set_channels(2)
+    encoder.set_quality(2)
+
+    mp3_data = encoder.encode(pcm16.tobytes())
+    mp3_data += encoder.flush()
+
+    with open(path, "wb") as f:
+        f.write(mp3_data)
+    return path
+
+
+def export_batch(
+    out_dir,
+    base_name,
+    formats,
+    tracks,
+    sample_rate,
+    scene=None,
+    loop_count=1,
+    master_gain=1.0,
+    master_fx=None,
+    extra_tail_sec=1.5,
+    mp3_bitrate=320,
+    adm_keyframe_hz=15.0,
+    progress_cb=None,
+):
+    """Render all requested `formats` into `out_dir/<base_name><suffix>`.
+    Avoids rendering the same stereo mode twice if both WAV and MP3 are checked.
+    Returns list of (format_key, output_path, warning_or_None)."""
+    os.makedirs(out_dir, exist_ok=True)
+    fmts = list(formats)
+    if not fmts:
+        return []
+
+    results = []
+    cached_stereo = {}
+    total_steps = len(fmts)
+
+    def _step_prog(step_idx, frac, label):
+        if progress_cb is not None:
+            overall = (step_idx + clamp(frac, 0.0, 1.0)) / float(max(total_steps, 1))
+            progress_cb(overall, label)
+
+    for i, key in enumerate(fmts):
+        if key not in FORMAT_MAP:
+            continue
+        label, suffix = FORMAT_MAP[key]
+        out_path = os.path.join(out_dir, base_name + suffix)
+        _step_prog(i, 0.0, f"Rendering {label}...")
+
+        if key in ("binaural_wav", "binaural_mp3", "laptop_wav", "laptop_mp3"):
+            lmode = "headphones" if key.startswith("binaural") else "laptop"
+            if lmode not in cached_stereo:
+                cached_stereo[lmode] = render_spatial_stereo(
+                    tracks, sample_rate, scene=scene, listening_mode=lmode,
+                    loop_count=loop_count, master_gain=master_gain,
+                    master_fx=master_fx, extra_tail_sec=extra_tail_sec,
+                    progress_cb=lambda f, idx=i, lb=label: _step_prog(idx, f * 0.9, f"Rendering {lb}..."),
+                )
+            stereo = cached_stereo[lmode]
+            if key.endswith("_mp3"):
+                try:
+                    export_stereo_mp3(out_path, stereo, sample_rate, bitrate=mp3_bitrate)
+                    results.append((key, out_path, None))
+                except ImportError:
+                    fallback = os.path.splitext(out_path)[0] + ".wav"
+                    write_wav_pcm24(fallback, stereo, sample_rate)
+                    results.append((key, fallback, "lameenc not installed — wrote WAV instead"))
+            else:
+                write_wav_pcm24(out_path, stereo, sample_rate)
+                results.append((key, out_path, None))
+
+        elif key == "atmos_adm":
+            export_atmos_adm_bwf(
+                out_path, tracks, sample_rate, scene=scene,
+                loop_count=loop_count, master_gain=master_gain,
+                extra_tail_sec=extra_tail_sec, keyframe_hz=adm_keyframe_hz,
+                programme_name=base_name,
+                progress_cb=lambda f, idx=i, lb=label: _step_prog(idx, f, f"Rendering {lb}..."),
+            )
+            results.append((key, out_path, None))
+
+        elif key in ("bed_714", "surround_51"):
+            lname = "7.1.4" if key == "bed_714" else "5.1"
+            multi = render_surround_bed(
+                tracks, sample_rate, scene=scene, layout_name=lname,
+                loop_count=loop_count, master_gain=master_gain,
+                extra_tail_sec=extra_tail_sec,
+                progress_cb=lambda f, idx=i, lb=label: _step_prog(idx, f * 0.9, f"Rendering {lb}..."),
+            )
+            write_wav_pcm24(out_path, multi, sample_rate)
+            results.append((key, out_path, None))
+
+        elif key == "ambix_foa":
+            foa = render_ambix_foa(
+                tracks, sample_rate, scene=scene,
+                loop_count=loop_count, master_gain=master_gain,
+                extra_tail_sec=extra_tail_sec,
+                progress_cb=lambda f, idx=i, lb=label: _step_prog(idx, f * 0.9, f"Rendering {lb}..."),
+            )
+            write_wav_pcm24(out_path, foa, sample_rate)
+            results.append((key, out_path, None))
+
+        _step_prog(i, 1.0, f"Finished {label}")
+
+    return results

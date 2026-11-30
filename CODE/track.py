@@ -12,6 +12,7 @@ import uuid
 import numpy as np
 
 from effects import EffectsChain
+from spatial_audio import SpatialConfig
 
 TRACK_COLORS = ["#00FF66", "#00CFFF", "#FF9900", "#FF3388", "#B266FF", "#FFEE33", "#33FFDD"]
 
@@ -40,6 +41,8 @@ class Track:
         Track._color_cycle += 1
 
         self.effects = EffectsChain(sample_rate)
+        self.spatial = SpatialConfig()
+        self._spatial_panner = None
 
         self._rec_buf = np.zeros(0, dtype=np.float32)   # pre-allocated take buffer
         self._rec_pos = 0
@@ -228,6 +231,7 @@ class Track:
             "loop_enabled": self.loop_enabled,
             "color": self.color,
             "effects": self.effects.to_dict(),
+            "spatial": self.spatial.to_dict(),
         }
 
     def load_meta_dict(self, d):
@@ -242,6 +246,8 @@ class Track:
         self.color = d.get("color", self.color)
         if "effects" in d:
             self.effects.from_dict(d["effects"])
+        if "spatial" in d:
+            self.spatial.from_dict(d["spatial"])
 
 
 def _resample_linear(data, src_sr, dst_sr):

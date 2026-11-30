@@ -26,7 +26,7 @@ import ui_theme as theme
 from scroll_frame import ScrollableFrame, bind_wheel
 from waveform_widget import TimelineView, TimelineRuler, TrackStrip, CONTROL_COL_WIDTH
 
-TAB_NAMES = ("tracks", "mixer", "audio", "debug", "lab")
+TAB_NAMES = ("tracks", "mixer", "audio", "debug", "lab", "spatial")
 TIMELINE_WIDTH_PX = 3000
 
 
@@ -316,8 +316,17 @@ class LabTab(BaseTab):
         ttk.Label(self, text="Lab tab not available.").grid(row=0, column=0, padx=16, pady=16)
 
 
+class SpatialTab(BaseTab):
+    """Placeholder used only if tab_spatial.py cannot be imported."""
+    title = "3D Stage"
+
+    def __init__(self, parent, app):
+        super().__init__(parent, app)
+        ttk.Label(self, text="3D Stage tab not available.").grid(row=0, column=0, padx=16, pady=16)
+
+
 _DEFAULTS = {"tracks": TracksTab, "mixer": MixerTab, "audio": AudioTab, "debug": DebugTab,
-             "lab": LabTab}
+             "lab": LabTab, "spatial": SpatialTab}
 
 
 def load_tab(name, parent, app):

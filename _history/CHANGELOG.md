@@ -1,5 +1,11 @@
 # Change log (reconstructed from saved folders)
 
+## M17a
+
+3D spatial audio tab, renderer and 3D export.
+
+[Details](versions/M17a.md)
+
 ## M16b
 
 Variant of M16: same code, with differences in documents or data
