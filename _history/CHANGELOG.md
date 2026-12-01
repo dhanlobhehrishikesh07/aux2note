@@ -1,5 +1,11 @@
 # Change log (reconstructed from saved folders)
 
+## M23a
+
+Phase 8: head tracking, sweet-spot map, third-order ambisonics and experimental wave field synthesis.
+
+[Details](versions/M23a.md)
+
 ## M22b
 
 Variant of M22: same code, with differences in documents or data

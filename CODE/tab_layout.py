@@ -31,6 +31,7 @@ import spatial_panner as sp_pan
 import spatial_binaural as sp_bin
 import spatial_room as sp_rm
 import spatial_calibration as sp_cal
+import spatial_head_tracking as sp_ht
 from spatial_scene import SpeakerSpec, SpatialSceneV2
 from scroll_frame import ScrollableFrame, bind_wheel
 from tabs import BaseTab
@@ -467,6 +468,13 @@ class Tab(BaseTab):
             "bass_mgmt_enabled",
             "xover_hz",
             "lfe_gain_db",
+            "head_tracking",
+            "head_smooth_hz",
+            "head_smooth_mode",
+            "head_osc_port",
+            "listener_control_hz",
+            "hoa_internal_enabled",
+            "wfs_enabled",
         )
         for key in reg_keys:
             spec = sp_reg.PARAM_BY_KEY[key]
@@ -523,6 +531,16 @@ class Tab(BaseTab):
         self.diag_lbl = tk.Label(insp, text="", bg=p["surface1"], fg="#C9F7D6", font=theme.font("MONO"),
                                  justify="left", anchor="w", padx=6, pady=5)
         self.diag_lbl.grid(row=r, column=0, columnspan=2, sticky="ew", padx=6, pady=4)
+        r += 1
+        self.diag_map_mode_var = tk.StringVar(value="sphere")
+        m_row = tk.Frame(insp, bg=p["bg"])
+        m_row.grid(row=r, column=0, columnspan=2, sticky="ew", padx=6, pady=(2, 2))
+        for m_lbl, m_val in (("Sphere r_E Map", "sphere"), ("Sweet-Spot XY Map", "sweet_spot")):
+            tk.Radiobutton(
+                m_row, text=m_lbl, variable=self.diag_map_mode_var, value=m_val,
+                command=self._update_diagnostics, bg=p["bg"], activebackground=p["bg"],
+                selectcolor=p["surface2"], fg=p["accent"], font=theme.font("SMALL"),
+            ).pack(side="left", padx=(0, 8))
         r += 1
         self.cov_canvas = tk.Canvas(insp, width=theme.scaled(248), height=theme.scaled(118),
                                     bg="#090D14", highlightthickness=1, highlightbackground=p["border"])
@@ -831,6 +849,29 @@ class Tab(BaseTab):
         c.delete("all")
         w = max(int(c.winfo_width()), theme.scaled(248))
         h = max(int(c.winfo_height()), theme.scaled(118))
+        if getattr(self, "diag_map_mode_var", None) is not None and self.diag_map_mode_var.get() == "sweet_spot":
+            smap = sp_ht.compute_sweet_spot_map(eng.speakers, params=eng.params, extent_m=1.5, n_grid=13, n_test_sources=8)
+            ny, nx = smap.r_e_err_deg.shape
+            cw = w / float(nx)
+            ch = h / float(ny)
+            for iy in range(ny):
+                y0 = (ny - 1 - iy) * ch
+                for ix in range(nx):
+                    x0 = ix * cw
+                    col = self._err_to_hex(float(smap.r_e_err_deg[iy, ix]))
+                    c.create_rectangle(x0, y0, x0 + cw + 0.5, y0 + ch + 0.5, fill=col, outline="")
+            c.create_line(0, h * 0.5, w, h * 0.5, fill="#1E293B", dash=(2, 3))
+            c.create_line(w * 0.5, 0, w * 0.5, h, fill="#1E293B", dash=(2, 3))
+            lx = sm.clamp((eng.listener.x + 1.5) / 3.0, 0.0, 1.0) * w
+            ly = sm.clamp((1.5 - eng.listener.y) / 3.0, 0.0, 1.0) * h
+            c.create_oval(lx - 4, ly - 4, lx + 4, ly + 4, outline="#00FFFF", width=2)
+            self.cov_stats_lbl.config(
+                text=(
+                    f"Sweet-spot XY (±1.5m): center {smap.center_err_deg:.1f}° | "
+                    f"min {smap.min_err_deg:.1f}° | <10°: {smap.pct_under_10_deg:.0f}%"
+                )
+            )
+            return
         n_az, n_el = 24, 13
         cmap = sp_pan.compute_layout_coverage_map(eng, n_az=n_az, n_el=n_el)
         cw = w / float(n_az)

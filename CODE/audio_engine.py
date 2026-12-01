@@ -27,6 +27,7 @@ from spatial_scene import SpatialSceneV2 as SpatialScene
 from spatial_propagation import PropagationProcessor
 from spatial_source import SourcePhysicsProcessor
 from spatial_room import VirtualRoomProcessor
+from spatial_head_tracking import HeadTrackerSmoother, world_to_head_frame
 from spatial_binaural import BatchedBinauralConvolver, CrosstalkCanceller, design_xtc_filters
 
 
@@ -59,6 +60,7 @@ class AudioEngine:
         self.spatial_scene = SpatialScene()
         self._spatial_room = SpatialRoomFX(sample_rate)
         self._v3_room = VirtualRoomProcessor(sample_rate)
+        self.head_tracker = HeadTrackerSmoother()
         self._spatial_bank = DelayBankSpatialMixer(sample_rate)
         self._sofa_conv = None
         self._xtc_proc = None
@@ -194,6 +196,7 @@ class AudioEngine:
         self.master_fx_r.from_dict(old)
         self._spatial_room = SpatialRoomFX(rate)
         self._v3_room = VirtualRoomProcessor(rate)
+        self.head_tracker = HeadTrackerSmoother()
         self._spatial_bank = DelayBankSpatialMixer(rate)
         self._sofa_conv = None
         self._xtc_proc = None
@@ -775,6 +778,19 @@ class AudioEngine:
         sr = float(self.sample_rate)
         t_mid = (pos + 0.5 * frames) / sr
         mrot = scene.effective_rotation_deg(t_mid) if scene_on else 0.0
+        ht_active = (
+            scene_on
+            and hasattr(scene, "params")
+            and scene.params["panner"] != "legacy"
+            and scene.params["head_tracking"] != "off"
+        )
+        if ht_active:
+            if scene.params["head_tracking"] == "manual" and hasattr(scene, "listener"):
+                self.head_tracker.set_target_quat(scene.listener.orientation)
+                self.head_tracker.set_target_pos(scene.listener.position)
+            q_head_cur, pos_head_cur = self.head_tracker.step(frames / sr, scene.params)
+        else:
+            q_head_cur, pos_head_cur = None, None
         lmode = scene.listening_mode
         bank = spatial_bank or self._spatial_bank
         room_fx = spatial_room or self._spatial_room
@@ -832,6 +848,9 @@ class AudioEngine:
                     row *= mg_t
                     g_scalar = 1.0
                 tx, ty, tz, az, el, dist = sp.evaluate(t_mid, master_rot_deg=mrot)
+                if ht_active and q_head_cur is not None:
+                    ph = world_to_head_frame((tx, ty, tz), pos_head_cur, q_head_cur)
+                    az, el, dist = sm_cart_to_sph(ph[0], ph[1], ph[2])
                 if hasattr(scene, "params") and scene.params["doppler_enabled"]:
                     prop_p = getattr(t, "_prop_proc", None)
                     if prop_p is None or prop_p.sample_rate != sr:
@@ -1231,3 +1250,13 @@ def sm_sph_to_cart(az_deg, el_deg):
     el = _m.radians(max(-89.9, min(89.9, float(el_deg))))
     ce = _m.cos(el)
     return (ce * _m.sin(az), ce * _m.cos(az), _m.sin(el))
+
+
+def sm_cart_to_sph(x, y, z):
+    import math as _m
+    d = _m.sqrt(x * x + y * y + z * z)
+    if d < 1e-9:
+        return (0.0, 0.0, 0.0)
+    az = _m.degrees(_m.atan2(x, y))
+    el = _m.degrees(_m.asin(max(-1.0, min(1.0, z / d))))
+    return (az, el, d)

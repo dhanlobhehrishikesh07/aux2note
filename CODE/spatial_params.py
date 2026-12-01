@@ -557,6 +557,49 @@ PARAM_REGISTRY = (
         description="Cutoff frequency for smoothing listener head-orientation quaternion updates.",
         math_note="alpha = 1 - exp(-2*pi*f_c*dt); SLERP(q_cur, q_target, alpha).",
     ),
+    ParamSpec(
+        key="head_smooth_mode", group="Head", label="Head Smoother Filter", unit="",
+        kind="enum", default="one_pole",
+        choices=("one_pole", "one_euro"),
+        description="Quaternion smoothing filter: fixed one-pole SLERP or velocity-adaptive One-Euro SLERP.",
+        math_note="one_euro: f_c = head_smooth_hz + beta * |dOmega/dt|.",
+    ),
+    ParamSpec(
+        key="head_one_euro_beta", group="Head", label="One-Euro Speed Beta", unit="",
+        kind="float", default=0.05, min=0.0, max=0.5,
+        description="Velocity sensitivity beta for adaptive One-Euro head orientation smoothing.",
+        math_note="Higher beta reduces lag during fast head turns while staying smooth at rest.",
+    ),
+    ParamSpec(
+        key="head_osc_port", group="Head", label="Head OSC UDP Port", unit="",
+        kind="int", default=9000, min=1024, max=65535,
+        description="Local UDP port listening for OSC head-tracking messages (/head/ypr, /head/quat, /head/pos).",
+        math_note="Standard OSC 1.0 UDP packets parsed lock-free into quaternion target.",
+    ),
+    ParamSpec(
+        key="listener_control_hz", group="Head", label="Listener Control Rate", unit="Hz",
+        kind="float", default=100.0, min=20.0, max=200.0,
+        description="Control-rate update frequency for recomputing speaker delays, gains, and VBAP on listener translation.",
+        math_note="dt_ctrl = 1 / listener_control_hz (~10 ms at 100 Hz) with block smoothing.",
+    ),
+    ParamSpec(
+        key="hoa_internal_enabled", group="Head", label="3rd-Order HOA Bus (16-ch)", unit="",
+        kind="bool", default=False,
+        description="Encode sources into an internal 3rd-order (16-ch) AmbiX bus for single-matrix rotation and flexible decoding.",
+        math_note="B = Y_3^T X (16 x frames); rotate B' = R_SH3(q_head^-1) B; decode Y = D B'.",
+    ),
+    ParamSpec(
+        key="wfs_enabled", group="Head", label="Experimental WFS Mode", unit="",
+        kind="bool", default=False,
+        description="Experimental 2.5D Wave Field Synthesis mode for large uniform linear/circular speaker arrays.",
+        math_note="Valid below spatial aliasing f_alias = c / (2 * dx); +3 dB/oct pre-filter.",
+    ),
+    ParamSpec(
+        key="wfs_ref_line_m", group="Head", label="WFS Reference Distance", unit="m",
+        kind="float", default=2.0, min=0.5, max=5.0,
+        description="Reference listening distance d_ref for 2.5D Wave Field Synthesis amplitude weighting.",
+        math_note="w_i = sqrt(d_ref / (d_ref + r_i)) * cos(phi_i) / sqrt(r_i).",
+    ),
 )
 
 PARAM_BY_KEY = {spec.key: spec for spec in PARAM_REGISTRY}
