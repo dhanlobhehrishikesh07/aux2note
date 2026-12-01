@@ -29,6 +29,7 @@ import spatial_math as sm
 import spatial_params as sp_reg
 import spatial_panner as sp_pan
 import spatial_binaural as sp_bin
+import spatial_room as sp_rm
 from spatial_scene import SpeakerSpec, SpatialSceneV2
 from scroll_frame import ScrollableFrame, bind_wheel
 from tabs import BaseTab
@@ -446,6 +447,13 @@ class Tab(BaseTab):
             "occlusion_atten_db",
             "diffraction_enabled",
             "velocity_mod_enabled",
+            "room_b_enabled",
+            "er_order",
+            "er_auto_lod",
+            "late_enabled",
+            "er_late_crossfade_ms",
+            "rt60_formula",
+            "wet",
         )
         for key in reg_keys:
             spec = sp_reg.PARAM_BY_KEY[key]
@@ -513,7 +521,44 @@ class Tab(BaseTab):
         r += 1
         self.xtc_diag_lbl = tk.Label(insp, text="", bg=p["surface1"], fg="#A5F3FC", font=theme.font("MONO"),
                                      justify="left", anchor="w", padx=6, pady=5)
-        self.xtc_diag_lbl.grid(row=r, column=0, columnspan=2, sticky="ew", padx=6, pady=(2, 8))
+        self.xtc_diag_lbl.grid(row=r, column=0, columnspan=2, sticky="ew", padx=6, pady=(2, 6))
+        r += 1
+        # ---- Phase 6: Room A (Real) vs Room B (Virtual) & Mode Chart ---- #
+        ttk.Separator(insp, orient="horizontal").grid(row=r, column=0, columnspan=2, sticky="ew", padx=6, pady=6)
+        r += 1
+        tk.Label(insp, text="ROOM A (REAL) vs ROOM B (VIRTUAL)", bg=p["bg"], fg="#FFD166",
+                 font=theme.font("UI_BOLD")).grid(row=r, column=0, columnspan=2, sticky="w", padx=6, pady=(2, 2))
+        r += 1
+        self.room_b_shape_var = tk.StringVar(value=self.scene.room_b.shape)
+        self.room_b_mat_var = tk.StringVar(value="plaster")
+        self.room_a_dims_var = tk.StringVar(value=f"{self.scene.room_a.L:.1f},{self.scene.room_a.W:.1f},{self.scene.room_a.H:.1f}")
+        self.room_b_dims_var = tk.StringVar(value=f"{self.scene.room_b.L:.1f},{self.scene.room_b.W:.1f},{self.scene.room_b.H:.1f}")
+        for lbl, var, kind, vals in (
+            ("Room B Shape", self.room_b_shape_var, "combo", ("cuboid", "sphere")),
+            ("Room B Material", self.room_b_mat_var, "combo", sp_rm.MATERIAL_NAMES),
+            ("Room A L,W,H (m)", self.room_a_dims_var, "entry", None),
+            ("Room B L,W,H/R (m)", self.room_b_dims_var, "entry", None),
+        ):
+            tk.Label(insp, text=lbl, bg=p["bg"], fg=p["muted"], font=theme.font("SMALL")).grid(
+                row=r, column=0, sticky="w", padx=6, pady=2)
+            if kind == "combo":
+                cb = ttk.Combobox(insp, textvariable=var, state="readonly", width=14, values=vals)
+                cb.bind("<<ComboboxSelected>>", lambda e: self._apply_room_entries())
+                cb.grid(row=r, column=1, sticky="ew", padx=6, pady=2)
+            else:
+                ent = tk.Entry(insp, textvariable=var, width=14, bg=p["surface2"], fg=p["text"],
+                               insertbackground="white", relief="flat", font=theme.font("MONO"))
+                ent.bind("<Return>", lambda e: self._apply_room_entries())
+                ent.bind("<FocusOut>", lambda e: self._apply_room_entries())
+                ent.grid(row=r, column=1, sticky="ew", padx=6, pady=2)
+            r += 1
+        self.room_diag_lbl = tk.Label(insp, text="", bg=p["surface1"], fg="#FDE68A", font=theme.font("MONO"),
+                                      justify="left", anchor="w", padx=6, pady=5)
+        self.room_diag_lbl.grid(row=r, column=0, columnspan=2, sticky="ew", padx=6, pady=4)
+        r += 1
+        self.mode_canvas = tk.Canvas(insp, width=theme.scaled(248), height=theme.scaled(86),
+                                     bg="#090D14", highlightthickness=1, highlightbackground=p["border"])
+        self.mode_canvas.grid(row=r, column=0, columnspan=2, sticky="ew", padx=6, pady=(2, 8))
 
     # ------------------------------------------------------------------ #
     # Data Sync & Actions
@@ -681,6 +726,82 @@ class Tab(BaseTab):
             )
         except Exception:
             pass
+        self._update_room_diagnostics()
+
+
+    def _apply_room_entries(self):
+        if self._syncing_ui:
+            return
+        sc = self.scene
+        sc.room_b.shape = self.room_b_shape_var.get()
+        mat = self.room_b_mat_var.get()
+        if mat in sp_rm.MATERIALS_TABLE:
+            if sc.room_b.shape == "sphere":
+                sc.room_b.surfaces = [sp_rm.SurfaceSpec("shell", mat, alpha=sp_rm.material_absorption(mat))]
+            else:
+                for s in sc.room_b.surfaces:
+                    sp_rm.apply_material_to_surface(s, mat)
+        try:
+            pa = [float(v.strip()) for v in self.room_a_dims_var.get().split(",") if v.strip()]
+            if len(pa) >= 3:
+                sc.room_a.L, sc.room_a.W, sc.room_a.H = max(0.5, pa[0]), max(0.5, pa[1]), max(0.5, pa[2])
+        except ValueError:
+            pass
+        try:
+            pb = [float(v.strip()) for v in self.room_b_dims_var.get().split(",") if v.strip()]
+            if sc.room_b.shape == "sphere" and len(pb) >= 1:
+                sc.room_b.R = max(0.5, pb[0])
+            elif len(pb) >= 3:
+                sc.room_b.L, sc.room_b.W, sc.room_b.H = max(0.5, pb[0]), max(0.5, pb[1]), max(0.5, pb[2])
+        except ValueError:
+            pass
+        self.engine.invalidate_lookahead()
+        self.refresh_all()
+
+    def _update_room_diagnostics(self):
+        sc = self.scene
+        if not hasattr(self, "room_diag_lbl"):
+            return
+        cmp = sp_rm.compare_room_a_vs_room_b(
+            sc.room_a, sc.room_b, speakers=sc.speakers, listener=sc.listener, params=sc.params
+        )
+        ra, rb = cmp.room_a, cmp.room_b
+        a_note = " (ignored on headphones)" if cmp.ignored_room_a else ""
+        w_lines = [f"WARN: {w.message}" for w in cmp.warnings[:2]]
+        txt = (
+            f"Room A{a_note}: RT60={ra.rt60_mid_sec:.2f}s  d_c={ra.critical_distance_m:.2f}m  f_S={ra.schroeder_freq_hz:.0f}Hz\n"
+            f"Room B ({rb.shape}): RT60={rb.rt60_mid_sec:.2f}s ({rb.formula_used})  f_S={rb.schroeder_freq_hz:.0f}Hz\n"
+            f"Spk dist={cmp.nearest_speaker_dist_m:.2f}m"
+            + (f"  |  ER_A={cmp.first_er_a_ms:.1f}ms  ER_B={cmp.first_er_b_ms:.1f}ms"
+               if cmp.first_er_a_ms is not None and cmp.first_er_b_ms is not None else "")
+        )
+        if w_lines:
+            txt += "\n" + "\n".join(w_lines)
+        self.room_diag_lbl.config(text=txt)
+
+        # Draw Room B cuboid eigenmodes chart (or sphere focus-echo indicator)
+        c = self.mode_canvas
+        c.delete("all")
+        w = max(int(c.winfo_width()), theme.scaled(248))
+        h = max(int(c.winfo_height()), theme.scaled(86))
+        if rb.shape == "sphere":
+            c.create_text(w * 0.5, h * 0.5,
+                          text=f"Sphere Special-Effect Room\nFocus echo at 2R/c = {rb.focus_echo_ms:.1f} ms",
+                          fill="#FFCC33", font=theme.font("SMALL"), justify="center")
+            return
+        f_max = max(300.0, rb.schroeder_freq_hz * 1.2)
+        col_map = {"axial": "#FF5555", "tangential": "#FFCC33", "oblique": "#55CFFF"}
+        h_map = {"axial": 0.80, "tangential": 0.52, "oblique": 0.30}
+        for m in rb.modes:
+            x = (m.freq_hz / f_max) * (w - 16) + 8
+            top = h - 14 - (h - 24) * h_map.get(m.kind, 0.3)
+            c.create_line(x, h - 14, x, top, fill=col_map.get(m.kind, "#888888"), width=2 if m.kind == "axial" else 1)
+        # Mark Schroeder frequency f_S
+        xs = sm.clamp((rb.schroeder_freq_hz / f_max) * (w - 16) + 8, 8, w - 8)
+        c.create_line(xs, 8, xs, h - 14, fill="#00FF66", dash=(3, 2))
+        c.create_text(8, h - 6, anchor="w", text="0 Hz", fill="#8899AA", font=theme.font("SMALL"))
+        c.create_text(w - 8, h - 6, anchor="e", text=f"{f_max:.0f} Hz (f_S={rb.schroeder_freq_hz:.0f})",
+                      fill="#00FF66", font=theme.font("SMALL"))
 
     def _draw_coverage_map(self, eng):
         c = self.cov_canvas

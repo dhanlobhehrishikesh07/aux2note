@@ -1,5 +1,11 @@
 # Change log (reconstructed from saved folders)
 
+## M21a
+
+Phase 6: room model with a real and a virtual room, early reflections and late tail.
+
+[Details](versions/M21a.md)
+
 ## M20b
 
 Variant of M20: same code, with differences in documents or data

@@ -26,6 +26,7 @@ from spatial_audio import SpatialPanner, SpatialRoomFX, DelayBankSpatialMixer
 from spatial_scene import SpatialSceneV2 as SpatialScene
 from spatial_propagation import PropagationProcessor
 from spatial_source import SourcePhysicsProcessor
+from spatial_room import VirtualRoomProcessor
 from spatial_binaural import BatchedBinauralConvolver, CrosstalkCanceller, design_xtc_filters
 
 
@@ -57,6 +58,7 @@ class AudioEngine:
         self._room_l = self._room_r = None
         self.spatial_scene = SpatialScene()
         self._spatial_room = SpatialRoomFX(sample_rate)
+        self._v3_room = VirtualRoomProcessor(sample_rate)
         self._spatial_bank = DelayBankSpatialMixer(sample_rate)
         self._sofa_conv = None
         self._xtc_proc = None
@@ -191,6 +193,7 @@ class AudioEngine:
         self.master_fx_l.from_dict(old)
         self.master_fx_r.from_dict(old)
         self._spatial_room = SpatialRoomFX(rate)
+        self._v3_room = VirtualRoomProcessor(rate)
         self._spatial_bank = DelayBankSpatialMixer(rate)
         self._sofa_conv = None
         self._xtc_proc = None
@@ -759,6 +762,8 @@ class AudioEngine:
                     src_p.reset()
             (spatial_bank or self._spatial_bank).reset()
             (spatial_room or self._spatial_room).reset()
+            if self._v3_room is not None:
+                self._v3_room.reset()
             if self._xtc_proc is not None:
                 self._xtc_proc.reset()
             if self._sofa_conv is not None:
@@ -936,7 +941,10 @@ class AudioEngine:
                     listening_mode=eff_lmode,
                 )
             if scene.room_wet > 1e-4 and np.any(rl):
-                wl, wr = room_fx.process(rl, rr, wet=scene.room_wet, room_size=scene.room_size)
+                if has_v3_params and scene.params["panner"] != "legacy" and hasattr(scene, "room_b"):
+                    wl, wr = self._v3_room.process_bus(rl, rr, scene.room_b, scene.params)
+                else:
+                    wl, wr = room_fx.process(rl, rr, wet=scene.room_wet, room_size=scene.room_size)
                 tl = (tl + wl).astype(np.float32)
                 tr = (tr + wr).astype(np.float32)
             if use_true_xtc:
@@ -964,6 +972,13 @@ class AudioEngine:
                 tl, tr = self._xtc_proc.process_block(tl, tr)
             mix_l += tl
             mix_r += tr
+        elif (hasattr(scene, "params") and scene.params["panner"] != "legacy"
+              and hasattr(scene, "room_b") and scene.room_wet > 1e-4
+              and any(getattr(t, "spatial", None) and t.spatial.enabled for t in tracks)):
+            z0 = np.zeros(frames, dtype=np.float32)
+            wl, wr = self._v3_room.process_bus(z0, z0, scene.room_b, scene.params)
+            mix_l += wl
+            mix_r += wr
 
 def _tail_samples(chain, sample_rate):
     """How long (in samples) delay / reverb keep ringing after the input

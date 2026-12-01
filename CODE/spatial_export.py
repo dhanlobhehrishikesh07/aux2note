@@ -248,6 +248,12 @@ def render_spatial_stereo(
         src_phys_procs = [SourcePhysicsProcessor(sample_rate) for _ in active]
     else:
         src_phys_procs = None
+    use_v3_room = bool(has_v3_params and sc.params["panner"] != "legacy" and hasattr(sc, "room_b"))
+    if use_v3_room:
+        from spatial_room import VirtualRoomProcessor
+        v3_room_proc = VirtualRoomProcessor(sample_rate)
+    else:
+        v3_room_proc = None
     bank = DelayBankSpatialMixer(sample_rate)
     room_fx = SpatialRoomFX(sample_rate)
     fx_l = master_fx.clone() if master_fx is not None else None
@@ -354,13 +360,24 @@ def render_spatial_stereo(
                     listening_mode=eff_lmode,
                 )
             if sc.room_wet > 1e-4 and np.any(rl):
-                wl, wr = room_fx.process(rl, rr, wet=sc.room_wet, room_size=sc.room_size)
+                if use_v3_room and v3_room_proc is not None:
+                    wl, wr = v3_room_proc.process_bus(rl, rr, sc.room_b, sc.params)
+                else:
+                    wl, wr = room_fx.process(rl, rr, wet=sc.room_wet, room_size=sc.room_size)
                 tl = (tl + wl).astype(np.float32)
                 tr = (tr + wr).astype(np.float32)
             if use_true_xtc and xtc_proc is not None:
                 tl, tr = xtc_proc.process_block(tl, tr)
             block_l += tl
             block_r += tr
+        elif use_v3_room and v3_room_proc is not None and sc.room_wet > 1e-4:
+            # Keep draining the Room B FDN late tail smoothly after clips finish!
+            z0 = np.zeros(n, dtype=np.float32)
+            wl, wr = v3_room_proc.process_bus(z0, z0, sc.room_b, sc.params)
+            if use_true_xtc and xtc_proc is not None:
+                wl, wr = xtc_proc.process_block(wl, wr)
+            block_l += wl
+            block_r += wr
 
         if not mfx_bypassed:
             block_l = fx_l.process(block_l)

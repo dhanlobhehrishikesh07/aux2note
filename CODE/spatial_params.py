@@ -408,10 +408,35 @@ PARAM_REGISTRY = (
         math_note="Order 1 = 6 first-order wall images; order 2..3 adds higher-order bounces.",
     ),
     ParamSpec(
+        key="er_auto_lod", group="Room", label="ER Auto Level-of-Detail", unit="",
+        kind="bool", default=True,
+        description="Automatically reduce image-source order when many tracks are active to stay within real-time budget.",
+        math_note="<=8 tracks: full order; 9..24: <=2; 25..60: <=1; >60: shared FDN bus.",
+    ),
+    ParamSpec(
         key="late_enabled", group="Room", label="Late FDN Tail Enabled", unit="",
         kind="bool", default=True,
         description="Enable feedback delay network (FDN) diffuse reverberation tail.",
         math_note="8-line Householder FDN: A = I - 2 u u^T / N, g_i = 10^(-3 m_i / (fs * RT60)).",
+    ),
+    ParamSpec(
+        key="er_late_crossfade_ms", group="Room", label="ER-to-Late Crossfade", unit="ms",
+        kind="float", default=70.0, min=30.0, max=120.0,
+        description="Transition delay where early reflections crossfade into the diffuse FDN late tail.",
+        math_note="Smooth raised-cosine fade around er_late_crossfade_ms (60..80 ms typical).",
+    ),
+    ParamSpec(
+        key="rt60_formula", group="Room", label="RT60 Formula", unit="",
+        kind="enum", default="auto",
+        choices=("auto", "sabine", "eyring"),
+        description="Reverberation time equation (auto uses Eyring when a_mean > 0.2, else Sabine).",
+        math_note="Sabine: 0.161 V / (S a); Eyring: 0.161 V / (-S ln(1 - a)).",
+    ),
+    ParamSpec(
+        key="sphere_ray_count", group="Room", label="Sphere Ray Count", unit="",
+        kind="int", default=256, min=64, max=1024,
+        description="Number of Fibonacci-sphere rays traced for spherical Room B reflections.",
+        math_note="Specular reflections d' = d - 2(d.n)n collected within detection radius.",
     ),
     ParamSpec(
         key="wet", group="Room", label="Virtual Room Wet Level", unit="",
