@@ -464,8 +464,58 @@ PARAM_REGISTRY = (
         description="Maximum boost allowed in Room A compensation EQ (smaller than cut to avoid null over-drive).",
         math_note="Clamps 20*log10(|K_i(w)|) <= +comp_max_boost_db.",
     ),
+    ParamSpec(
+        key="comp_eq_fir_taps", group="Compensation", label="Correction EQ FIR Taps", unit="",
+        kind="enum", default=256,
+        choices=(128, 256, 512),
+        description="Minimum-phase FIR tap length for per-speaker Room A correction EQ.",
+        math_note="Causal minimum-phase FIR derived via real cepstrum of bounded |K_i(w)|.",
+    ),
+    ParamSpec(
+        key="comp_eq_f_lo_hz", group="Compensation", label="Correction EQ Low Limit", unit="Hz",
+        kind="float", default=40.0, min=20.0, max=500.0,
+        description="Lower frequency bound for Room A correction EQ (tapers smoothly to 0 dB below).",
+        math_note="Avoids over-driving subsonic speaker roll-off.",
+    ),
+    ParamSpec(
+        key="comp_eq_f_hi_hz", group="Compensation", label="Correction EQ High Limit", unit="Hz",
+        kind="float", default=12000.0, min=1000.0, max=20000.0,
+        description="Upper frequency bound for Room A correction EQ (tapers smoothly to 0 dB above).",
+        math_note="Avoids chasing narrow high-frequency comb notches.",
+    ),
+    ParamSpec(
+        key="comp_smooth_oct_denom", group="Compensation", label="EQ Smoothing (1/N Oct)", unit="",
+        kind="enum", default=6,
+        choices=(3, 6, 12),
+        description="Fractional-octave smoothing denominator for measured magnitude response (default 1/6 oct).",
+        math_note="Power average over [f * 2^(-1/(2N)), f * 2^(+1/(2N))].",
+    ),
+    ParamSpec(
+        key="sweep_duration_s", group="Compensation", label="Test Sweep Duration", unit="s",
+        kind="float", default=2.0, min=0.5, max=10.0,
+        description="Duration of exponential sine sweep used for speaker/room impulse measurement.",
+        math_note="x(t) = sin(K (e^(t/L) - 1)), K = w1 T / ln(w2/w1), L = T / ln(w2/w1).",
+    ),
+    ParamSpec(
+        key="sweep_f1_hz", group="Compensation", label="Sweep Start Freq", unit="Hz",
+        kind="float", default=20.0, min=10.0, max=200.0,
+        description="Start frequency f1 of the exponential sine sweep.",
+        math_note="w1 = 2 * pi * sweep_f1_hz.",
+    ),
+    ParamSpec(
+        key="sweep_f2_hz", group="Compensation", label="Sweep End Freq", unit="Hz",
+        kind="float", default=20000.0, min=2000.0, max=22000.0,
+        description="End frequency f2 of the exponential sine sweep.",
+        math_note="w2 = 2 * pi * sweep_f2_hz.",
+    ),
 
     # ---- Bass ---- #
+    ParamSpec(
+        key="bass_mgmt_enabled", group="Bass", label="LR4 Bass Management", unit="",
+        kind="bool", default=True,
+        description="Route bass below xover_hz from speakers marked 'small' into the subwoofer/LFE channel.",
+        math_note="4th-order Linkwitz-Riley HPF on small mains + LPF summed to LFE.",
+    ),
     ParamSpec(
         key="xover_hz", group="Bass", label="Bass Crossover Frequency", unit="Hz",
         kind="float", default=80.0, min=40.0, max=200.0,

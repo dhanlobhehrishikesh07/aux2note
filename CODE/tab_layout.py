@@ -30,6 +30,7 @@ import spatial_params as sp_reg
 import spatial_panner as sp_pan
 import spatial_binaural as sp_bin
 import spatial_room as sp_rm
+import spatial_calibration as sp_cal
 from spatial_scene import SpeakerSpec, SpatialSceneV2
 from scroll_frame import ScrollableFrame, bind_wheel
 from tabs import BaseTab
@@ -331,6 +332,7 @@ class Tab(BaseTab):
             "gain_db": tk.StringVar(),
         }
         self.spk_en_var = tk.BooleanVar(value=True)
+        self.spk_small_var = tk.BooleanVar(value=False)
         self.spk_pol_var = tk.StringVar(value="+1")
 
         r = 1
@@ -359,6 +361,11 @@ class Tab(BaseTab):
             command=self._apply_speaker_entries, bg=p["bg"], activebackground=p["bg"],
             selectcolor=p["surface2"], fg=p["text"], font=theme.font("SMALL"),
         ).pack(side="left")
+        tk.Checkbutton(
+            prow, text="Small (LR4)", variable=self.spk_small_var,
+            command=self._apply_speaker_entries, bg=p["bg"], activebackground=p["bg"],
+            selectcolor=p["surface2"], fg=p["text"], font=theme.font("SMALL"),
+        ).pack(side="left", padx=(6, 0))
         tk.Label(prow, text="Polarity:", bg=p["bg"], fg=p["muted"], font=theme.font("SMALL")).pack(side="left", padx=(10, 4))
         pol_cb = ttk.Combobox(prow, textvariable=self.spk_pol_var, state="readonly", width=5, values=("+1", "-1"))
         pol_cb.pack(side="left")
@@ -454,6 +461,12 @@ class Tab(BaseTab):
             "er_late_crossfade_ms",
             "rt60_formula",
             "wet",
+            "roomA_comp_enabled",
+            "comp_max_cut_db",
+            "comp_max_boost_db",
+            "bass_mgmt_enabled",
+            "xover_hz",
+            "lfe_gain_db",
         )
         for key in reg_keys:
             spec = sp_reg.PARAM_BY_KEY[key]
@@ -611,6 +624,7 @@ class Tab(BaseTab):
                 self.spk_vars["delay_ms"].set(f"{sel_sp.delay_ms:.3f}")
                 self.spk_vars["gain_db"].set(f"{sel_sp.gain_db:.2f}")
                 self.spk_en_var.set(bool(sel_sp.enabled))
+                self.spk_small_var.set(bool(getattr(sel_sp, 'small', False)))
                 self.spk_pol_var.set("+1" if sel_sp.polarity >= 0 else "-1")
                 self.derived_lbl.config(
                     text=(
@@ -767,7 +781,16 @@ class Tab(BaseTab):
         )
         ra, rb = cmp.room_a, cmp.room_b
         a_note = " (ignored on headphones)" if cmp.ignored_room_a else ""
-        w_lines = [f"WARN: {w.message}" for w in cmp.warnings[:2]]
+        cal_st = sp_cal.recompute_live_alignment(
+            sc.speakers, sc.listener, sc.room_a, sc.params
+        ) if False else None
+        # Compute status non-destructively (read-only mode inspection)
+        cal_mode_warns = []
+        if str(sc.params["output_mode"]) != "headphones" and not getattr(sc.room_a, "measured", False):
+            cal_mode_warns.append("MODE: Approximate Room A (alignment only, no EQ)")
+        elif str(sc.params["output_mode"]) != "headphones" and sc.params["roomA_comp_enabled"]:
+            cal_mode_warns.append(f"MODE: Measured Room A EQ (-{sc.params['comp_max_cut_db']:.0f}/+{sc.params['comp_max_boost_db']:.0f} dB)")
+        w_lines = cal_mode_warns + [f"WARN: {w.message}" for w in cmp.warnings[:2]]
         txt = (
             f"Room A{a_note}: RT60={ra.rt60_mid_sec:.2f}s  d_c={ra.critical_distance_m:.2f}m  f_S={ra.schroeder_freq_hz:.0f}Hz\n"
             f"Room B ({rb.shape}): RT60={rb.rt60_mid_sec:.2f}s ({rb.formula_used})  f_S={rb.schroeder_freq_hz:.0f}Hz\n"
@@ -925,6 +948,7 @@ class Tab(BaseTab):
         sp.delay_ms = ndly
         sp.gain_db = ngain
         sp.enabled = bool(self.spk_en_var.get())
+        sp.small = bool(self.spk_small_var.get())
         sp.polarity = -1 if self.spk_pol_var.get().strip().startswith("-") else 1
         if self.mirror_var.get():
             sl.apply_mirror_edit(self.scene.speakers, sp, (nx, ny, nz), self.scene.listener)
@@ -950,6 +974,7 @@ class Tab(BaseTab):
             return
         self.scene.listener.position = (lx, ly, lz)
         self.scene.listener.set_ypr(yaw, pitch, roll)
+        sp_cal.recompute_live_alignment(self.scene.speakers, self.scene.listener, self.scene.room_a, self.scene.params)
         self.engine.invalidate_lookahead()
         self.refresh_all()
 
@@ -1100,6 +1125,7 @@ class Tab(BaseTab):
 
         if kind == "listener":
             sc.listener.position = (wx, wy, wz)
+            sp_cal.recompute_live_alignment(sc.speakers, sc.listener, sc.room_a, sc.params)
         elif 0 <= idx < len(sc.speakers):
             sp = sc.speakers[idx]
             if self.mirror_var.get():

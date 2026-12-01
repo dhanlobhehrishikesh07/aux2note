@@ -123,6 +123,8 @@ class SpeakerSpec:
         eq=None,
         polarity=1,
         enabled=True,
+        small=False,
+        eq_fir=None,
     ):
         self.id = str(speaker_id)
         self.x = float(x)
@@ -140,6 +142,8 @@ class SpeakerSpec:
         self.eq = list(eq) if eq else []
         self.polarity = -1 if int(polarity) < 0 else 1
         self.enabled = bool(enabled)
+        self.small = bool(small)
+        self.eq_fir = [float(v) for v in eq_fir] if eq_fir else []
 
     @property
     def position(self):
@@ -168,6 +172,8 @@ class SpeakerSpec:
             "eq": list(self.eq),
             "polarity": self.polarity,
             "enabled": self.enabled,
+            "small": self.small,
+            "eq_fir": [round(v, 7) for v in self.eq_fir],
         }
 
     @classmethod
@@ -185,6 +191,8 @@ class SpeakerSpec:
             eq=d.get("eq", []),
             polarity=d.get("polarity", 1),
             enabled=d.get("enabled", True),
+            small=d.get("small", False),
+            eq_fir=d.get("eq_fir", []),
         )
 
     def clone(self):
@@ -197,6 +205,8 @@ class SpeakerSpec:
             eq=list(self.eq),
             polarity=self.polarity,
             enabled=self.enabled,
+            small=self.small,
+            eq_fir=list(self.eq_fir),
         )
 
 

@@ -421,15 +421,22 @@ def render_surround_bed(
 
     v3_engine = None
     lfe_send_lin = 0.18
+    bass_mgr = None
     if use_v3_panner:
         from spatial_scene import ListenerSpec, SpeakerSpec
         from spatial_panner import SpatialPannerEngine, GainVectorSmoother
+        from spatial_calibration import BassManagementProcessor
         smpte_spks = [None] * n_ch
+        # Carry over `small` flags from scene.speakers if matching count, else default False
+        sc_spks = getattr(sc, "speakers", ())
         for ch_idx, (ux, uy, uz) in layout:
-            smpte_spks[ch_idx] = SpeakerSpec(f"CH{ch_idx}", ux * 2.0, uy * 2.0, uz * 2.0)
+            is_small = bool(sc_spks[ch_idx].small) if ch_idx < len(sc_spks) else False
+            smpte_spks[ch_idx] = SpeakerSpec(f"CH{ch_idx}", ux * 2.0, uy * 2.0, uz * 2.0, small=is_small)
         smpte_spks[3] = SpeakerSpec("LFE", 0.0, 2.0, -0.35)
         v3_engine = SpatialPannerEngine(smpte_spks, ListenerSpec(), sc.params)
         lfe_send_lin = float(10.0 ** (float(sc.params["lfe_gain_db"]) / 20.0))
+        if sc.params["bass_mgmt_enabled"] and any(s.small for s in smpte_spks):
+            bass_mgr = BassManagementProcessor(smpte_spks, sample_rate, sc.params)
 
     active = _active_tracks(tracks)
     arr_len, loops, total_len = _arrangement_total(tracks, sample_rate, loop_count, extra_tail_sec)
@@ -500,6 +507,9 @@ def render_surround_bed(
             lfe_filt, zf = lfilter([1.0 - a_lfe], [1.0, -a_lfe], lfe_bus, zi=[lfe_z])
             lfe_z = float(zf[0]) if abs(float(zf[0])) > 1e-30 else 0.0
             block[:, 3] = lfe_filt.astype(np.float32)
+
+        if bass_mgr is not None:
+            block = bass_mgr.process_block(block, params=sc.params, scale_direct_lfe=False)
 
         out[pos:pos + n, :] = block * float(master_gain)
         pos += n

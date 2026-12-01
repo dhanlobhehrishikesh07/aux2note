@@ -1,5 +1,11 @@
 # Change log (reconstructed from saved folders)
 
+## M22a
+
+Phase 7: speaker and room calibration and bass management.
+
+[Details](versions/M22a.md)
+
 ## M21b
 
 Variant of M21: same code, with differences in documents or data
