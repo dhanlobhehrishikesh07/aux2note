@@ -1,5 +1,11 @@
 # Change log (reconstructed from saved folders)
 
+## M19b
+
+Variant of M19: same code, with differences in documents or data
+
+[Details](versions/M19b.md)
+
 ## M19a
 
 Spatial v3 phases 1 to 4: renderer core, distance and Doppler, binaural HRTF, SOFA loading and crosstalk cancellation.

@@ -1,0 +1,130 @@
+20:10:57 DEBUG [BOOT] ==============================================================================
+20:10:57 DEBUG [BOOT]            AUDIO DRIVER & DEVICE INVENTORY (FULL SYSTEM SCAN)
+20:10:57 DEBUG [BOOT] ==============================================================================
+20:10:57 DEBUG [PROBE] ID 00 | Driver: MME            | In: 2 Out: 0 | 44100 Hz | Microsoft Sound Mapper - Input
+20:10:57 DEBUG [PROBE] ID 01 | Driver: MME            | In: 4 Out: 0 | 44100 Hz | Microphone Array (Intel® Smart  [DEFAULT-IN]
+20:10:57 DEBUG [PROBE] ID 02 | Driver: MME            | In: 0 Out: 2 | 44100 Hz | Microsoft Sound Mapper - Output
+20:10:57 DEBUG [PROBE] ID 03 | Driver: MME            | In: 0 Out: 2 | 44100 Hz | Speaker (2- Realtek(R) Audio) [DEFAULT-OUT]
+20:10:57 DEBUG [PROBE] ID 04 | Driver: Windows DirectSound | In: 2 Out: 0 | 44100 Hz | Primary Sound Capture Driver [DEFAULT-IN]
+20:10:57 DEBUG [PROBE] ID 05 | Driver: Windows DirectSound | In: 4 Out: 0 | 44100 Hz | Microphone Array (Intel® Smart Sound Technology for Digital Microphones)
+20:10:57 DEBUG [PROBE] ID 06 | Driver: Windows DirectSound | In: 0 Out: 2 | 44100 Hz | Primary Sound Driver [DEFAULT-OUT]
+20:10:57 DEBUG [PROBE] ID 07 | Driver: Windows DirectSound | In: 0 Out: 2 | 44100 Hz | Speaker (2- Realtek(R) Audio)
+20:10:57 DEBUG [PROBE] ID 08 | Driver: Windows WASAPI | In: 0 Out: 2 | 48000 Hz | Speaker (2- Realtek(R) Audio) [DEFAULT-OUT]
+20:10:57 DEBUG [PROBE] ID 09 | Driver: Windows WASAPI | In: 2 Out: 0 | 48000 Hz | Microphone Array (Intel® Smart Sound Technology for Digital Microphones) [DEFAULT-IN]
+20:10:57 DEBUG [PROBE] ID 10 | Driver: Windows WDM-KS | In: 2 Out: 0 | 48000 Hz | Microphone Array 1 () [DEFAULT-IN]
+20:10:57 DEBUG [PROBE] ID 11 | Driver: Windows WDM-KS | In: 2 Out: 0 | 48000 Hz | Microphone Array 2 ()
+20:10:57 DEBUG [PROBE] ID 12 | Driver: Windows WDM-KS | In: 4 Out: 0 | 16000 Hz | Microphone Array 3 ()
+20:10:57 DEBUG [PROBE] ID 13 | Driver: Windows WDM-KS | In: 2 Out: 0 | 48000 Hz | Stereo Mix (Realtek HD Audio Stereo input)
+20:10:57 DEBUG [PROBE] ID 14 | Driver: Windows WDM-KS | In: 2 Out: 0 | 44100 Hz | Microphone (Realtek HD Audio Mic input)
+20:10:57 DEBUG [PROBE] ID 15 | Driver: Windows WDM-KS | In: 0 Out: 2 | 44100 Hz | Speakers 1 (Realtek HD Audio output with SST) [DEFAULT-OUT]
+20:10:57 DEBUG [PROBE] ID 16 | Driver: Windows WDM-KS | In: 0 Out: 2 | 44100 Hz | Speakers 2 (Realtek HD Audio output with SST)
+20:10:57 DEBUG [PROBE] ID 17 | Driver: Windows WDM-KS | In: 2 Out: 0 | 48000 Hz | PC Speaker (Realtek HD Audio output with SST)
+20:10:57 DEBUG [PROBE] ID 18 | Driver: Windows WDM-KS | In: 0 Out: 2 | 44100 Hz | Headphones 1 (Realtek HD Audio 2nd output with SST)
+20:10:57 DEBUG [PROBE] ID 19 | Driver: Windows WDM-KS | In: 0 Out: 2 | 44100 Hz | Headphones 2 (Realtek HD Audio 2nd output with SST)
+20:10:57 DEBUG [PROBE] ID 20 | Driver: Windows WDM-KS | In: 2 Out: 0 | 48000 Hz | PC Speaker (Realtek HD Audio 2nd output with SST)
+20:10:57 DEBUG [BOOT] ==============================================================================
+20:10:57 INFO  [SYS] 21 device(s) total | 12 usable input(s), 9 usable output(s). Select devices and MOUNT AUDIO ENGINE.
+20:11:37 DEBUG [BOOT] ==============================================================================
+20:11:37 DEBUG [BOOT]            AUDIO DRIVER & DEVICE INVENTORY (FULL SYSTEM SCAN)
+20:11:37 DEBUG [BOOT] ==============================================================================
+20:11:37 DEBUG [PROBE] ID 00 | Driver: MME            | In: 2 Out: 0 | 44100 Hz | Microsoft Sound Mapper - Input
+20:11:37 DEBUG [PROBE] ID 01 | Driver: MME            | In: 4 Out: 0 | 44100 Hz | Microphone Array (Intel® Smart  [DEFAULT-IN]
+20:11:37 DEBUG [PROBE] ID 02 | Driver: MME            | In: 0 Out: 2 | 44100 Hz | Microsoft Sound Mapper - Output
+20:11:37 DEBUG [PROBE] ID 03 | Driver: MME            | In: 0 Out: 2 | 44100 Hz | Speaker (2- Realtek(R) Audio) [DEFAULT-OUT]
+20:11:37 DEBUG [PROBE] ID 04 | Driver: Windows DirectSound | In: 2 Out: 0 | 44100 Hz | Primary Sound Capture Driver [DEFAULT-IN]
+20:11:37 DEBUG [PROBE] ID 05 | Driver: Windows DirectSound | In: 4 Out: 0 | 44100 Hz | Microphone Array (Intel® Smart Sound Technology for Digital Microphones)
+20:11:37 DEBUG [PROBE] ID 06 | Driver: Windows DirectSound | In: 0 Out: 2 | 44100 Hz | Primary Sound Driver [DEFAULT-OUT]
+20:11:37 DEBUG [PROBE] ID 07 | Driver: Windows DirectSound | In: 0 Out: 2 | 44100 Hz | Speaker (2- Realtek(R) Audio)
+20:11:37 DEBUG [PROBE] ID 08 | Driver: Windows WASAPI | In: 0 Out: 2 | 48000 Hz | Speaker (2- Realtek(R) Audio) [DEFAULT-OUT]
+20:11:37 DEBUG [PROBE] ID 09 | Driver: Windows WASAPI | In: 2 Out: 0 | 48000 Hz | Microphone Array (Intel® Smart Sound Technology for Digital Microphones) [DEFAULT-IN]
+20:11:37 DEBUG [PROBE] ID 10 | Driver: Windows WDM-KS | In: 2 Out: 0 | 48000 Hz | Microphone Array 1 () [DEFAULT-IN]
+20:11:37 DEBUG [PROBE] ID 11 | Driver: Windows WDM-KS | In: 2 Out: 0 | 48000 Hz | Microphone Array 2 ()
+20:11:37 DEBUG [PROBE] ID 12 | Driver: Windows WDM-KS | In: 4 Out: 0 | 16000 Hz | Microphone Array 3 ()
+20:11:37 DEBUG [PROBE] ID 13 | Driver: Windows WDM-KS | In: 2 Out: 0 | 48000 Hz | Stereo Mix (Realtek HD Audio Stereo input)
+20:11:37 DEBUG [PROBE] ID 14 | Driver: Windows WDM-KS | In: 2 Out: 0 | 44100 Hz | Microphone (Realtek HD Audio Mic input)
+20:11:37 DEBUG [PROBE] ID 15 | Driver: Windows WDM-KS | In: 0 Out: 2 | 44100 Hz | Speakers 1 (Realtek HD Audio output with SST) [DEFAULT-OUT]
+20:11:37 DEBUG [PROBE] ID 16 | Driver: Windows WDM-KS | In: 0 Out: 2 | 44100 Hz | Speakers 2 (Realtek HD Audio output with SST)
+20:11:37 DEBUG [PROBE] ID 17 | Driver: Windows WDM-KS | In: 2 Out: 0 | 48000 Hz | PC Speaker (Realtek HD Audio output with SST)
+20:11:37 DEBUG [PROBE] ID 18 | Driver: Windows WDM-KS | In: 0 Out: 2 | 44100 Hz | Headphones 1 (Realtek HD Audio 2nd output with SST)
+20:11:37 DEBUG [PROBE] ID 19 | Driver: Windows WDM-KS | In: 0 Out: 2 | 44100 Hz | Headphones 2 (Realtek HD Audio 2nd output with SST)
+20:11:37 DEBUG [PROBE] ID 20 | Driver: Windows WDM-KS | In: 2 Out: 0 | 48000 Hz | PC Speaker (Realtek HD Audio 2nd output with SST)
+20:11:37 DEBUG [BOOT] ==============================================================================
+20:11:37 INFO  [SYS] 21 device(s) total | 12 usable input(s), 9 usable output(s). Select devices and MOUNT AUDIO ENGINE.
+20:15:51 DEBUG [BOOT] ==============================================================================
+20:15:51 DEBUG [BOOT]            AUDIO DRIVER & DEVICE INVENTORY (FULL SYSTEM SCAN)
+20:15:51 DEBUG [BOOT] ==============================================================================
+20:15:51 DEBUG [PROBE] ID 00 | Driver: MME            | In: 2 Out: 0 | 44100 Hz | Microsoft Sound Mapper - Input
+20:15:51 DEBUG [PROBE] ID 01 | Driver: MME            | In: 4 Out: 0 | 44100 Hz | Microphone Array (Intel® Smart  [DEFAULT-IN]
+20:15:51 DEBUG [PROBE] ID 02 | Driver: MME            | In: 0 Out: 2 | 44100 Hz | Microsoft Sound Mapper - Output
+20:15:51 DEBUG [PROBE] ID 03 | Driver: MME            | In: 0 Out: 2 | 44100 Hz | Speaker (2- Realtek(R) Audio) [DEFAULT-OUT]
+20:15:51 DEBUG [PROBE] ID 04 | Driver: Windows DirectSound | In: 2 Out: 0 | 44100 Hz | Primary Sound Capture Driver [DEFAULT-IN]
+20:15:51 DEBUG [PROBE] ID 05 | Driver: Windows DirectSound | In: 4 Out: 0 | 44100 Hz | Microphone Array (Intel® Smart Sound Technology for Digital Microphones)
+20:15:51 DEBUG [PROBE] ID 06 | Driver: Windows DirectSound | In: 0 Out: 2 | 44100 Hz | Primary Sound Driver [DEFAULT-OUT]
+20:15:51 DEBUG [PROBE] ID 07 | Driver: Windows DirectSound | In: 0 Out: 2 | 44100 Hz | Speaker (2- Realtek(R) Audio)
+20:15:51 DEBUG [PROBE] ID 08 | Driver: Windows WASAPI | In: 0 Out: 2 | 48000 Hz | Speaker (2- Realtek(R) Audio) [DEFAULT-OUT]
+20:15:51 DEBUG [PROBE] ID 09 | Driver: Windows WASAPI | In: 2 Out: 0 | 48000 Hz | Microphone Array (Intel® Smart Sound Technology for Digital Microphones) [DEFAULT-IN]
+20:15:51 DEBUG [PROBE] ID 10 | Driver: Windows WDM-KS | In: 2 Out: 0 | 48000 Hz | Microphone Array 1 () [DEFAULT-IN]
+20:15:51 DEBUG [PROBE] ID 11 | Driver: Windows WDM-KS | In: 2 Out: 0 | 48000 Hz | Microphone Array 2 ()
+20:15:51 DEBUG [PROBE] ID 12 | Driver: Windows WDM-KS | In: 4 Out: 0 | 16000 Hz | Microphone Array 3 ()
+20:15:51 DEBUG [PROBE] ID 13 | Driver: Windows WDM-KS | In: 2 Out: 0 | 48000 Hz | Stereo Mix (Realtek HD Audio Stereo input)
+20:15:51 DEBUG [PROBE] ID 14 | Driver: Windows WDM-KS | In: 2 Out: 0 | 44100 Hz | Microphone (Realtek HD Audio Mic input)
+20:15:51 DEBUG [PROBE] ID 15 | Driver: Windows WDM-KS | In: 0 Out: 2 | 44100 Hz | Speakers 1 (Realtek HD Audio output with SST) [DEFAULT-OUT]
+20:15:51 DEBUG [PROBE] ID 16 | Driver: Windows WDM-KS | In: 0 Out: 2 | 44100 Hz | Speakers 2 (Realtek HD Audio output with SST)
+20:15:51 DEBUG [PROBE] ID 17 | Driver: Windows WDM-KS | In: 2 Out: 0 | 48000 Hz | PC Speaker (Realtek HD Audio output with SST)
+20:15:51 DEBUG [PROBE] ID 18 | Driver: Windows WDM-KS | In: 0 Out: 2 | 44100 Hz | Headphones 1 (Realtek HD Audio 2nd output with SST)
+20:15:51 DEBUG [PROBE] ID 19 | Driver: Windows WDM-KS | In: 0 Out: 2 | 44100 Hz | Headphones 2 (Realtek HD Audio 2nd output with SST)
+20:15:51 DEBUG [PROBE] ID 20 | Driver: Windows WDM-KS | In: 2 Out: 0 | 48000 Hz | PC Speaker (Realtek HD Audio 2nd output with SST)
+20:15:51 DEBUG [BOOT] ==============================================================================
+20:15:51 INFO  [SYS] 21 device(s) total | 12 usable input(s), 9 usable output(s). Select devices and MOUNT AUDIO ENGINE.
+20:16:00 DEBUG [BOOT] ==============================================================================
+20:16:00 DEBUG [BOOT]            AUDIO DRIVER & DEVICE INVENTORY (FULL SYSTEM SCAN)
+20:16:00 DEBUG [BOOT] ==============================================================================
+20:16:00 DEBUG [PROBE] ID 00 | Driver: MME            | In: 2 Out: 0 | 44100 Hz | Microsoft Sound Mapper - Input
+20:16:00 DEBUG [PROBE] ID 01 | Driver: MME            | In: 4 Out: 0 | 44100 Hz | Microphone Array (Intel® Smart  [DEFAULT-IN]
+20:16:00 DEBUG [PROBE] ID 02 | Driver: MME            | In: 0 Out: 2 | 44100 Hz | Microsoft Sound Mapper - Output
+20:16:00 DEBUG [PROBE] ID 03 | Driver: MME            | In: 0 Out: 2 | 44100 Hz | Speaker (2- Realtek(R) Audio) [DEFAULT-OUT]
+20:16:00 DEBUG [PROBE] ID 04 | Driver: Windows DirectSound | In: 2 Out: 0 | 44100 Hz | Primary Sound Capture Driver [DEFAULT-IN]
+20:16:00 DEBUG [PROBE] ID 05 | Driver: Windows DirectSound | In: 4 Out: 0 | 44100 Hz | Microphone Array (Intel® Smart Sound Technology for Digital Microphones)
+20:16:00 DEBUG [PROBE] ID 06 | Driver: Windows DirectSound | In: 0 Out: 2 | 44100 Hz | Primary Sound Driver [DEFAULT-OUT]
+20:16:00 DEBUG [PROBE] ID 07 | Driver: Windows DirectSound | In: 0 Out: 2 | 44100 Hz | Speaker (2- Realtek(R) Audio)
+20:16:00 DEBUG [PROBE] ID 08 | Driver: Windows WASAPI | In: 0 Out: 2 | 48000 Hz | Speaker (2- Realtek(R) Audio) [DEFAULT-OUT]
+20:16:00 DEBUG [PROBE] ID 09 | Driver: Windows WASAPI | In: 2 Out: 0 | 48000 Hz | Microphone Array (Intel® Smart Sound Technology for Digital Microphones) [DEFAULT-IN]
+20:16:00 DEBUG [PROBE] ID 10 | Driver: Windows WDM-KS | In: 2 Out: 0 | 48000 Hz | Microphone Array 1 () [DEFAULT-IN]
+20:16:00 DEBUG [PROBE] ID 11 | Driver: Windows WDM-KS | In: 2 Out: 0 | 48000 Hz | Microphone Array 2 ()
+20:16:00 DEBUG [PROBE] ID 12 | Driver: Windows WDM-KS | In: 4 Out: 0 | 16000 Hz | Microphone Array 3 ()
+20:16:00 DEBUG [PROBE] ID 13 | Driver: Windows WDM-KS | In: 2 Out: 0 | 48000 Hz | Stereo Mix (Realtek HD Audio Stereo input)
+20:16:00 DEBUG [PROBE] ID 14 | Driver: Windows WDM-KS | In: 2 Out: 0 | 44100 Hz | Microphone (Realtek HD Audio Mic input)
+20:16:00 DEBUG [PROBE] ID 15 | Driver: Windows WDM-KS | In: 0 Out: 2 | 44100 Hz | Speakers 1 (Realtek HD Audio output with SST) [DEFAULT-OUT]
+20:16:00 DEBUG [PROBE] ID 16 | Driver: Windows WDM-KS | In: 0 Out: 2 | 44100 Hz | Speakers 2 (Realtek HD Audio output with SST)
+20:16:00 DEBUG [PROBE] ID 17 | Driver: Windows WDM-KS | In: 2 Out: 0 | 48000 Hz | PC Speaker (Realtek HD Audio output with SST)
+20:16:00 DEBUG [PROBE] ID 18 | Driver: Windows WDM-KS | In: 0 Out: 2 | 44100 Hz | Headphones 1 (Realtek HD Audio 2nd output with SST)
+20:16:00 DEBUG [PROBE] ID 19 | Driver: Windows WDM-KS | In: 0 Out: 2 | 44100 Hz | Headphones 2 (Realtek HD Audio 2nd output with SST)
+20:16:00 DEBUG [PROBE] ID 20 | Driver: Windows WDM-KS | In: 2 Out: 0 | 48000 Hz | PC Speaker (Realtek HD Audio 2nd output with SST)
+20:16:00 DEBUG [BOOT] ==============================================================================
+20:16:00 INFO  [SYS] 21 device(s) total | 12 usable input(s), 9 usable output(s). Select devices and MOUNT AUDIO ENGINE.
+20:16:12 DEBUG [BOOT] ==============================================================================
+20:16:12 DEBUG [BOOT]            AUDIO DRIVER & DEVICE INVENTORY (FULL SYSTEM SCAN)
+20:16:12 DEBUG [BOOT] ==============================================================================
+20:16:12 DEBUG [PROBE] ID 00 | Driver: MME            | In: 2 Out: 0 | 44100 Hz | Microsoft Sound Mapper - Input
+20:16:12 DEBUG [PROBE] ID 01 | Driver: MME            | In: 4 Out: 0 | 44100 Hz | Microphone Array (Intel® Smart  [DEFAULT-IN]
+20:16:12 DEBUG [PROBE] ID 02 | Driver: MME            | In: 0 Out: 2 | 44100 Hz | Microsoft Sound Mapper - Output
+20:16:12 DEBUG [PROBE] ID 03 | Driver: MME            | In: 0 Out: 2 | 44100 Hz | Speaker (2- Realtek(R) Audio) [DEFAULT-OUT]
+20:16:12 DEBUG [PROBE] ID 04 | Driver: Windows DirectSound | In: 2 Out: 0 | 44100 Hz | Primary Sound Capture Driver [DEFAULT-IN]
+20:16:12 DEBUG [PROBE] ID 05 | Driver: Windows DirectSound | In: 4 Out: 0 | 44100 Hz | Microphone Array (Intel® Smart Sound Technology for Digital Microphones)
+20:16:12 DEBUG [PROBE] ID 06 | Driver: Windows DirectSound | In: 0 Out: 2 | 44100 Hz | Primary Sound Driver [DEFAULT-OUT]
+20:16:12 DEBUG [PROBE] ID 07 | Driver: Windows DirectSound | In: 0 Out: 2 | 44100 Hz | Speaker (2- Realtek(R) Audio)
+20:16:12 DEBUG [PROBE] ID 08 | Driver: Windows WASAPI | In: 0 Out: 2 | 48000 Hz | Speaker (2- Realtek(R) Audio) [DEFAULT-OUT]
+20:16:12 DEBUG [PROBE] ID 09 | Driver: Windows WASAPI | In: 2 Out: 0 | 48000 Hz | Microphone Array (Intel® Smart Sound Technology for Digital Microphones) [DEFAULT-IN]
+20:16:12 DEBUG [PROBE] ID 10 | Driver: Windows WDM-KS | In: 2 Out: 0 | 48000 Hz | Microphone Array 1 () [DEFAULT-IN]
+20:16:12 DEBUG [PROBE] ID 11 | Driver: Windows WDM-KS | In: 2 Out: 0 | 48000 Hz | Microphone Array 2 ()
+20:16:12 DEBUG [PROBE] ID 12 | Driver: Windows WDM-KS | In: 4 Out: 0 | 16000 Hz | Microphone Array 3 ()
+20:16:12 DEBUG [PROBE] ID 13 | Driver: Windows WDM-KS | In: 2 Out: 0 | 48000 Hz | Stereo Mix (Realtek HD Audio Stereo input)
+20:16:12 DEBUG [PROBE] ID 14 | Driver: Windows WDM-KS | In: 2 Out: 0 | 44100 Hz | Microphone (Realtek HD Audio Mic input)
+20:16:12 DEBUG [PROBE] ID 15 | Driver: Windows WDM-KS | In: 0 Out: 2 | 44100 Hz | Speakers 1 (Realtek HD Audio output with SST) [DEFAULT-OUT]
+20:16:12 DEBUG [PROBE] ID 16 | Driver: Windows WDM-KS | In: 0 Out: 2 | 44100 Hz | Speakers 2 (Realtek HD Audio output with SST)
+20:16:12 DEBUG [PROBE] ID 17 | Driver: Windows WDM-KS | In: 2 Out: 0 | 48000 Hz | PC Speaker (Realtek HD Audio output with SST)
+20:16:12 DEBUG [PROBE] ID 18 | Driver: Windows WDM-KS | In: 0 Out: 2 | 44100 Hz | Headphones 1 (Realtek HD Audio 2nd output with SST)
+20:16:12 DEBUG [PROBE] ID 19 | Driver: Windows WDM-KS | In: 0 Out: 2 | 44100 Hz | Headphones 2 (Realtek HD Audio 2nd output with SST)
+20:16:12 DEBUG [PROBE] ID 20 | Driver: Windows WDM-KS | In: 2 Out: 0 | 48000 Hz | PC Speaker (Realtek HD Audio 2nd output with SST)
+20:16:12 DEBUG [BOOT] ==============================================================================
+20:16:12 INFO  [SYS] 21 device(s) total | 12 usable input(s), 9 usable output(s). Select devices and MOUNT AUDIO ENGINE.
