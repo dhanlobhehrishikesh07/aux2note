@@ -870,16 +870,23 @@ class Tab(BaseTab):
                 c.create_text(pr[0], pr[1], text=text, fill=col, font=theme.font("SMALL"))
 
         if self.show_speakers_var.get():
-            for lbl, az, el, dist in ATMOS_SPEAKER_MARKERS:
-                sx3, sy3, sz3 = sa.spherical_to_cartesian(az, el, dist)
+            scene_spks = getattr(scene, "speakers", None)
+            if scene_spks:
+                markers = [(sp.id, sp.x, sp.y, sp.z, sp.enabled) for sp in scene_spks]
+            else:
+                markers = [
+                    (lbl, *sa.spherical_to_cartesian(az, el, dist), True)
+                    for lbl, az, el, dist in ATMOS_SPEAKER_MARKERS
+                ]
+            for lbl, sx3, sy3, sz3, en in markers:
                 pr = proj(sx3, sy3, sz3)
                 if not pr:
                     continue
-                if sz3 > 0.2:
+                if abs(sz3) > 0.2:
                     fl = proj(sx3, sy3, 0.0)
                     if fl:
                         c.create_line(fl[0], fl[1], pr[0], pr[1], fill="#1C2634", dash=(2, 4))
-                col = "#5B4B8A" if sz3 > 0.2 else "#3B4A5E"
+                col = "#333333" if not en else ("#5B4B8A" if sz3 > 0.2 else "#3B4A5E")
                 c.create_rectangle(pr[0] - 4, pr[1] - 4, pr[0] + 4, pr[1] + 4,
                                    fill=col, outline="#7A8EA8", width=1)
                 c.create_text(pr[0], pr[1] - 9, text=lbl, fill="#6A7C93", font=theme.font("SMALL"))
@@ -990,9 +997,24 @@ class Tab(BaseTab):
         if sel_info is not None:
             t, x, y, z, az, el, dist = sel_info
             ax, ay, az_adm = sa.cartesian_to_adm(x, y, z, scene.stage_radius)
+            gerzon_txt = ""
+            if hasattr(scene, "speakers") and hasattr(scene, "params"):
+                try:
+                    import spatial_panner as _sp_pan
+                    _peng = _sp_pan.SpatialPannerEngine.from_scene(scene)
+                    _ploc = scene.listener.world_to_listener((x, y, z))
+                    _g = _peng.pan_direction(_ploc)
+                    _gm = _sp_pan.compute_gerzon_vectors(_g, scene.speakers, scene.listener, _ploc)
+                    gerzon_txt = (
+                        f"  |  {scene.params['panner'].upper()}: "
+                        f"|r_V|={_gm.r_v_len:.2f} ({_gm.r_v_err_deg:.1f}°) "
+                        f"|r_E|={_gm.r_e_len:.2f} ({_gm.r_e_err_deg:.1f}°)"
+                    )
+                except Exception:
+                    pass
             hud_lines.append(
                 f"Selected: {t.name}  |  Az {az:+.0f}°  El {el:+.0f}°  Dist {dist:.2f} m  |  "
-                f"Atmos ADM ({ax:+.2f}, {ay:+.2f}, {az_adm:+.2f})"
+                f"Atmos ADM ({ax:+.2f}, {ay:+.2f}, {az_adm:+.2f}){gerzon_txt}"
             )
         c.create_text(10, 10, anchor="nw", text="\n".join(hud_lines),
                       fill="#9FB3C8", font=theme.font("MONO"))

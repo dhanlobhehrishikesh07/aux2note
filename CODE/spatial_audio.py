@@ -312,6 +312,18 @@ class SpatialConfig:
         az_deg, el_deg, dist = cartesian_to_spherical(x, y, z)
         return x, y, z, az_deg, el_deg, dist
 
+    def evaluate_kinematics(self, t_sec, master_rot_deg=0.0,
+                            listener_pos=(0.0, 0.0, 0.0), dt=1e-3,
+                            facing_mode="listener", custom_facing=None):
+        """Return SourceKinematics(position, velocity, facing, az, el, dist)
+        by wrapping `self.evaluate(...)` with central-difference velocity dp/dt."""
+        from spatial_scene import evaluate_source_kinematics
+        return evaluate_source_kinematics(
+            self, t_sec, master_rot_deg=master_rot_deg,
+            listener_pos=listener_pos, dt=dt,
+            facing_mode=facing_mode, custom_facing=custom_facing,
+        )
+
     def sample_trail(self, t_now, duration=12.0, steps=64, master_rot_deg=0.0):
         """Sample (x, y, z) trajectory points for UI trail drawing."""
         if self.mode == "recorded" and self._recorded_path:

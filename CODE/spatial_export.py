@@ -201,6 +201,47 @@ def render_spatial_stereo(
 
     chains = [t.effects.clone() for t in active]
     bypassed = [c.is_bypassed() for c in chains]
+    use_doppler = bool(hasattr(sc, "params") and sc.params["doppler_enabled"])
+    if use_doppler:
+        from spatial_propagation import PropagationProcessor
+        prop_procs = [PropagationProcessor(sample_rate, sc.params, offline_sinc16=True) for _ in active]
+        lis_pos = sc.listener.position if hasattr(sc, "listener") else (0.0, 0.0, 0.0)
+    else:
+        prop_procs = None
+        lis_pos = (0.0, 0.0, 0.0)
+    has_v3_params = hasattr(sc, "params")
+    use_true_xtc = (
+        has_v3_params
+        and lmode == "laptop"
+        and sc.params["panner"] != "legacy"
+        and bool(sc.params["xtc_enabled"])
+    )
+    sofa_ds = getattr(sc, "_hrtf_dataset", None)
+    if (sofa_ds is None and has_v3_params and sc.params["hrtf_source"] == "sofa"
+            and getattr(sc, "sofa_path", "") and os.path.isfile(sc.sofa_path)):
+        from spatial_binaural import load_sofa
+        sofa_ds = load_sofa(sc.sofa_path, target_sample_rate=sample_rate)
+    use_sofa = (
+        has_v3_params
+        and sc.params["hrtf_source"] == "sofa"
+        and sofa_ds is not None
+        and lmode in ("headphones", "laptop")
+    )
+    sofa_conv = None
+    if use_sofa:
+        from spatial_binaural import BatchedBinauralConvolver
+        sofa_conv = BatchedBinauralConvolver(max(len(active), 1), RENDER_BLOCK, sofa_ds.n_taps)
+    xtc_proc = None
+    if use_true_xtc:
+        from spatial_binaural import CrosstalkCanceller, design_xtc_filters
+        xtc_bank = design_xtc_filters(
+            sample_rate=sample_rate,
+            params=sc.params,
+            speakers=getattr(sc, "speakers", None),
+            listener=getattr(sc, "listener", None),
+        )
+        xtc_proc = CrosstalkCanceller(xtc_bank, block_size=RENDER_BLOCK)
+
     bank = DelayBankSpatialMixer(sample_rate)
     room_fx = SpatialRoomFX(sample_rate)
     fx_l = master_fx.clone() if master_fx is not None else None
@@ -227,13 +268,21 @@ def render_spatial_stereo(
             timeline_pos = pos - loop_idx * arr_len
             if arr_len > 0 and (timeline_pos + n <= 0 or timeline_pos >= arr_len):
                 continue
-            for t, chain, is_byp in zip(active, chains, bypassed):
+            for t_idx, (t, chain, is_byp) in enumerate(zip(active, chains, bypassed)):
                 sp = getattr(t, "spatial", None)
                 if sc.enabled and sp is not None and sp.enabled:
                     row = src_mat[k3d, :n]
                     if not _read_track_fast(t, chain, is_byp, timeline_pos, row):
                         continue
-                    _, _, _, az, el, dist = _track_3d_pos(t, t_mid, sc)
+                    tx, ty, tz, az, el, dist = _track_3d_pos(t, t_mid, sc)
+                    if use_doppler:
+                        t_end = (pos + n) / float(sample_rate)
+                        pfn = (lambda tt, _t=t, _sc=sc: _track_3d_pos(_t, tt, _sc)[:3]) if sc.params["retarded_time_enabled"] else None
+                        row[:], _ = prop_procs[t_idx].process_block(
+                            row, (tx, ty, tz), listener_pos=lis_pos, params=sc.params,
+                            apply_distance_gain=False, apply_air_absorption=True,
+                            pos_fn=pfn, t_end_sec=t_end,
+                        )
                     az_l.append(az)
                     el_l.append(el)
                     dist_l.append(dist)
@@ -253,22 +302,39 @@ def render_spatial_stereo(
                     block_r += dst * (g * (1.0 + min(pan, 0.0)))
 
         if k3d > 0:
-            tl, tr, rl, rr = bank.process_batch(
-                src_mat[:k3d, :n],
-                np.asarray(az_l, dtype=np.float32),
-                np.asarray(el_l, dtype=np.float32),
-                np.asarray(dist_l, dtype=np.float32),
-                np.asarray(gain_l, dtype=np.float32),
-                np.asarray(rm_l, dtype=np.float32),
-                np.asarray(sp_l, dtype=np.float32),
-                listening_mode=lmode,
-            )
+            if use_sofa:
+                itd_sc = float(sc.params["itd_scale"])
+                if sofa_conv.n_sources < k3d:
+                    from spatial_binaural import BatchedBinauralConvolver
+                    sofa_conv = BatchedBinauralConvolver(k3d, RENDER_BLOCK, sofa_ds.n_taps)
+                for idx_s in range(k3d):
+                    p_dir = spherical_to_cartesian(az_l[idx_s], el_l[idx_s], 1.0)
+                    hl, hr, _ = sofa_ds.interpolate(p_dir, itd_scale=itd_sc)
+                    g_s = float(gain_l[idx_s]) / (1.0 + 0.34 * max(0.0, float(dist_l[idx_s]) - 0.9))
+                    sofa_conv.set_hrir(idx_s, hl * g_s, hr * g_s)
+                tl, tr = sofa_conv.process_batch(src_mat[:k3d, :n])
+                rl = np.zeros(n, dtype=np.float32)
+                rr = np.zeros(n, dtype=np.float32)
+            else:
+                eff_lmode = "headphones" if use_true_xtc else lmode
+                tl, tr, rl, rr = bank.process_batch(
+                    src_mat[:k3d, :n],
+                    np.asarray(az_l, dtype=np.float32),
+                    np.asarray(el_l, dtype=np.float32),
+                    np.asarray(dist_l, dtype=np.float32),
+                    np.asarray(gain_l, dtype=np.float32),
+                    np.asarray(rm_l, dtype=np.float32),
+                    np.asarray(sp_l, dtype=np.float32),
+                    listening_mode=eff_lmode,
+                )
+            if sc.room_wet > 1e-4 and np.any(rl):
+                wl, wr = room_fx.process(rl, rr, wet=sc.room_wet, room_size=sc.room_size)
+                tl = (tl + wl).astype(np.float32)
+                tr = (tr + wr).astype(np.float32)
+            if use_true_xtc and xtc_proc is not None:
+                tl, tr = xtc_proc.process_block(tl, tr)
             block_l += tl
             block_r += tr
-            if sc.room_wet > 1e-4:
-                wl, wr = room_fx.process(rl, rr, wet=sc.room_wet, room_size=sc.room_size)
-                block_l += wl
-                block_r += wr
 
         if not mfx_bypassed:
             block_l = fx_l.process(block_l)
@@ -307,10 +373,34 @@ def render_surround_bed(
         return np.zeros((sample_rate, n_ch), dtype=np.float32)
 
     sc = scene.clone() if scene is not None else SpatialScene()
+    panner_mode = sc.params["panner"] if hasattr(sc, "params") else "legacy"
+    use_v3_panner = (panner_mode in ("vbap", "ambisonic"))
+
+    v3_engine = None
+    lfe_send_lin = 0.18
+    if use_v3_panner:
+        from spatial_scene import ListenerSpec, SpeakerSpec
+        from spatial_panner import SpatialPannerEngine, GainVectorSmoother
+        smpte_spks = [None] * n_ch
+        for ch_idx, (ux, uy, uz) in layout:
+            smpte_spks[ch_idx] = SpeakerSpec(f"CH{ch_idx}", ux * 2.0, uy * 2.0, uz * 2.0)
+        smpte_spks[3] = SpeakerSpec("LFE", 0.0, 2.0, -0.35)
+        v3_engine = SpatialPannerEngine(smpte_spks, ListenerSpec(), sc.params)
+        lfe_send_lin = float(10.0 ** (float(sc.params["lfe_gain_db"]) / 20.0))
+
     active = _active_tracks(tracks)
     arr_len, loops, total_len = _arrangement_total(tracks, sample_rate, loop_count, extra_tail_sec)
     chains = [t.effects.clone() for t in active]
     prev_gains = [None] * len(active)
+    smoothers = [GainVectorSmoother(n_ch) for _ in active] if use_v3_panner else None
+    use_doppler_bed = bool(hasattr(sc, "params") and sc.params["doppler_enabled"])
+    if use_doppler_bed:
+        from spatial_propagation import PropagationProcessor
+        bed_props = [PropagationProcessor(sample_rate, sc.params, offline_sinc16=True) for _ in active]
+        bed_lis_pos = sc.listener.position if hasattr(sc, "listener") else (0.0, 0.0, 0.0)
+    else:
+        bed_props = None
+        bed_lis_pos = (0.0, 0.0, 0.0)
 
     a_lfe = float(math.exp(-2.0 * math.pi * 120.0 / float(sample_rate)))
     lfe_z = 0.0
@@ -333,21 +423,35 @@ def render_surround_bed(
                 if not np.any(mono):
                     continue
                 x, y, z, _, _, _ = _track_3d_pos(t, t_mid, sc)
+                if use_doppler_bed:
+                    t_end = (pos + n) / float(sample_rate)
+                    pfn = (lambda tt, _t=t, _sc=sc: _track_3d_pos(_t, tt, _sc)[:3]) if sc.params["retarded_time_enabled"] else None
+                    mono, _ = bed_props[idx].process_block(
+                        mono, (x, y, z), listener_pos=bed_lis_pos, params=sc.params,
+                        apply_distance_gain=False, apply_air_absorption=True,
+                        pos_fn=pfn, t_end_sec=t_end,
+                    )
                 sp = getattr(t, "spatial", None)
                 spread = sp.spread if sp is not None else 0.0
-                g_new = compute_speaker_gains(x, y, z, layout, n_ch, spread=spread)
-                g_old = prev_gains[idx]
-                if g_old is None:
-                    g_old = g_new
-                prev_gains[idx] = g_new
-                for ch, _ in layout:
-                    g0, g1 = float(g_old[ch]), float(g_new[ch])
-                    if g0 > 1e-5 or g1 > 1e-5:
-                        if abs(g1 - g0) < 1e-5:
-                            block[:, ch] += mono * g1
-                        else:
-                            block[:, ch] += mono * (g0 + (g1 - g0) * ramp)
-                lfe_bus += mono * 0.18
+                if use_v3_panner:
+                    sp_deg = max(float(sc.params["vbap_spread_deg"]), float(spread) * 90.0)
+                    g_new = v3_engine.compute_gains((x, y, z), include_distance=True, spread_deg=sp_deg)
+                    smoothers[idx].apply_add(mono, g_new, block)
+                    lfe_bus += mono * lfe_send_lin
+                else:
+                    g_new = compute_speaker_gains(x, y, z, layout, n_ch, spread=spread)
+                    g_old = prev_gains[idx]
+                    if g_old is None:
+                        g_old = g_new
+                    prev_gains[idx] = g_new
+                    for ch, _ in layout:
+                        g0, g1 = float(g_old[ch]), float(g_new[ch])
+                        if g0 > 1e-5 or g1 > 1e-5:
+                            if abs(g1 - g0) < 1e-5:
+                                block[:, ch] += mono * g1
+                            else:
+                                block[:, ch] += mono * (g0 + (g1 - g0) * ramp)
+                    lfe_bus += mono * 0.18
 
         if np.any(lfe_bus):
             lfe_filt, zf = lfilter([1.0 - a_lfe], [1.0, -a_lfe], lfe_bus, zi=[lfe_z])

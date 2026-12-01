@@ -22,7 +22,10 @@ from telemetry import Telemetry, short_mode
 import latency_core
 from split_stream import SplitStream
 from debug_log import TestSignal
-from spatial_audio import SpatialScene, SpatialPanner, SpatialRoomFX, DelayBankSpatialMixer
+from spatial_audio import SpatialPanner, SpatialRoomFX, DelayBankSpatialMixer
+from spatial_scene import SpatialSceneV2 as SpatialScene
+from spatial_propagation import PropagationProcessor
+from spatial_binaural import BatchedBinauralConvolver, CrosstalkCanceller, design_xtc_filters
 
 
 class AudioEngine:
@@ -54,6 +57,9 @@ class AudioEngine:
         self.spatial_scene = SpatialScene()
         self._spatial_room = SpatialRoomFX(sample_rate)
         self._spatial_bank = DelayBankSpatialMixer(sample_rate)
+        self._sofa_conv = None
+        self._xtc_proc = None
+        self._xtc_sig = None
         self._batch_src = None
         self._batch_cap = (0, 0)
         # Multi-threaded DAW-style lookahead prefetcher for 12..200+ tracks
@@ -185,6 +191,9 @@ class AudioEngine:
         self.master_fx_r.from_dict(old)
         self._spatial_room = SpatialRoomFX(rate)
         self._spatial_bank = DelayBankSpatialMixer(rate)
+        self._sofa_conv = None
+        self._xtc_proc = None
+        self._xtc_sig = None
         self._lookahead.invalidate()
 
     def open_stream(self, in_device, out_device, cfg=None):
@@ -741,8 +750,15 @@ class AudioEngine:
                 if t.tail_samples_left > 0:
                     t.tail_samples_left = 0
                     t.effects.reset_state()
+                prop_p = getattr(t, '_prop_proc', None)
+                if prop_p is not None:
+                    prop_p.reset()
             (spatial_bank or self._spatial_bank).reset()
             (spatial_room or self._spatial_room).reset()
+            if self._xtc_proc is not None:
+                self._xtc_proc.reset()
+            if self._sofa_conv is not None:
+                self._sofa_conv.reset()
             return
 
         scene = self.spatial_scene
@@ -806,7 +822,19 @@ class AudioEngine:
                 else:
                     row *= mg_t
                     g_scalar = 1.0
-                _, _, _, az, el, dist = sp.evaluate(t_mid, master_rot_deg=mrot)
+                tx, ty, tz, az, el, dist = sp.evaluate(t_mid, master_rot_deg=mrot)
+                if hasattr(scene, "params") and scene.params["doppler_enabled"]:
+                    prop_p = getattr(t, "_prop_proc", None)
+                    if prop_p is None or prop_p.sample_rate != sr:
+                        prop_p = t._prop_proc = PropagationProcessor(self.sample_rate, scene.params)
+                    lis_pos = scene.listener.position if hasattr(scene, "listener") else (0.0, 0.0, 0.0)
+                    t_end = (pos + frames) / sr
+                    pos_fn = (lambda tt, _sp=sp, _mr=mrot: _sp.evaluate(tt, master_rot_deg=_mr)[:3]) if scene.params["retarded_time_enabled"] else None
+                    row[:], _ = prop_p.process_block(
+                        row, (tx, ty, tz), listener_pos=lis_pos, params=scene.params,
+                        apply_distance_gain=False, apply_air_absorption=True,
+                        pos_fn=pos_fn, t_end_sec=t_end,
+                    )
                 az_list.append(az)
                 el_list.append(el)
                 dist_list.append(dist)
@@ -839,22 +867,76 @@ class AudioEngine:
                 mix_r += samples * rg
 
         if k3d > 0:
-            tl, tr, rl, rr = bank.process_batch(
-                src_mat[:k3d],
-                np.asarray(az_list, dtype=np.float32),
-                np.asarray(el_list, dtype=np.float32),
-                np.asarray(dist_list, dtype=np.float32),
-                np.asarray(gain_list, dtype=np.float32),
-                np.asarray(rm_list, dtype=np.float32),
-                np.asarray(sp_list, dtype=np.float32),
-                listening_mode=lmode,
+            has_v3_params = hasattr(scene, "params")
+            use_true_xtc = (
+                has_v3_params
+                and lmode == "laptop"
+                and scene.params["panner"] != "legacy"
+                and bool(scene.params["xtc_enabled"])
             )
+            sofa_ds = getattr(scene, "_hrtf_dataset", None)
+            use_sofa = (
+                has_v3_params
+                and scene.params["hrtf_source"] == "sofa"
+                and sofa_ds is not None
+                and lmode in ("headphones", "laptop")
+            )
+            if use_sofa:
+                if (self._sofa_conv is None
+                        or self._sofa_conv.n_sources < k3d
+                        or self._sofa_conv.block_size != frames
+                        or self._sofa_conv.n_taps != sofa_ds.n_taps):
+                    self._sofa_conv = BatchedBinauralConvolver(max(k3d, 16), frames, sofa_ds.n_taps)
+                itd_sc = float(scene.params["itd_scale"])
+                for idx_s in range(k3d):
+                    p_dir = sm_sph_to_cart(az_list[idx_s], el_list[idx_s])
+                    hl, hr, _ = sofa_ds.interpolate(p_dir, itd_scale=itd_sc)
+                    g_s = float(gain_list[idx_s]) / (1.0 + 0.34 * max(0.0, float(dist_list[idx_s]) - 0.9))
+                    self._sofa_conv.set_hrir(idx_s, hl * g_s, hr * g_s)
+                tl, tr = self._sofa_conv.process_batch(src_mat[:k3d])
+                rl = np.zeros(frames, dtype=np.float32)
+                rr = np.zeros(frames, dtype=np.float32)
+            else:
+                eff_lmode = "headphones" if use_true_xtc else lmode
+                tl, tr, rl, rr = bank.process_batch(
+                    src_mat[:k3d],
+                    np.asarray(az_list, dtype=np.float32),
+                    np.asarray(el_list, dtype=np.float32),
+                    np.asarray(dist_list, dtype=np.float32),
+                    np.asarray(gain_list, dtype=np.float32),
+                    np.asarray(rm_list, dtype=np.float32),
+                    np.asarray(sp_list, dtype=np.float32),
+                    listening_mode=eff_lmode,
+                )
+            if scene.room_wet > 1e-4 and np.any(rl):
+                wl, wr = room_fx.process(rl, rr, wet=scene.room_wet, room_size=scene.room_size)
+                tl = (tl + wl).astype(np.float32)
+                tr = (tr + wr).astype(np.float32)
+            if use_true_xtc:
+                xtc_sig = (
+                    int(self.sample_rate), frames,
+                    float(scene.params["xtc_beta"]),
+                    float(scene.params["xtc_head_shadow"]),
+                    int(scene.params["xtc_fir_taps"]),
+                    float(scene.params["speaker_span_deg"]),
+                    float(scene.params["temperature_c"]),
+                    tuple((s.id, round(s.x, 3), round(s.y, 3), round(s.z, 3), s.enabled)
+                          for s in getattr(scene, "speakers", ())),
+                    (round(scene.listener.x, 3), round(scene.listener.y, 3), round(scene.listener.z, 3))
+                    if hasattr(scene, "listener") else (0.0, 0.0, 0.0),
+                )
+                if self._xtc_proc is None or self._xtc_sig != xtc_sig:
+                    xtc_bank = design_xtc_filters(
+                        sample_rate=self.sample_rate,
+                        params=scene.params,
+                        speakers=getattr(scene, "speakers", None),
+                        listener=getattr(scene, "listener", None),
+                    )
+                    self._xtc_proc = CrosstalkCanceller(xtc_bank, block_size=frames)
+                    self._xtc_sig = xtc_sig
+                tl, tr = self._xtc_proc.process_block(tl, tr)
             mix_l += tl
             mix_r += tr
-            if scene.room_wet > 1e-4:
-                wl, wr = room_fx.process(rl, rr, wet=scene.room_wet, room_size=scene.room_size)
-                mix_l += wl
-                mix_r += wr
 
 def _tail_samples(chain, sample_rate):
     """How long (in samples) delay / reverb keep ringing after the input
@@ -1099,3 +1181,11 @@ class _LookaheadMixer:
                 region = max(1, eng.loop_end - eng.loop_start)
                 nxt = eng.loop_start + ((nxt - eng.loop_start) % region)
             self._render_pos = nxt
+
+
+def sm_sph_to_cart(az_deg, el_deg):
+    import math as _m
+    az = _m.radians(float(az_deg))
+    el = _m.radians(max(-89.9, min(89.9, float(el_deg))))
+    ce = _m.cos(el)
+    return (ce * _m.sin(az), ce * _m.cos(az), _m.sin(el))

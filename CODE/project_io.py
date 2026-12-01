@@ -17,6 +17,7 @@ import soundfile as sf
 from track import Track
 from effects import soft_limit
 from version import APP_VERSION
+from spatial_scene import SPATIAL_VERSION, SpatialSceneV2, migrate_v1_track_spatial
 
 PROJECT_VERSION = 1   # file FORMAT version (unchanged, old files still load)
 RENDER_BLOCK = 2048
@@ -44,6 +45,7 @@ def save_project(path, engine):
             "input_monitor_enabled": engine.input_monitor_enabled,
             "record_with_output_enabled": engine.record_with_output_enabled,
             "monitor_gain": engine.monitor_gain,
+            "spatial_version": SPATIAL_VERSION,
             "spatial_scene": engine.spatial_scene.to_dict() if hasattr(engine, "spatial_scene") else None,
             "tracks": [],
         }
@@ -83,6 +85,16 @@ def load_project(path, sample_rate_hint=48000):
             t.load_meta_dict(meta)
             tracks.append(t)
 
+    raw_scene = data.get("spatial_scene")
+    raw_sp_ver = data.get("spatial_version")
+    if isinstance(raw_scene, dict):
+        scene_in = dict(raw_scene)
+        if "spatial_version" not in scene_in and raw_sp_ver is not None:
+            scene_in["spatial_version"] = raw_sp_ver
+        migrated_scene = SpatialSceneV2().from_dict(scene_in).to_dict()
+    else:
+        migrated_scene = None
+
     transport = {
         "loop_enabled": data.get("loop_enabled", False),
         "loop_start": data.get("loop_start", 0),
@@ -92,7 +104,8 @@ def load_project(path, sample_rate_hint=48000):
         "input_monitor_enabled": data.get("input_monitor_enabled", False),
         "record_with_output_enabled": data.get("record_with_output_enabled", False),
         "monitor_gain": data.get("monitor_gain", 1.0),
-        "spatial_scene": data.get("spatial_scene"),
+        "spatial_version": int(raw_sp_ver) if raw_sp_ver is not None else 1,
+        "spatial_scene": migrated_scene,
         "sample_rate": sr,
         # Phase 4b: old files have no "audio" section -> rate from the file,
         # block size left to the user's current setting ("present" False).

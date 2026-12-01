@@ -34,7 +34,7 @@ import debug_log
 import power_plan
 from debug_center import DebugCenter
 import project_io
-from spatial_audio import SpatialScene
+from spatial_scene import SpatialSceneV2 as SpatialScene
 from spatial_export_dialog import SpatialExportDialog
 import tabs
 import ui_theme as theme
@@ -220,7 +220,7 @@ class LiveLooperApp:
         filem.add_command(label="Quit", command=self.on_close)
         menubar.add_cascade(label="File", menu=filem)
         viewm = tk.Menu(menubar, **opts)
-        _tab_menu_labels = {"spatial": "3D Stage"}
+        _tab_menu_labels = {"spatial": "3D Stage", "layout": "Layout"}
         for i, name in enumerate(tabs.TAB_NAMES):
             lbl = _tab_menu_labels.get(name, name.capitalize())
             viewm.add_command(label=lbl + " tab", accelerator=f"Ctrl+{i + 1}",
@@ -1045,12 +1045,20 @@ class LiveLooperApp:
     # Export
     # ------------------------------------------------------------------ #
     def _refresh_spatial_tab(self):
-        st = self.tab_widgets.get("spatial") if hasattr(self, "tab_widgets") else None
+        if not hasattr(self, "tab_widgets"):
+            return
+        st = self.tab_widgets.get("spatial")
         if st is not None and hasattr(st, "on_show"):
             try:
                 st._sync_scene_controls()
                 st._refresh_track_list(force=True)
                 st.redraw_stage()
+            except Exception:
+                pass
+        lt = self.tab_widgets.get("layout")
+        if lt is not None and hasattr(lt, "refresh_all"):
+            try:
+                lt.refresh_all()
             except Exception:
                 pass
 

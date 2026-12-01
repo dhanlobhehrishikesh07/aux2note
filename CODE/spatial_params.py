@@ -1,0 +1,491 @@
+"""
+spatial_params.py  (Aux2Note Spatial Audio v3 — Phase 0)
+
+Single source of truth for every spatial audio parameter (Section 2.4 of the
+Aux2Note Spatial Audio v3 Developer Guide).
+
+Every parameter is registered as a `ParamSpec` carrying:
+    key, group, label, unit, kind, min, max, choices, default, description, math_note
+
+The settings UI, project save/load, presets, DSP modules, and unit tests all
+read from `PARAM_REGISTRY` / `PARAM_BY_KEY` — no hidden magic numbers in DSP.
+"""
+
+from dataclasses import dataclass
+from typing import Any, Optional, Tuple
+
+
+@dataclass(frozen=True)
+class ParamSpec:
+    """Schema entry for a single spatial audio setting."""
+    key: str
+    group: str
+    label: str
+    unit: str
+    kind: str                              # "float" | "int" | "bool" | "enum"
+    default: Any
+    min: Optional[float] = None
+    max: Optional[float] = None
+    choices: Optional[Tuple[Any, ...]] = None
+    description: str = ""
+    math_note: str = ""
+
+    def validate(self, value, strict=False):
+        """Coerce and validate `value` against this spec.
+
+        When `strict=False` (default, used when loading user/old project files),
+        invalid types fall back to `self.default` and out-of-range numbers clamp
+        to `[min, max]`. When `strict=True`, invalid values raise `ValueError`.
+        """
+        if self.kind == "bool":
+            if isinstance(value, bool):
+                return value
+            if isinstance(value, (int, float)) and value in (0, 1):
+                return bool(value)
+            if isinstance(value, str) and value.strip().lower() in ("true", "false", "1", "0"):
+                return value.strip().lower() in ("true", "1")
+            if strict:
+                raise ValueError(f"{self.key}: expected bool, got {value!r}")
+            return self.default
+
+        if self.kind == "enum":
+            if self.choices and value in self.choices:
+                return value
+            # Allow numeric coercion for integer choice enums like frac_delay_order (1, 3, 7)
+            if self.choices and all(isinstance(c, int) for c in self.choices):
+                try:
+                    iv = int(value)
+                    if iv in self.choices:
+                        return iv
+                except (TypeError, ValueError):
+                    pass
+            if strict:
+                raise ValueError(f"{self.key}: {value!r} not in {self.choices}")
+            return self.default
+
+        if self.kind == "int":
+            if isinstance(value, bool):
+                if strict:
+                    raise ValueError(f"{self.key}: expected int, got bool")
+                return self.default
+            try:
+                iv = int(round(float(value)))
+            except (TypeError, ValueError):
+                if strict:
+                    raise ValueError(f"{self.key}: expected int, got {value!r}")
+                return self.default
+            if self.min is not None and iv < int(self.min):
+                if strict:
+                    raise ValueError(f"{self.key}: {iv} < min {self.min}")
+                iv = int(self.min)
+            if self.max is not None and iv > int(self.max):
+                if strict:
+                    raise ValueError(f"{self.key}: {iv} > max {self.max}")
+                iv = int(self.max)
+            return iv
+
+        # kind == "float"
+        if isinstance(value, bool):
+            if strict:
+                raise ValueError(f"{self.key}: expected float, got bool")
+            return self.default
+        try:
+            fv = float(value)
+        except (TypeError, ValueError):
+            if strict:
+                raise ValueError(f"{self.key}: expected float, got {value!r}")
+            return self.default
+        if fv != fv or fv in (float("inf"), float("-inf")):
+            if strict:
+                raise ValueError(f"{self.key}: non-finite float {value!r}")
+            return self.default
+        if self.min is not None and fv < float(self.min):
+            if strict:
+                raise ValueError(f"{self.key}: {fv} < min {self.min}")
+            fv = float(self.min)
+        if self.max is not None and fv > float(self.max):
+            if strict:
+                raise ValueError(f"{self.key}: {fv} > max {self.max}")
+            fv = float(self.max)
+        return fv
+
+    def to_meta_dict(self):
+        return {
+            "key": self.key,
+            "group": self.group,
+            "label": self.label,
+            "unit": self.unit,
+            "kind": self.kind,
+            "min": self.min,
+            "max": self.max,
+            "choices": list(self.choices) if self.choices is not None else None,
+            "default": self.default,
+            "description": self.description,
+            "math_note": self.math_note,
+        }
+
+
+# --------------------------------------------------------------------------- #
+# Master Parameter Registry (Guide Section 2.4)
+# --------------------------------------------------------------------------- #
+PARAM_REGISTRY = (
+    # ---- Global ---- #
+    ParamSpec(
+        key="output_mode", group="Global", label="Output Mode", unit="",
+        kind="enum", default="headphones",
+        choices=("headphones", "stereo_speakers", "multi_speakers"),
+        description="Selects which spatial renderer runs (headphones, stereo speakers, or multichannel).",
+        math_note="Routes scene to binaural HRTF, 2-speaker XTC, or N-speaker VBAP/Ambisonics.",
+    ),
+    ParamSpec(
+        key="temperature_c", group="Global", label="Air Temperature", unit="°C",
+        kind="float", default=20.0, min=-10.0, max=45.0,
+        description="Ambient air temperature used to compute speed of sound.",
+        math_note="c = 331.3 + 0.606 * T [m/s] (343.42 m/s at 20 °C).",
+    ),
+    ParamSpec(
+        key="humidity_pct", group="Global", label="Relative Humidity", unit="%",
+        kind="float", default=50.0, min=10.0, max=100.0,
+        description="Ambient relative humidity affecting high-frequency air absorption.",
+        math_note="Feeds air-absorption attenuation coefficient alpha(f, T, RH).",
+    ),
+    ParamSpec(
+        key="air_absorption_mode", group="Global", label="Air Absorption Model", unit="",
+        kind="enum", default="simple",
+        choices=("simple", "iso9613"),
+        description="High-frequency air-absorption model: fast 1/(1+k*r) cutoff or ISO 9613-1 atmospheric formula.",
+        math_note="simple: f_c = 18000 / (1 + k*r); iso9613: solves alpha_ISO(f_c, T, RH) * r = 3.01 dB.",
+    ),
+    ParamSpec(
+        key="stage_radius_m", group="Global", label="Stage Radius", unit="m",
+        kind="float", default=5.0, min=1.0, max=20.0,
+        description="Half-extent of the 3D stage used to normalize coordinates for Dolby Atmos ADM export.",
+        math_note="p_adm = clamp(p_world / stage_radius_m, -1, +1).",
+    ),
+
+    # ---- Panning ---- #
+    ParamSpec(
+        key="panner", group="Panning", label="Speaker Panning Law", unit="",
+        kind="enum", default="vbap",
+        choices=("vbap", "ambisonic", "legacy"),
+        description="Directional panning algorithm for speaker arrays (legacy preserves v1 sound).",
+        math_note="vbap: g = p^T L^-1; ambisonic: g = D Y(az,el); legacy: ((dot+1)/2)^p.",
+    ),
+    ParamSpec(
+        key="vbap_norm", group="Panning", label="VBAP Normalization", unit="",
+        kind="enum", default="power",
+        choices=("power", "amplitude", "energy"),
+        description="Normalization norm for VBAP speaker gains (power=L2, amplitude=L1, energy=VBIP exact r_E).",
+        math_note="power: g~/||g~||_2; amplitude: g~/||g~||_1; energy: sqrt(g~)/||sqrt(g~)||_2.",
+    ),
+    ParamSpec(
+        key="vbap_spread_deg", group="Panning", label="VBAP / MDAP Spread", unit="deg",
+        kind="float", default=0.0, min=0.0, max=90.0,
+        description="Angular source spread for Multiple-Direction Amplitude Panning.",
+        math_note="Sums power-normalized VBAP vectors distributed within +/- spread/2 around p.",
+    ),
+    ParamSpec(
+        key="ambisonic_order", group="Panning", label="Ambisonics Order", unit="",
+        kind="enum", default=1,
+        choices=(1, 2, 3),
+        description="Spherical-harmonic order for AmbiX SN3D Ambisonic encoding/decoding (4, 9, or 16 ch).",
+        math_note="K = (N + 1)^2 real SN3D spherical harmonics Y_n^m(az, el).",
+    ),
+    ParamSpec(
+        key="ambisonic_max_re", group="Panning", label="Ambisonics max-rE", unit="",
+        kind="bool", default=True,
+        description="Apply Daniel/Zotter 3D max-rE high-frequency order weighting to Ambisonic decoder.",
+        math_note="a_n = P_n(x_max) where x_max is the largest root of Legendre P_{N+1}(x).",
+    ),
+
+    # ---- Distance ---- #
+    ParamSpec(
+        key="distance_law_exp", group="Distance", label="Distance Roll-off Exponent", unit="",
+        kind="float", default=1.0, min=0.5, max=2.0,
+        description="Exponent of the inverse-distance attenuation curve.",
+        math_note="g_dist = (r_ref / max(r, r_min)) ** distance_law_exp.",
+    ),
+    ParamSpec(
+        key="ref_distance_m", group="Distance", label="Reference Distance", unit="m",
+        kind="float", default=1.0, min=0.25, max=5.0,
+        description="Distance at which distance attenuation gain equals 1.0 (0 dB).",
+        math_note="g_dist(r_ref) = 1.0.",
+    ),
+    ParamSpec(
+        key="min_distance_m", group="Distance", label="Minimum Distance Clamp", unit="m",
+        kind="float", default=0.25, min=0.1, max=1.0,
+        description="Lower distance clamp preventing infinite gain near the listener origin.",
+        math_note="r_eff = max(||p - L||, min_distance_m).",
+    ),
+
+    # ---- Doppler ---- #
+    ParamSpec(
+        key="doppler_enabled", group="Doppler", label="Doppler Pitch Shift", unit="",
+        kind="bool", default=False,
+        description="Enable physically consistent propagation-delay Doppler shift (off by default for music).",
+        math_note="y(t) = x(t - tau(t)), f'/f = 1 - dtau/dt = 1 - r_dot / c.",
+    ),
+    ParamSpec(
+        key="doppler_strength", group="Doppler", label="Doppler Strength", unit="",
+        kind="float", default=1.0, min=0.0, max=1.0,
+        description="Scales delay-line rate of change dtau/dt (0 = fixed delay, 1 = physical Doppler).",
+        math_note="tau_eff = tau_0 + s * (tau - tau_0).",
+    ),
+    ParamSpec(
+        key="max_delay_ms", group="Doppler", label="Max Propagation Delay", unit="ms",
+        kind="float", default=300.0, min=50.0, max=1000.0,
+        description="Maximum per-source propagation delay buffer length.",
+        math_note="buf_samples = ceil(max_delay_ms * fs / 1000) + frac_delay_order.",
+    ),
+    ParamSpec(
+        key="retarded_time_enabled", group="Doppler", label="Retarded Emission Time", unit="",
+        kind="bool", default=False,
+        description="Solve exact retarded emission time t - t_e = ||p(t_e) - L||/c via 2 fixed-point iterations.",
+        math_note="t_e^(k+1) = t - ||p(t_e^(k)) - L|| / c (2 iterations; off = first-order tau = r(t)/c).",
+    ),
+
+    # ---- Interp ---- #
+    ParamSpec(
+        key="frac_delay_order", group="Interp", label="Fractional Delay Order", unit="",
+        kind="enum", default=3,
+        choices=(1, 3, 7),
+        description="Interpolation order for fractional delay lines (1=linear, 3=Lagrange-3, 7=Lagrange-7).",
+        math_note="Lagrange polynomial basis L_k(mu) of degree N = frac_delay_order.",
+    ),
+
+    # ---- Binaural ---- #
+    ParamSpec(
+        key="hrtf_source", group="Binaural", label="HRTF Source", unit="",
+        kind="enum", default="model",
+        choices=("model", "sofa"),
+        description="Head-related transfer function source: analytic spherical model or SOFA dataset.",
+        math_note="model: Woodworth ITD + head shadow + pinna; sofa: min-phase HRIR + pure ITD.",
+    ),
+    ParamSpec(
+        key="itd_scale", group="Binaural", label="ITD Head-Size Scale", unit="",
+        kind="float", default=1.0, min=0.0, max=1.5,
+        description="Multiplier on interaural time difference (effective head radius scale).",
+        math_note="ITD = itd_scale * (a / c) * (sin(theta) + theta), a = 0.0875 m.",
+    ),
+
+    # ---- XTC ---- #
+    ParamSpec(
+        key="xtc_enabled", group="XTC", label="True FIR Crosstalk Cancel", unit="",
+        kind="bool", default=True,
+        description="Apply 2x2 frequency-domain regularised FIR crosstalk cancellation in stereo_speakers mode.",
+        math_note="Chain: binaural signal b -> H(w) = C^H(C C^H + beta(w)I)^-1 -> L/R speakers.",
+    ),
+    ParamSpec(
+        key="xtc_beta", group="XTC", label="XTC Regularization (beta)", unit="",
+        kind="float", default=0.01, min=0.0001, max=0.3,
+        description="Tikhonov regularization limiting inverse-filter boost in stereo crosstalk cancellation.",
+        math_note="H(w) = C^H (C C^H + beta(w) * I)^-1; raised below 200 Hz and above 8 kHz.",
+    ),
+    ParamSpec(
+        key="xtc_head_shadow", group="XTC", label="XTC Head Shadow Model", unit="",
+        kind="float", default=0.75, min=0.0, max=0.95,
+        description="Brown-Duda spherical head-shadow diffraction strength in the 2x2 XTC transfer matrix.",
+        math_note="S(w, theta) = (1 + j * (1 + s*cos(theta)) * w/w0) / (1 + j * w/w0), w0 = c/a.",
+    ),
+    ParamSpec(
+        key="xtc_fir_taps", group="XTC", label="XTC FIR Filter Taps", unit="",
+        kind="enum", default=256,
+        choices=(128, 256, 512),
+        description="Causal FIR length for each entry of the 2x2 crosstalk-cancellation matrix.",
+        math_note="IFFT -> circular shift by N/2 -> Hann window (strictly stable FIR).",
+    ),
+    ParamSpec(
+        key="speaker_span_deg", group="XTC", label="Stereo Speaker Span", unit="deg",
+        kind="float", default=30.0, min=10.0, max=90.0,
+        description="Full angular separation between left and right stereo speakers seen from listener.",
+        math_note="Speakers at +/- (speaker_span_deg / 2) in horizontal plane (or taken from real layout).",
+    ),
+
+    # ---- Source ---- #
+    ParamSpec(
+        key="directivity_a", group="Source", label="Source Directivity (a)", unit="",
+        kind="float", default=1.0, min=0.0, max=1.0,
+        description="Polar directivity factor (1.0 = omnidirectional, 0.5 = cardioid, 0.0 = figure-8).",
+        math_note="g_dir = a + (1 - a) * cos(theta_f), theta_f = angle(facing, to_listener).",
+    ),
+    ParamSpec(
+        key="width_deg", group="Source", label="Source Decorrelated Width", unit="deg",
+        kind="float", default=0.0, min=0.0, max=120.0,
+        description="Angular width over which decorrelated source copies are distributed.",
+        math_note="n copies scaled by 1/sqrt(n) preserve total radiated energy.",
+    ),
+
+    # ---- Room ---- #
+    ParamSpec(
+        key="room_b_enabled", group="Room", label="Virtual Room B Enabled", unit="",
+        kind="bool", default=True,
+        description="Enable virtual room acoustics (early reflections and late FDN reverb).",
+        math_note="Switches Room B early reflection + FDN bus on/off.",
+    ),
+    ParamSpec(
+        key="er_order", group="Room", label="Early Reflection Order", unit="",
+        kind="int", default=1, min=0, max=3,
+        description="Maximum image-source reflection order for cuboid virtual Room B.",
+        math_note="Order 1 = 6 first-order wall images; order 2..3 adds higher-order bounces.",
+    ),
+    ParamSpec(
+        key="late_enabled", group="Room", label="Late FDN Tail Enabled", unit="",
+        kind="bool", default=True,
+        description="Enable feedback delay network (FDN) diffuse reverberation tail.",
+        math_note="8-line Householder FDN: A = I - 2 u u^T / N, g_i = 10^(-3 m_i / (fs * RT60)).",
+    ),
+    ParamSpec(
+        key="wet", group="Room", label="Virtual Room Wet Level", unit="",
+        kind="float", default=0.24, min=0.0, max=1.0,
+        description="Mix level of virtual Room B reflections and late reverb.",
+        math_note="Linear wet return scale in [0, 1].",
+    ),
+
+    # ---- Compensation ---- #
+    ParamSpec(
+        key="roomA_comp_enabled", group="Compensation", label="Real Room A Compensation", unit="",
+        kind="bool", default=False,
+        description="Enable optional calibrated EQ/delay compensation for the physical listening room.",
+        math_note="Applies bounded minimum-phase inverse EQ K_i(w) = target / |H_i(w)|.",
+    ),
+    ParamSpec(
+        key="comp_max_cut_db", group="Compensation", label="Max Room A Cut", unit="dB",
+        kind="float", default=6.0, min=0.0, max=12.0,
+        description="Maximum attenuation allowed in Room A compensation EQ.",
+        math_note="Clamps 20*log10(|K_i(w)|) >= -comp_max_cut_db.",
+    ),
+    ParamSpec(
+        key="comp_max_boost_db", group="Compensation", label="Max Room A Boost", unit="dB",
+        kind="float", default=3.0, min=0.0, max=6.0,
+        description="Maximum boost allowed in Room A compensation EQ (smaller than cut to avoid null over-drive).",
+        math_note="Clamps 20*log10(|K_i(w)|) <= +comp_max_boost_db.",
+    ),
+
+    # ---- Bass ---- #
+    ParamSpec(
+        key="xover_hz", group="Bass", label="Bass Crossover Frequency", unit="Hz",
+        kind="float", default=80.0, min=40.0, max=200.0,
+        description="Linkwitz-Riley 4th-order bass-management crossover frequency.",
+        math_note="LR4 = cascaded 2nd-order Butterworth HPF/LPF; |H_LP + H_HP| = 1 (flat sum).",
+    ),
+    ParamSpec(
+        key="lfe_gain_db", group="Bass", label="LFE Send Gain", unit="dB",
+        kind="float", default=-15.0, min=-30.0, max=0.0,
+        description="Subwoofer / LFE channel send level (replaces fixed v1 0.18 multiplier).",
+        math_note="g_lfe = 10 ** (lfe_gain_db / 20) (-15 dB ≈ 0.1778).",
+    ),
+
+    # ---- Output ---- #
+    ParamSpec(
+        key="limiter_ceiling_dbtp", group="Output", label="True-Peak Limiter Ceiling", unit="dBTP",
+        kind="float", default=-1.0, min=-6.0, max=0.0,
+        description="Maximum output ceiling for the master look-ahead true-peak limiter.",
+        math_note="ceiling_lin = 10 ** (limiter_ceiling_dbtp / 20).",
+    ),
+    ParamSpec(
+        key="limiter_lookahead_ms", group="Output", label="Limiter Look-ahead", unit="ms",
+        kind="float", default=5.0, min=1.0, max=20.0,
+        description="Look-ahead window for transparent gain reduction on output peaks.",
+        math_note="N_la = round(limiter_lookahead_ms * fs / 1000).",
+    ),
+
+    # ---- Head ---- #
+    ParamSpec(
+        key="head_tracking", group="Head", label="Head Tracking Source", unit="",
+        kind="enum", default="off",
+        choices=("off", "manual", "osc", "camera"),
+        description="Source of live listener head-orientation updates.",
+        math_note="Applies p_head = q_head^-1 * (p_world - L).",
+    ),
+    ParamSpec(
+        key="head_smooth_hz", group="Head", label="Head Orientation Smoothing", unit="Hz",
+        kind="float", default=4.0, min=0.5, max=20.0,
+        description="Cutoff frequency for smoothing listener head-orientation quaternion updates.",
+        math_note="alpha = 1 - exp(-2*pi*f_c*dt); SLERP(q_cur, q_target, alpha).",
+    ),
+)
+
+PARAM_BY_KEY = {spec.key: spec for spec in PARAM_REGISTRY}
+GROUPS = tuple(dict.fromkeys(spec.group for spec in PARAM_REGISTRY))
+
+
+def default_params():
+    """Return a fresh dict mapping every registered parameter key to its default."""
+    return {spec.key: spec.default for spec in PARAM_REGISTRY}
+
+
+def validate_param(key, value, strict=False):
+    """Validate and coerce a single parameter value by key."""
+    if key not in PARAM_BY_KEY:
+        if strict:
+            raise KeyError(f"Unknown spatial parameter: {key!r}")
+        return value
+    return PARAM_BY_KEY[key].validate(value, strict=strict)
+
+
+def schema_by_group():
+    """Return dict `{group_name: [ParamSpec, ...]}` preserving registry order."""
+    out = {g: [] for g in GROUPS}
+    for spec in PARAM_REGISTRY:
+        out[spec.group].append(spec)
+    return out
+
+
+class ParameterSet:
+    """Validated container of all spatial audio settings backed by `PARAM_REGISTRY`."""
+
+    def __init__(self, initial=None):
+        self._values = default_params()
+        if initial:
+            self.from_dict(initial)
+
+    def get(self, key, default=None):
+        return self._values.get(key, default)
+
+    def set(self, key, value, strict=False):
+        if key not in PARAM_BY_KEY:
+            if strict:
+                raise KeyError(f"Unknown spatial parameter: {key!r}")
+            return None
+        clean = PARAM_BY_KEY[key].validate(value, strict=strict)
+        self._values[key] = clean
+        return clean
+
+    def __getitem__(self, key):
+        return self._values[key]
+
+    def __setitem__(self, key, value):
+        self.set(key, value, strict=False)
+
+    def __contains__(self, key):
+        return key in self._values
+
+    def update(self, mapping, strict=False):
+        if not isinstance(mapping, dict):
+            return
+        for k, v in mapping.items():
+            if k in PARAM_BY_KEY or strict:
+                self.set(k, v, strict=strict)
+
+    def reset(self):
+        self._values = default_params()
+
+    def to_dict(self):
+        return dict(self._values)
+
+    def from_dict(self, d, strict=False):
+        self._values = default_params()
+        if isinstance(d, dict):
+            self.update(d, strict=strict)
+        return self
+
+    def clone(self):
+        return ParameterSet(self._values)
+
+    def diff_from_defaults(self):
+        """Return only parameters whose value differs from the registry default."""
+        return {
+            spec.key: self._values[spec.key]
+            for spec in PARAM_REGISTRY
+            if self._values[spec.key] != spec.default
+        }
