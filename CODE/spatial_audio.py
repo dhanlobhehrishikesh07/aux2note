@@ -36,6 +36,10 @@ MOTION_MODES = (
     "pendulum",
     "spiral",
     "bounce",
+    "bezier",
+    "spline",
+    "damped_pendulum",
+    "bounce_loss",
     "recorded",
 )
 
@@ -47,6 +51,10 @@ MOTION_LABELS = {
     "pendulum": "Pendulum Arc",
     "spiral": "3D Helix Spiral",
     "bounce": "3D Room Bounce",
+    "bezier": "Cubic Bezier Curve",
+    "spline": "Catmull-Rom Spline",
+    "damped_pendulum": "Damped Pendulum",
+    "bounce_loss": "Ballistic Bounce (Loss)",
     "recorded": "Recorded Motion Path",
 }
 
@@ -64,6 +72,7 @@ BULK_PRESETS = (
     ("orchestra_dome", "3D Orchestra Dome"),
     ("spiral_galaxy", "3D Spiral Galaxy"),
     ("swarm", "Dynamic 3D Swarm"),
+    ("flocking", "3D Boids Flocking"),
     ("enable_all", "Enable 3D (All Tracks)"),
     ("disable_all", "Disable 3D (All Tracks)"),
 )
@@ -162,6 +171,15 @@ class SpatialConfig:
         # Spatial acoustics / object width
         self.room_send = 0.28           # 0..1 send to shared 3D early reflections
         self.spread = 0.0               # 0..1 object divergence
+
+        # Phase 5: Source physics & extra motion parameters
+        self.facing_mode = "listener"          # "listener" | "velocity" | "custom"
+        self.custom_facing = (0.0, -1.0, 0.0)
+        self.directivity_a_override = None     # None -> use Parameter Registry directivity_a
+        self.width_deg_override = None         # None -> use Parameter Registry width_deg
+        self.control_points = ()               # optional tuple of (x, y, z) for bezier / spline
+        self.damping_zeta = 0.12               # damped_pendulum damping ratio
+        self.restitution = 0.72                # bounce_loss energy restitution coefficient
 
         # Recorded path: immutable tuple of (t_sec, x, y, z) for lock-free reads
         self.path_loop = True
@@ -302,6 +320,36 @@ class SpatialConfig:
             x = radius * _tri(f * t + ph)
             y = radius * _tri(f * 0.73 * t + ph + 0.25)
             z = base_z + max(h_amp, 0.8) * _tri(f * 0.51 * t + ph + 0.5)
+        elif mode == "bezier":
+            from spatial_source import eval_bezier_motion
+            period = (60.0 / abs(float(self.speed_rpm))) if abs(float(self.speed_rpm)) > 0.05 else 8.0
+            kin = eval_bezier_motion(t, control_points=self.control_points or None,
+                                     period_sec=period, loop=self.path_loop)
+            x, y, z = kin.position
+        elif mode == "spline":
+            from spatial_source import eval_spline_motion
+            period = (60.0 / abs(float(self.speed_rpm))) if abs(float(self.speed_rpm)) > 0.05 else 10.0
+            kin = eval_spline_motion(t, control_points=self.control_points or None,
+                                     period_sec=period, loop=self.path_loop)
+            x, y, z = kin.position
+        elif mode == "damped_pendulum":
+            from spatial_source import eval_damped_pendulum_motion
+            f_hz = max(0.02, abs(float(self.speed_rpm)) / 60.0)
+            kin = eval_damped_pendulum_motion(
+                t, azimuth_deg=self.azimuth_deg, elevation_deg=self.elevation_deg,
+                radius_m=radius, swing_deg=95.0, freq_hz=f_hz,
+                damping_zeta=self.damping_zeta, phase_deg=self.phase_deg,
+            )
+            x, y, z = kin.position
+        elif mode == "bounce_loss":
+            from spatial_source import eval_bounce_loss_motion
+            sx, sy, sz = spherical_to_cartesian(self.azimuth_deg, max(15.0, self.elevation_deg), radius)
+            kin = eval_bounce_loss_motion(
+                t, start_pos=(sx, sy, max(1.5, sz + max(h_amp, 1.5))),
+                initial_vel=(0.9 * math.cos(phi0), -0.9 * math.sin(phi0), 0.0),
+                restitution=self.restitution, bounds_xy=max(2.0, radius),
+            )
+            x, y, z = kin.position
         else:
             x, y, z = spherical_to_cartesian(self.azimuth_deg, self.elevation_deg, self.distance)
 
@@ -314,14 +362,16 @@ class SpatialConfig:
 
     def evaluate_kinematics(self, t_sec, master_rot_deg=0.0,
                             listener_pos=(0.0, 0.0, 0.0), dt=1e-3,
-                            facing_mode="listener", custom_facing=None):
+                            facing_mode=None, custom_facing=None):
         """Return SourceKinematics(position, velocity, facing, az, el, dist)
         by wrapping `self.evaluate(...)` with central-difference velocity dp/dt."""
         from spatial_scene import evaluate_source_kinematics
+        fm = self.facing_mode if facing_mode is None else facing_mode
+        cf = self.custom_facing if custom_facing is None else custom_facing
         return evaluate_source_kinematics(
             self, t_sec, master_rot_deg=master_rot_deg,
             listener_pos=listener_pos, dt=dt,
-            facing_mode=facing_mode, custom_facing=custom_facing,
+            facing_mode=fm, custom_facing=cf,
         )
 
     def sample_trail(self, t_now, duration=12.0, steps=64, master_rot_deg=0.0):
@@ -366,6 +416,13 @@ class SpatialConfig:
             "height_freq_hz": round(float(self.height_freq_hz), 4),
             "room_send": round(float(self.room_send), 3),
             "spread": round(float(self.spread), 3),
+            "facing_mode": str(self.facing_mode),
+            "custom_facing": [round(float(v), 4) for v in self.custom_facing],
+            "directivity_a_override": None if self.directivity_a_override is None else round(float(self.directivity_a_override), 4),
+            "width_deg_override": None if self.width_deg_override is None else round(float(self.width_deg_override), 3),
+            "control_points": [[round(float(v), 4) for v in pt] for pt in self.control_points],
+            "damping_zeta": round(float(self.damping_zeta), 4),
+            "restitution": round(float(self.restitution), 4),
             "path_loop": bool(self.path_loop),
             "recorded_path": [[round(p[0], 4), round(p[1], 4), round(p[2], 4), round(p[3], 4)]
                               for p in self._recorded_path],
@@ -391,6 +448,22 @@ class SpatialConfig:
         self.room_send = clamp(float(d.get("room_send", self.room_send)), 0.0, 1.0)
         self.spread = clamp(float(d.get("spread", self.spread)), 0.0, 1.0)
         self.path_loop = bool(d.get("path_loop", self.path_loop))
+        if "facing_mode" in d and d["facing_mode"] in ("listener", "velocity", "custom"):
+            self.facing_mode = str(d["facing_mode"])
+        if isinstance(d.get("custom_facing"), (list, tuple)) and len(d["custom_facing"]) == 3:
+            self.custom_facing = tuple(float(v) for v in d["custom_facing"])
+        if "directivity_a_override" in d:
+            v = d["directivity_a_override"]
+            self.directivity_a_override = None if v is None else clamp(float(v), 0.0, 1.0)
+        if "width_deg_override" in d:
+            v = d["width_deg_override"]
+            self.width_deg_override = None if v is None else clamp(float(v), 0.0, 120.0)
+        if isinstance(d.get("control_points"), (list, tuple)):
+            self.control_points = tuple(tuple(float(c) for c in pt[:3]) for pt in d["control_points"] if len(pt) >= 3)
+        if "damping_zeta" in d:
+            self.damping_zeta = clamp(float(d["damping_zeta"]), 0.0, 0.98)
+        if "restitution" in d:
+            self.restitution = clamp(float(d["restitution"]), 0.05, 0.99)
         if "recorded_path" in d:
             self.recorded_path = d.get("recorded_path") or []
 
@@ -463,6 +536,18 @@ def apply_bulk_preset(tracks, preset_key):
     if preset_key == "disable_all":
         for t in tracks:
             t.spatial.enabled = False
+        return
+    if preset_key == "flocking":
+        from spatial_source import generate_flocking_paths
+        paths = generate_flocking_paths(n, duration_sec=16.0, dt_sec=0.1, stage_radius=3.6, seed=7)
+        for t, path_pts in zip(tracks, paths):
+            sp = t.spatial
+            sp.enabled = True
+            sp.mode = "recorded"
+            sp.facing_mode = "velocity"
+            sp.path_loop = True
+            sp.recorded_path = path_pts
+            sp.room_send = 0.28
         return
 
     golden_angle = 137.50776405003785

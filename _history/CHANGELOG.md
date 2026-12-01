@@ -1,5 +1,11 @@
 # Change log (reconstructed from saved folders)
 
+## M20a
+
+Phase 5: source directivity, width, near field, occlusion and extra motions.
+
+[Details](versions/M20a.md)
+
 ## M19b
 
 Variant of M19: same code, with differences in documents or data

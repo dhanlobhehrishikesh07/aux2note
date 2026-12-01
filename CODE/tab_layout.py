@@ -434,6 +434,18 @@ class Tab(BaseTab):
             "xtc_head_shadow",
             "xtc_fir_taps",
             "speaker_span_deg",
+            "directivity_a",
+            "directivity_hf_rolloff_hz",
+            "width_deg",
+            "width_copies",
+            "near_field_enabled",
+            "near_field_radius_m",
+            "near_field_shelf_db",
+            "occlusion_enabled",
+            "occlusion_lpf_hz",
+            "occlusion_atten_db",
+            "diffraction_enabled",
+            "velocity_mod_enabled",
         )
         for key in reg_keys:
             spec = sp_reg.PARAM_BY_KEY[key]

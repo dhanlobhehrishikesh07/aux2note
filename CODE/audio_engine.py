@@ -25,6 +25,7 @@ from debug_log import TestSignal
 from spatial_audio import SpatialPanner, SpatialRoomFX, DelayBankSpatialMixer
 from spatial_scene import SpatialSceneV2 as SpatialScene
 from spatial_propagation import PropagationProcessor
+from spatial_source import SourcePhysicsProcessor
 from spatial_binaural import BatchedBinauralConvolver, CrosstalkCanceller, design_xtc_filters
 
 
@@ -753,6 +754,9 @@ class AudioEngine:
                 prop_p = getattr(t, '_prop_proc', None)
                 if prop_p is not None:
                     prop_p.reset()
+                src_p = getattr(t, '_src_phys', None)
+                if src_p is not None:
+                    src_p.reset()
             (spatial_bank or self._spatial_bank).reset()
             (spatial_room or self._spatial_room).reset()
             if self._xtc_proc is not None:
@@ -835,11 +839,34 @@ class AudioEngine:
                         apply_distance_gain=False, apply_air_absorption=True,
                         pos_fn=pos_fn, t_end_sec=t_end,
                     )
+                rm_send_eff = float(sp.room_send)
+                if hasattr(scene, "params") and scene.params["panner"] != "legacy":
+                    ps = scene.params
+                    dir_ov = getattr(sp, "directivity_a_override", None)
+                    need_phys = (
+                        (dir_ov is not None and dir_ov < 0.999)
+                        or ps["directivity_a"] < 0.999
+                        or (ps["near_field_enabled"] and dist < ps["near_field_radius_m"])
+                        or ps["occlusion_enabled"]
+                        or ps["velocity_mod_enabled"]
+                    )
+                    if need_phys:
+                        src_p = getattr(t, "_src_phys", None)
+                        if src_p is None or src_p.sample_rate != sr:
+                            src_p = t._src_phys = SourcePhysicsProcessor(self.sample_rate)
+                        lis_pos = scene.listener.position if hasattr(scene, "listener") else (0.0, 0.0, 0.0)
+                        kin = sp.evaluate_kinematics(t_mid, master_rot_deg=mrot, listener_pos=lis_pos)
+                        row[:], pinfo = src_p.process_block(
+                            row, kin, listener_pos=lis_pos, params=ps,
+                            occluders=getattr(scene, "occluders", ()),
+                            directivity_a_override=dir_ov,
+                        )
+                        rm_send_eff = min(1.0, rm_send_eff + pinfo["velocity_delta_wet"])
                 az_list.append(az)
                 el_list.append(el)
                 dist_list.append(dist)
                 gain_list.append(g_scalar)
-                rm_list.append(sp.room_send)
+                rm_list.append(rm_send_eff)
                 sp_list.append(sp.spread)
                 k3d += 1
             else:

@@ -419,6 +419,7 @@ class SpatialSceneV2:
         self.speakers = default_stereo_speakers()
         self.room_a = RoomSpec(shape="cuboid", L=4.0, W=3.5, H=DEFAULT_ROOM_HEIGHT_M, measured=False)
         self.room_b = RoomSpec(shape="cuboid", L=6.0, W=5.0, H=3.2, measured=False)
+        self.occluders = []
         self.params = ParameterSet()
 
         # Global stage motion + legacy room_size kept synced for v1 compatibility
@@ -473,6 +474,7 @@ class SpatialSceneV2:
             "speakers": [s.to_dict() for s in self.speakers],
             "room_a": self.room_a.to_dict(),
             "room_b": self.room_b.to_dict(),
+            "occluders": [o.to_dict() for o in self.occluders],
             "sofa_path": str(self.sofa_path),
             "params": self.params.to_dict(),
         }
@@ -514,6 +516,11 @@ class SpatialSceneV2:
             self.room_a = RoomSpec.from_dict(d["room_a"])
         if isinstance(d.get("room_b"), dict):
             self.room_b = RoomSpec.from_dict(d["room_b"])
+        if isinstance(d.get("occluders"), list):
+            from spatial_source import OccluderBox
+            self.occluders = [OccluderBox.from_dict(o) for o in d["occluders"]]
+        else:
+            self.occluders = []
         self.sofa_path = str(d.get("sofa_path", ""))
         return self
 
@@ -525,6 +532,7 @@ class SpatialSceneV2:
         self.speakers = [s.clone() for s in other.speakers]
         self.room_a = other.room_a.clone()
         self.room_b = other.room_b.clone()
+        self.occluders = [o.clone() for o in getattr(other, 'occluders', ())]
         self.params = other.params.clone()
         self.master_rotation_deg = other.master_rotation_deg
         self.master_spin_rpm = other.master_spin_rpm

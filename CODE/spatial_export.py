@@ -242,6 +242,12 @@ def render_spatial_stereo(
         )
         xtc_proc = CrosstalkCanceller(xtc_bank, block_size=RENDER_BLOCK)
 
+    use_source_phys = bool(has_v3_params and sc.params["panner"] != "legacy")
+    if use_source_phys:
+        from spatial_source import SourcePhysicsProcessor
+        src_phys_procs = [SourcePhysicsProcessor(sample_rate) for _ in active]
+    else:
+        src_phys_procs = None
     bank = DelayBankSpatialMixer(sample_rate)
     room_fx = SpatialRoomFX(sample_rate)
     fx_l = master_fx.clone() if master_fx is not None else None
@@ -283,11 +289,31 @@ def render_spatial_stereo(
                             apply_distance_gain=False, apply_air_absorption=True,
                             pos_fn=pfn, t_end_sec=t_end,
                         )
+                    rm_eff = float(sp.room_send)
+                    if use_source_phys:
+                        ps = sc.params
+                        dir_ov = getattr(sp, "directivity_a_override", None)
+                        need_phys = (
+                            (dir_ov is not None and dir_ov < 0.999)
+                            or ps["directivity_a"] < 0.999
+                            or (ps["near_field_enabled"] and dist < ps["near_field_radius_m"])
+                            or ps["occlusion_enabled"]
+                            or ps["velocity_mod_enabled"]
+                        )
+                        if need_phys:
+                            mrot_sc = sc.effective_rotation_deg(t_mid)
+                            kin = sp.evaluate_kinematics(t_mid, master_rot_deg=mrot_sc, listener_pos=lis_pos)
+                            row[:], pinfo = src_phys_procs[t_idx].process_block(
+                                row, kin, listener_pos=lis_pos, params=ps,
+                                occluders=getattr(sc, "occluders", ()),
+                                directivity_a_override=dir_ov,
+                            )
+                            rm_eff = min(1.0, rm_eff + pinfo["velocity_delta_wet"])
                     az_l.append(az)
                     el_l.append(el)
                     dist_l.append(dist)
                     gain_l.append(float(t.gain))
-                    rm_l.append(sp.room_send)
+                    rm_l.append(rm_eff)
                     sp_l.append(sp.spread)
                     k3d += 1
                     if k3d >= src_mat.shape[0]:
