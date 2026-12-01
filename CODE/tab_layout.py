@@ -209,6 +209,10 @@ class Tab(BaseTab):
                    command=self._load_layout_file).pack(side="right", padx=(4, 0))
         ttk.Button(bar, text="LOAD SOFA HRTF...", style="Neutral.TButton",
                    command=self._load_sofa_file).pack(side="right", padx=(4, 0))
+        ttk.Button(bar, text="ALL PARAMS & MATH...", style="Neutral.TButton",
+                   command=self._open_params_dialog).pack(side="right", padx=(4, 0))
+        ttk.Button(bar, text="BLIND A/B...", style="Neutral.TButton",
+                   command=self._open_blind_ab).pack(side="right", padx=(4, 0))
         ttk.Button(bar, text="SAVE LAYOUT...", style="Neutral.TButton",
                    command=self._save_layout_file).pack(side="right", padx=(4, 0))
 
@@ -1331,3 +1335,17 @@ class Tab(BaseTab):
     def destroy(self):
         theme.remove_scale_listener(self._on_scale)
         super().destroy()
+
+    def _open_params_dialog(self):
+        from spatial_params_dialog import SpatialParamsDialog
+        def _on_chg():
+            self.engine.invalidate_lookahead()
+            self.refresh_all()
+        SpatialParamsDialog(self.winfo_toplevel(), self.scene, on_change=_on_chg)
+
+    def _open_blind_ab(self):
+        from spatial_params_dialog import BlindABDialog
+        def _on_chg():
+            self.engine.invalidate_lookahead()
+            self.refresh_all()
+        BlindABDialog(self.winfo_toplevel(), self.scene, on_apply_params=_on_chg)

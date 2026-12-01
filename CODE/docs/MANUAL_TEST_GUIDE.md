@@ -101,3 +101,22 @@ This checks that a clear message appears instead of a crash.
 2. Expect: the app opens. The black launcher window may stay open behind it; that is fine.
 3. The "Python is missing" message cannot be tested without removing Python. Skip it.
 4. Send: did it open? If not, send `logs\launcher.log`.
+
+
+---
+
+## Spatial Audio v3 Manual Verification Checklist (Phases 0–9)
+
+1. **Layout & Diagnostics Tab (`Layout`):**
+   - Switch presets (`Stereo`, `Quad`, `5.1`, `7.1.4`, `Cube`), drag a speaker or the listener in Top/Side/3D views, verify mirror symmetry and live time/level alignment updates.
+   - Verify Gerzon `r_V` / `r_E` probe readout, **Sphere `r_E` Map**, and **Sweet-Spot XY Map** toggle.
+   - Click **ALL PARAMS & MATH...**, hover controls to confirm math formula tooltips appear, edit values, and verify **Reset Group** / **Reset All to Defaults** and the **Honest Limits** tab.
+2. **Room A vs. Room B & Calibration:**
+   - Change Room B shape (`cuboid` / `sphere`), dimensions, and material; verify live RT60, critical distance `d_c`, Schroeder frequency `f_S`, and the Cuboid Room Modes chart update.
+   - Switch `output_mode` between `headphones` and `stereo_speakers`; verify Room A warnings appear in speaker mode and disappear in headphone mode.
+3. **HRTF / XTC & Head Tracking:**
+   - Verify live **XTC 300–6 kHz Separation** readout (`>= 15 dB`) and test **LOAD SOFA HRTF...** if a `.sofa` file is available.
+   - Set `head_tracking = manual`, rotate listener yaw `+90°` right, and confirm a front beacon shifts smoothly to the left ear.
+4. **Blind A/B Listening Test & Multi-Format Export:**
+   - Click **BLIND A/B...**, audition hidden settings `X` and `Y` across 6 trials, and confirm preference totals + binomial p-value reveal at completion.
+   - Open **EXPORT 3D / ATMOS...**, test `Binaural WAV`, `5.1`, `7.1.4`, `Atmos ADM`, and `AmbiX Order 1/2/3` with and without **Room-Free Dry Export** and **Look-Ahead True-Peak Limiter**.

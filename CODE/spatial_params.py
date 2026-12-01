@@ -531,6 +531,12 @@ PARAM_REGISTRY = (
 
     # ---- Output ---- #
     ParamSpec(
+        key="limiter_enabled", group="Output", label="True-Peak Limiter Enabled", unit="",
+        kind="bool", default=True,
+        description="Enable look-ahead 4x true-peak master limiter on v3 offline exports.",
+        math_note="Multi-channel linked look-ahead gain reduction preserving spatial balance.",
+    ),
+    ParamSpec(
         key="limiter_ceiling_dbtp", group="Output", label="True-Peak Limiter Ceiling", unit="dBTP",
         kind="float", default=-1.0, min=-6.0, max=0.0,
         description="Maximum output ceiling for the master look-ahead true-peak limiter.",
@@ -541,6 +547,18 @@ PARAM_REGISTRY = (
         kind="float", default=5.0, min=1.0, max=20.0,
         description="Look-ahead window for transparent gain reduction on output peaks.",
         math_note="N_la = round(limiter_lookahead_ms * fs / 1000).",
+    ),
+    ParamSpec(
+        key="downmix_height_db", group="Output", label="7.1.4->5.1 Height Fold", unit="dB",
+        kind="float", default=-3.0, min=-12.0, max=0.0,
+        description="Gain applied to 7.1.4 height channels when downmixing to 5.1 surround.",
+        math_note="g_h = 10 ** (downmix_height_db / 20) (-3 dB = 0.7079).",
+    ),
+    ParamSpec(
+        key="export_room_free", group="Output", label="Room-Free Dry Export", unit="",
+        kind="bool", default=False,
+        description="Bypass virtual Room B reflections and FDN tail during offline export.",
+        math_note="Sets room_b_enabled=False and wet=0 on the offline render scene copy.",
     ),
 
     # ---- Head ---- #

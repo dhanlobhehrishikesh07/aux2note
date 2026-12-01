@@ -1,5 +1,11 @@
 # Change log (reconstructed from saved folders)
 
+## M24a
+
+Phase 9: mastering, downmix, loudness, limiter, parameter screen and benchmarks.
+
+[Details](versions/M24a.md)
+
 ## M23b
 
 Variant of M23: same code, with differences in documents or data

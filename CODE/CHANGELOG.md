@@ -1,5 +1,23 @@
 # Changelog
 
+## Spatial Audio v3 — Phase 9 (Final Release: Export, Loudness, Downmix, Registry GUI, Benchmarks & Docs)
+1. **New `spatial_mastering.py`:** mastering, standards-compliant downmix, loudness, mono-compatibility, and blind A/B testing driven by `spatial_params.ParameterSet`:
+   - **ITU Downmix (`downmix_51_to_stereo`, `downmix_714_to_51`, `downmix_714_to_stereo`):** ITU-R BS.775 stereo fold (`L + 0.7071 C + 0.7071 Ls`) and 7.1.4 -> 5.1 fold with registry-controlled height attenuation `downmix_height_db` (default `-3.0 dB`).
+   - **4× Look-Ahead True-Peak Limiter (`measure_true_peak_dbtp`, `LookaheadTruePeakLimiter`, `apply_true_peak_limiter`):** multi-channel linked look-ahead peak envelope (`limiter_ceiling_dbtp`, `limiter_lookahead_ms`) preserving spatial balance and strictly bounding inter-sample true peaks.
+   - **ITU-R BS.1770-4 Integrated LUFS Meter (`k_weighting_filter`, `measure_integrated_lufs`):** exact bilinear K-weighting + 400 ms gating blocks (75% overlap), `-70 LKFS` absolute gate, `-10 dB` relative gate, momentary/short-term max, and true peak.
+   - **Phase & Comb-Filter / Mono-Compatibility Check (`check_mono_compatibility`):** computes stereo-to-mono energy loss and Pearson correlation, warning whenever mono folding loses `> 3.0 dB`.
+   - **Built-In Blind A/B Listening Test (`BlindABSession`):** randomized hidden X/Y auditioning of two settings with unblinding and exact two-sided binomial p-value upon completion.
+2. **All Exports Ported (`spatial_export.py`, `spatial_export_dialog.py`):**
+   - Added **AmbiX Order 2 (9-ch SOA)** and **AmbiX Order 3 (16-ch TOA)** via `render_ambix(order=1|2|3)` alongside FOA, Binaural WAV/MP3, Laptop/XTC WAV/MP3, 5.1, 7.1.4, and Atmos ADM.
+   - Upgraded Atmos ADM `axml` to include `<width>` (source width in degrees) and `aux2noteRoomMetadata` (Room B shape, dimensions, RT60, wet) alongside 15 Hz x/y/z keyframes.
+   - Added optional **Room-Free Dry Export** (`room_free=True`) and **Look-Ahead True-Peak Limiter** checkboxes to `SpatialExportDialog` while keeping migrated v1 `legacy` exports bit-exact (`0.000e+00`).
+3. **Complete Parameter Registry GUI (`spatial_params_dialog.py`, `tab_layout.py`):**
+   - Full grouped Parameter Registry dialog covering all registered parameters with hover **Math Tooltips** (`description`, `math_note`, range, default), per-parameter / per-group / global **Reset to Default**, an **Honest Limits** tab (Guide Section 12), and the **Blind A/B Test** dialog.
+4. **Benchmarks & Final Release Documentation (`tools/bench_spatial.py`, `docs/SPATIAL_BENCH.md`, `docs/SPATIAL_MATH.md`, `docs/MANUAL_TEST_GUIDE.md`):**
+   - Measured 100-track benchmark across block sizes 64, 128, and 256 (`< 50%` of block time across all DSP stages with automatic LOD) saved to `docs/SPATIAL_BENCH.md`.
+   - Complete formula-to-code reference saved to `docs/SPATIAL_MATH.md`, and Spatial Audio v3 verification checklist appended to `docs/MANUAL_TEST_GUIDE.md`.
+5. **Tests:** added `tests/test_spatial_phase9.py` verifying ITU downmix, true-peak limiter, BS.1770-4 LUFS, mono-compatibility warnings, AmbiX O1–O3, room-free export, ADM `<width>` + room metadata, Blind A/B test, Parameter Registry tooltips, live-vs-export parity, and v1 `.llproj` migration.
+
 ## Spatial Audio v3 — Phase 8 (Head Tracking, Sweet-Spot Map, HOA3 Rotation & Experimental WFS)
 1. **New `spatial_head_tracking.py`:** complete head-tracking, listener-motion, sweet-spot, HOA3, and experimental WFS module driven by `spatial_params.ParameterSet`:
    - **Head-Frame Transform & Quaternion Smoothing (`world_to_head_frame`, `head_to_world_frame`, `HeadTrackerSmoother`):** computes `p_h = q_head^-1 * (p_world - L)` with lock-free quaternion SLERP smoothing supporting both fixed One-Pole (`head_smooth_hz`) and velocity-adaptive One-Euro (`head_smooth_mode = "one_euro"`, `head_one_euro_beta`) filters.

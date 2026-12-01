@@ -64,6 +64,14 @@ class SpatialExportDialog(tk.Toplevel):
         self.base_name_var = tk.StringVar(value=default_base)
         self.loop_count_var = tk.IntVar(value=1)
         self.tail_sec_var = tk.DoubleVar(value=1.5)
+        self.room_free_var = tk.BooleanVar(
+            value=bool(self.engine.spatial_scene.params["export_room_free"])
+            if hasattr(self.engine.spatial_scene, "params") else False
+        )
+        self.limiter_var = tk.BooleanVar(
+            value=bool(self.engine.spatial_scene.params["limiter_enabled"])
+            if hasattr(self.engine.spatial_scene, "params") else True
+        )
         self.mp3_bitrate_var = tk.StringVar(value="320")
         self.adm_hz_var = tk.StringVar(value="15")
         self.status_var = tk.StringVar(value="Select one or more formats and click RENDER SELECTED.")
@@ -151,6 +159,20 @@ class SpatialExportDialog(tk.Toplevel):
 
         qrow = tk.Frame(fbox, bg=p["surface1"])
         qrow.grid(row=len(sexp.EXPORT_FORMATS), column=0, sticky="w", pady=(6, 0))
+        v3opt = tk.Frame(fbox, bg=p["surface1"])
+        v3opt.grid(row=len(sexp.EXPORT_FORMATS) + 1, column=0, sticky="w", pady=(6, 0))
+        tk.Checkbutton(
+            v3opt, text="Room-Free Dry Export (bypass Room B)",
+            variable=self.room_free_var, bg=p["surface1"], fg=p["text"],
+            selectcolor=p["surface2"], activebackground=p["surface1"],
+            activeforeground=p["text"], font=theme.font("SMALL"),
+        ).pack(side="left", padx=(0, 12))
+        tk.Checkbutton(
+            v3opt, text="Look-Ahead True-Peak Limiter (-1 dBTP)",
+            variable=self.limiter_var, bg=p["surface1"], fg=p["text"],
+            selectcolor=p["surface2"], activebackground=p["surface1"],
+            activeforeground=p["text"], font=theme.font("SMALL"),
+        ).pack(side="left")
         ttk.Button(qrow, text="Select All", style="Neutral.TButton",
                    command=lambda: [v.set(True) for v in self.fmt_vars.values()]).pack(side="left", padx=(0, 6))
         ttk.Button(qrow, text="MP3 + WAV + Atmos", style="Neutral.TButton",
@@ -265,12 +287,16 @@ class SpatialExportDialog(tk.Toplevel):
                 pass
 
         try:
+            if hasattr(scene_snap, 'params'):
+                scene_snap.params['limiter_enabled'] = bool(self.limiter_var.get())
+                scene_snap.params['export_room_free'] = bool(self.room_free_var.get())
             results = sexp.export_batch(
                 out_dir, base_name, selected, tracks_snap, sr,
                 scene=scene_snap, loop_count=loops, master_gain=master_gain,
                 master_fx=master_fx_snap, extra_tail_sec=tail_s,
                 mp3_bitrate=bitrate, adm_keyframe_hz=adm_hz,
                 progress_cb=on_prog,
+                room_free=bool(self.room_free_var.get()),
             )
             self._last_out_dir = out_dir
             for key, path, warn in results:
