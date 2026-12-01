@@ -1,0 +1,1121 @@
+22:37:05 DEBUG [BOOT] Scanning audio drivers in background...
+22:37:05 DEBUG [BOOT] ==============================================================================
+22:37:05 DEBUG [BOOT]            AUDIO DRIVER & DEVICE INVENTORY (FULL SYSTEM SCAN)
+22:37:05 DEBUG [BOOT] ==============================================================================
+22:37:05 DEBUG [PROBE] ID 00 | Driver: MME            | In: 2 Out: 0 | 44100 Hz | Microsoft Sound Mapper - Input
+22:37:05 DEBUG [PROBE] ID 01 | Driver: MME            | In: 4 Out: 0 | 44100 Hz | Microphone Array (Intel® Smart  [DEFAULT-IN]
+22:37:05 DEBUG [PROBE] ID 02 | Driver: MME            | In: 0 Out: 2 | 44100 Hz | Microsoft Sound Mapper - Output
+22:37:05 DEBUG [PROBE] ID 03 | Driver: MME            | In: 0 Out: 2 | 44100 Hz | Speaker (2- Realtek(R) Audio) [DEFAULT-OUT]
+22:37:05 DEBUG [PROBE] ID 04 | Driver: Windows DirectSound | In: 2 Out: 0 | 44100 Hz | Primary Sound Capture Driver [DEFAULT-IN]
+22:37:05 DEBUG [PROBE] ID 05 | Driver: Windows DirectSound | In: 4 Out: 0 | 44100 Hz | Microphone Array (Intel® Smart Sound Technology for Digital Microphones)
+22:37:05 DEBUG [PROBE] ID 06 | Driver: Windows DirectSound | In: 0 Out: 2 | 44100 Hz | Primary Sound Driver [DEFAULT-OUT]
+22:37:05 DEBUG [PROBE] ID 07 | Driver: Windows DirectSound | In: 0 Out: 2 | 44100 Hz | Speaker (2- Realtek(R) Audio)
+22:37:05 DEBUG [PROBE] ID 08 | Driver: Windows WASAPI | In: 0 Out: 2 | 48000 Hz | Speaker (2- Realtek(R) Audio) [DEFAULT-OUT]
+22:37:05 DEBUG [PROBE] ID 09 | Driver: Windows WASAPI | In: 2 Out: 0 | 48000 Hz | Microphone Array (Intel® Smart Sound Technology for Digital Microphones) [DEFAULT-IN]
+22:37:05 DEBUG [PROBE] ID 10 | Driver: Windows WDM-KS | In: 2 Out: 0 | 48000 Hz | Microphone Array 1 () [DEFAULT-IN]
+22:37:05 DEBUG [PROBE] ID 11 | Driver: Windows WDM-KS | In: 2 Out: 0 | 48000 Hz | Microphone Array 2 ()
+22:37:05 DEBUG [PROBE] ID 12 | Driver: Windows WDM-KS | In: 4 Out: 0 | 16000 Hz | Microphone Array 3 ()
+22:37:05 DEBUG [PROBE] ID 13 | Driver: Windows WDM-KS | In: 2 Out: 0 | 48000 Hz | Stereo Mix (Realtek HD Audio Stereo input)
+22:37:05 DEBUG [PROBE] ID 14 | Driver: Windows WDM-KS | In: 2 Out: 0 | 44100 Hz | Microphone (Realtek HD Audio Mic input)
+22:37:05 DEBUG [PROBE] ID 15 | Driver: Windows WDM-KS | In: 0 Out: 2 | 44100 Hz | Speakers 1 (Realtek HD Audio output with SST) [DEFAULT-OUT]
+22:37:05 DEBUG [PROBE] ID 16 | Driver: Windows WDM-KS | In: 0 Out: 2 | 44100 Hz | Speakers 2 (Realtek HD Audio output with SST)
+22:37:05 DEBUG [PROBE] ID 17 | Driver: Windows WDM-KS | In: 2 Out: 0 | 48000 Hz | PC Speaker (Realtek HD Audio output with SST)
+22:37:05 DEBUG [PROBE] ID 18 | Driver: Windows WDM-KS | In: 0 Out: 2 | 44100 Hz | Headphones 1 (Realtek HD Audio 2nd output with SST)
+22:37:05 DEBUG [PROBE] ID 19 | Driver: Windows WDM-KS | In: 0 Out: 2 | 44100 Hz | Headphones 2 (Realtek HD Audio 2nd output with SST)
+22:37:05 DEBUG [PROBE] ID 20 | Driver: Windows WDM-KS | In: 2 Out: 0 | 48000 Hz | PC Speaker (Realtek HD Audio 2nd output with SST)
+22:37:05 DEBUG [BOOT] ==============================================================================
+22:37:05 INFO  [SYS] 21 device(s) total | 12 usable input(s), 9 usable output(s). Select devices and MOUNT AUDIO ENGINE.
+22:37:19 INFO  [SYS] [AUDIO] Trying exclusive-split 48000/160 ...
+22:37:20 INFO  [SUCCESS] [AUDIO] Trying exclusive-split 48000/160 ... OK
+22:37:20 INFO  [SUCCESS] [AUDIO] Running: WASAPI EXCLUSIVE SPLIT 48000 Hz / 160
+22:37:20 INFO  [SUCCESS] Audio engine mounted (WASAPI EXCLUSIVE SPLIT 48000 Hz / 160). Press PLAY to start the transport.
+22:37:20 WARN  [WARN] [AUDIO] Exclusive mode: other programs cannot use this sound card until you UNMOUNT.
+22:37:20 WARN  [WARN] [AUDIO] Windows power plan is 'Balanced'. The CPU can slow down between audio blocks and cause crackles. For best results choose High performance: Control Panel > Power Options > High performance (see README).
+22:37:44 INFO  [SUCCESS] Project loaded: C:/Users/ADMIN/Downloads/sairat_v4_122_tracks.llproj (122 track(s)).
+22:37:44 WARN  [WARN] [AUDIO] 4 block(s) took longer than the block time (total 4, worst 475%).
+22:37:49 WARN  [WARN] [AUDIO] 5 block(s) took longer than the block time (total 9, worst 475%).
+22:37:51 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 10, worst 475%).
+22:37:51 WARN  [WARN] [AUDIO] 2 block(s) took longer than the block time (total 12, worst 475%).
+22:37:51 WARN  [WARN] [AUDIO] 3 block(s) took longer than the block time (total 15, worst 475%).
+22:37:52 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 16, worst 475%).
+22:37:53 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 17, worst 475%).
+22:37:53 WARN  [WARN] [AUDIO] 3 block(s) took longer than the block time (total 20, worst 475%).
+22:37:54 WARN  [WARN] [AUDIO] 4 block(s) took longer than the block time (total 24, worst 475%).
+22:37:54 WARN  [WARN] [AUDIO] 2 block(s) took longer than the block time (total 26, worst 475%).
+22:37:55 WARN  [WARN] [AUDIO] 2 block(s) took longer than the block time (total 28, worst 475%).
+22:37:57 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 29, worst 475%).
+22:37:58 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 30, worst 475%).
+22:38:32 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 31, worst 475%).
+22:38:37 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 32, worst 475%).
+22:39:08 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 33, worst 475%).
+22:39:10 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 34, worst 475%).
+22:39:19 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 35, worst 475%).
+22:39:20 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 36, worst 475%).
+22:39:25 INFO  [SUCCESS] [3D] Applied 'carousel' preset to 122 track(s).
+22:39:29 WARN  [WARN] [AUDIO] 68 block(s) took longer than the block time (total 104, worst 1112%).
+22:39:30 WARN  [WARN] [AUDIO] 67 block(s) took longer than the block time (total 171, worst 1112%).
+22:39:30 WARN  [WARN] [AUDIO] 45 block(s) took longer than the block time (total 216, worst 1112%).
+22:39:30 WARN  [WARN] [AUDIO] 36 block(s) took longer than the block time (total 252, worst 1112%).
+22:39:30 WARN  [WARN] [AUDIO] 37 block(s) took longer than the block time (total 289, worst 1112%).
+22:39:31 WARN  [WARN] [AUDIO] 45 block(s) took longer than the block time (total 334, worst 1112%).
+22:39:31 WARN  [WARN] [AUDIO] 30 block(s) took longer than the block time (total 364, worst 1112%).
+22:39:31 WARN  [WARN] [AUDIO] 36 block(s) took longer than the block time (total 400, worst 1112%).
+22:39:32 WARN  [WARN] [AUDIO] 38 block(s) took longer than the block time (total 438, worst 1112%).
+22:39:32 WARN  [WARN] [AUDIO] 38 block(s) took longer than the block time (total 476, worst 1112%).
+22:39:32 WARN  [WARN] [AUDIO] 43 block(s) took longer than the block time (total 519, worst 1112%).
+22:39:33 WARN  [WARN] [AUDIO] 36 block(s) took longer than the block time (total 555, worst 1149%).
+22:39:33 WARN  [WARN] [AUDIO] 32 block(s) took longer than the block time (total 587, worst 1149%).
+22:39:33 WARN  [WARN] [AUDIO] 47 block(s) took longer than the block time (total 634, worst 1149%).
+22:39:33 WARN  [WARN] [AUDIO] 37 block(s) took longer than the block time (total 671, worst 1149%).
+22:39:34 WARN  [WARN] [AUDIO] 43 block(s) took longer than the block time (total 714, worst 1149%).
+22:39:34 WARN  [WARN] [AUDIO] 33 block(s) took longer than the block time (total 747, worst 1149%).
+22:39:34 WARN  [WARN] [AUDIO] 40 block(s) took longer than the block time (total 787, worst 1149%).
+22:39:35 WARN  [WARN] [AUDIO] 38 block(s) took longer than the block time (total 825, worst 1149%).
+22:39:35 WARN  [WARN] [AUDIO] 31 block(s) took longer than the block time (total 856, worst 1149%).
+22:39:35 WARN  [WARN] [AUDIO] 36 block(s) took longer than the block time (total 892, worst 1149%).
+22:39:35 WARN  [WARN] [AUDIO] 39 block(s) took longer than the block time (total 931, worst 1149%).
+22:39:36 WARN  [WARN] [AUDIO] 51 block(s) took longer than the block time (total 982, worst 1149%).
+22:39:36 WARN  [WARN] [AUDIO] 28 block(s) took longer than the block time (total 1010, worst 1149%).
+22:39:36 WARN  [WARN] [AUDIO] 42 block(s) took longer than the block time (total 1052, worst 1149%).
+22:39:37 WARN  [WARN] [AUDIO] 41 block(s) took longer than the block time (total 1093, worst 1149%).
+22:39:37 WARN  [WARN] [AUDIO] 37 block(s) took longer than the block time (total 1130, worst 1149%).
+22:39:37 WARN  [WARN] [AUDIO] 45 block(s) took longer than the block time (total 1175, worst 1149%).
+22:39:37 WARN  [WARN] [AUDIO] 38 block(s) took longer than the block time (total 1213, worst 1149%).
+22:39:38 WARN  [WARN] [AUDIO] 36 block(s) took longer than the block time (total 1249, worst 1149%).
+22:39:38 WARN  [WARN] [AUDIO] 34 block(s) took longer than the block time (total 1283, worst 1149%).
+22:39:38 WARN  [WARN] [AUDIO] 39 block(s) took longer than the block time (total 1322, worst 1149%).
+22:39:39 WARN  [WARN] [AUDIO] 38 block(s) took longer than the block time (total 1360, worst 1149%).
+22:39:39 WARN  [WARN] [AUDIO] 44 block(s) took longer than the block time (total 1404, worst 1149%).
+22:39:39 WARN  [WARN] [AUDIO] 37 block(s) took longer than the block time (total 1441, worst 1149%).
+22:39:39 WARN  [WARN] [AUDIO] 31 block(s) took longer than the block time (total 1472, worst 1149%).
+22:39:40 WARN  [WARN] [AUDIO] 31 block(s) took longer than the block time (total 1503, worst 1149%).
+22:39:40 WARN  [WARN] [AUDIO] 2 block(s) took longer than the block time (total 1505, worst 1149%).
+22:39:45 INFO  [SUCCESS] Project loaded: C:/Users/ADMIN/Downloads/sairat_v3.llproj (22 track(s)).
+22:39:48 INFO  [SUCCESS] [3D] Applied 'carousel' preset to 22 track(s).
+22:39:49 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 1506, worst 1149%).
+22:40:06 INFO  [SUCCESS] [LAYOUT] Applied auto time/level alignment to all enabled speakers.
+22:40:06 WARN  [WARN] [AUDIO] 16 block(s) took longer than the block time (total 1522, worst 1149%).
+22:40:07 WARN  [WARN] [AUDIO] 2 block(s) took longer than the block time (total 1524, worst 1149%).
+22:40:11 WARN  [WARN] [AUDIO] 15 block(s) took longer than the block time (total 1539, worst 1149%).
+22:40:11 WARN  [WARN] [AUDIO] 8 block(s) took longer than the block time (total 1547, worst 1149%).
+22:40:11 WARN  [WARN] [AUDIO] 8 block(s) took longer than the block time (total 1555, worst 1149%).
+22:40:11 WARN  [WARN] [AUDIO] 13 block(s) took longer than the block time (total 1568, worst 1149%).
+22:40:11 WARN  [WARN] [AUDIO] 11 block(s) took longer than the block time (total 1579, worst 1149%).
+22:40:11 WARN  [WARN] [AUDIO] 13 block(s) took longer than the block time (total 1592, worst 1149%).
+22:40:12 WARN  [WARN] [AUDIO] 13 block(s) took longer than the block time (total 1605, worst 1149%).
+22:40:12 WARN  [WARN] [AUDIO] 6 block(s) took longer than the block time (total 1611, worst 1149%).
+22:40:12 WARN  [WARN] [AUDIO] 11 block(s) took longer than the block time (total 1622, worst 1149%).
+22:40:12 WARN  [WARN] [AUDIO] 19 block(s) took longer than the block time (total 1641, worst 1149%).
+22:40:12 WARN  [WARN] [AUDIO] 10 block(s) took longer than the block time (total 1651, worst 1149%).
+22:40:13 WARN  [WARN] [AUDIO] 11 block(s) took longer than the block time (total 1662, worst 1149%).
+22:40:13 WARN  [WARN] [AUDIO] 7 block(s) took longer than the block time (total 1669, worst 1149%).
+22:40:13 WARN  [WARN] [AUDIO] 15 block(s) took longer than the block time (total 1684, worst 1149%).
+22:40:13 WARN  [WARN] [AUDIO] 11 block(s) took longer than the block time (total 1695, worst 1149%).
+22:40:13 WARN  [WARN] [AUDIO] 4 block(s) took longer than the block time (total 1699, worst 1149%).
+22:40:13 WARN  [WARN] [AUDIO] 7 block(s) took longer than the block time (total 1706, worst 1149%).
+22:40:14 WARN  [WARN] [AUDIO] 11 block(s) took longer than the block time (total 1717, worst 1149%).
+22:40:14 WARN  [WARN] [AUDIO] 33 block(s) took longer than the block time (total 1750, worst 1149%).
+22:40:14 WARN  [WARN] [AUDIO] 16 block(s) took longer than the block time (total 1766, worst 1149%).
+22:40:14 WARN  [WARN] [AUDIO] 9 block(s) took longer than the block time (total 1775, worst 1149%).
+22:40:14 WARN  [WARN] [AUDIO] 11 block(s) took longer than the block time (total 1786, worst 1149%).
+22:40:15 WARN  [WARN] [AUDIO] 10 block(s) took longer than the block time (total 1796, worst 1149%).
+22:40:15 WARN  [WARN] [AUDIO] 6 block(s) took longer than the block time (total 1802, worst 1149%).
+22:40:15 WARN  [WARN] [AUDIO] 19 block(s) took longer than the block time (total 1821, worst 1149%).
+22:40:15 WARN  [WARN] [AUDIO] 17 block(s) took longer than the block time (total 1838, worst 1149%).
+22:40:15 WARN  [WARN] [AUDIO] 18 block(s) took longer than the block time (total 1856, worst 1149%).
+22:40:16 WARN  [WARN] [AUDIO] 11 block(s) took longer than the block time (total 1867, worst 1149%).
+22:40:16 WARN  [WARN] [AUDIO] 14 block(s) took longer than the block time (total 1881, worst 1149%).
+22:40:16 WARN  [WARN] [AUDIO] 9 block(s) took longer than the block time (total 1890, worst 1149%).
+22:40:16 WARN  [WARN] [AUDIO] 7 block(s) took longer than the block time (total 1897, worst 1149%).
+22:40:16 WARN  [WARN] [AUDIO] 10 block(s) took longer than the block time (total 1907, worst 1149%).
+22:40:16 WARN  [WARN] [AUDIO] 10 block(s) took longer than the block time (total 1917, worst 1149%).
+22:40:17 WARN  [WARN] [AUDIO] 7 block(s) took longer than the block time (total 1924, worst 1149%).
+22:40:17 WARN  [WARN] [AUDIO] 16 block(s) took longer than the block time (total 1940, worst 1149%).
+22:40:17 WARN  [WARN] [AUDIO] 21 block(s) took longer than the block time (total 1961, worst 1149%).
+22:40:17 WARN  [WARN] [AUDIO] 11 block(s) took longer than the block time (total 1972, worst 1149%).
+22:40:17 WARN  [WARN] [AUDIO] 11 block(s) took longer than the block time (total 1983, worst 1149%).
+22:40:18 WARN  [WARN] [AUDIO] 7 block(s) took longer than the block time (total 1990, worst 1149%).
+22:40:18 WARN  [WARN] [AUDIO] 8 block(s) took longer than the block time (total 1998, worst 1149%).
+22:40:18 WARN  [WARN] [AUDIO] 22 block(s) took longer than the block time (total 2020, worst 1149%).
+22:40:18 WARN  [WARN] [AUDIO] 14 block(s) took longer than the block time (total 2034, worst 1149%).
+22:40:18 WARN  [WARN] [AUDIO] 17 block(s) took longer than the block time (total 2051, worst 1149%).
+22:40:19 WARN  [WARN] [AUDIO] 21 block(s) took longer than the block time (total 2072, worst 1149%).
+22:40:19 WARN  [WARN] [AUDIO] 25 block(s) took longer than the block time (total 2097, worst 1149%).
+22:40:19 WARN  [WARN] [AUDIO] 23 block(s) took longer than the block time (total 2120, worst 1149%).
+22:40:19 WARN  [WARN] [AUDIO] 13 block(s) took longer than the block time (total 2133, worst 1149%).
+22:40:19 WARN  [WARN] [AUDIO] 18 block(s) took longer than the block time (total 2151, worst 1149%).
+22:40:19 WARN  [WARN] [AUDIO] 14 block(s) took longer than the block time (total 2165, worst 1149%).
+22:40:20 WARN  [WARN] [AUDIO] 11 block(s) took longer than the block time (total 2176, worst 1149%).
+22:40:20 WARN  [WARN] [AUDIO] 27 block(s) took longer than the block time (total 2203, worst 1149%).
+22:40:20 WARN  [WARN] [AUDIO] 24 block(s) took longer than the block time (total 2227, worst 1149%).
+22:40:20 WARN  [WARN] [AUDIO] 29 block(s) took longer than the block time (total 2256, worst 1149%).
+22:40:21 WARN  [WARN] [AUDIO] 7 block(s) took longer than the block time (total 2263, worst 1149%).
+22:40:21 WARN  [WARN] [AUDIO] 2 block(s) took longer than the block time (total 2265, worst 1149%).
+22:40:21 WARN  [WARN] [AUDIO] 3 block(s) took longer than the block time (total 2268, worst 1149%).
+22:40:21 WARN  [WARN] [AUDIO] 26 block(s) took longer than the block time (total 2294, worst 1149%).
+22:40:21 WARN  [WARN] [AUDIO] 5 block(s) took longer than the block time (total 2299, worst 1149%).
+22:40:26 WARN  [WARN] [AUDIO] 8 block(s) took longer than the block time (total 2307, worst 1149%).
+22:40:26 WARN  [WARN] [AUDIO] 2 block(s) took longer than the block time (total 2309, worst 1149%).
+22:40:26 WARN  [WARN] [AUDIO] 11 block(s) took longer than the block time (total 2320, worst 1149%).
+22:40:26 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 2321, worst 1149%).
+22:40:32 WARN  [WARN] [AUDIO] 6 block(s) took longer than the block time (total 2327, worst 1149%).
+22:40:36 WARN  [WARN] [AUDIO] 9 block(s) took longer than the block time (total 2336, worst 1149%).
+22:40:38 WARN  [WARN] [AUDIO] 10 block(s) took longer than the block time (total 2346, worst 1149%).
+22:40:41 WARN  [WARN] [AUDIO] 8 block(s) took longer than the block time (total 2354, worst 1149%).
+22:40:43 WARN  [WARN] [AUDIO] 11 block(s) took longer than the block time (total 2365, worst 1149%).
+22:40:44 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 2366, worst 1149%).
+22:40:47 WARN  [WARN] [AUDIO] 14 block(s) took longer than the block time (total 2380, worst 1149%).
+22:40:50 WARN  [WARN] [AUDIO] 13 block(s) took longer than the block time (total 2393, worst 1149%).
+22:40:50 WARN  [WARN] [AUDIO] 2 block(s) took longer than the block time (total 2395, worst 1149%).
+22:40:53 WARN  [WARN] [AUDIO] 11 block(s) took longer than the block time (total 2406, worst 1149%).
+22:40:56 WARN  [WARN] [AUDIO] 2 block(s) took longer than the block time (total 2408, worst 1149%).
+22:41:09 WARN  [WARN] [AUDIO] 4 block(s) took longer than the block time (total 2412, worst 1149%).
+22:41:09 WARN  [WARN] [AUDIO] 2 block(s) took longer than the block time (total 2414, worst 1149%).
+22:41:10 WARN  [WARN] [AUDIO] 3 block(s) took longer than the block time (total 2417, worst 1149%).
+22:41:23 WARN  [WARN] [AUDIO] 3 block(s) took longer than the block time (total 2420, worst 1149%).
+22:41:24 WARN  [WARN] [AUDIO] 7 block(s) took longer than the block time (total 2427, worst 1149%).
+22:41:25 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 2428, worst 1149%).
+22:41:37 WARN  [WARN] [AUDIO] 16 block(s) took longer than the block time (total 2444, worst 1149%).
+22:41:37 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 2445, worst 1149%).
+22:41:37 WARN  [WARN] [AUDIO] 2 block(s) took longer than the block time (total 2447, worst 1149%).
+22:41:40 WARN  [WARN] [AUDIO] 9 block(s) took longer than the block time (total 2456, worst 1149%).
+22:41:40 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 2457, worst 1149%).
+22:41:40 WARN  [WARN] [AUDIO] 2 block(s) took longer than the block time (total 2459, worst 1149%).
+22:41:43 WARN  [WARN] [AUDIO] 15 block(s) took longer than the block time (total 2474, worst 1149%).
+22:41:43 WARN  [WARN] [AUDIO] 4 block(s) took longer than the block time (total 2478, worst 1149%).
+22:41:46 WARN  [WARN] [AUDIO] 6 block(s) took longer than the block time (total 2484, worst 1149%).
+22:41:46 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 2485, worst 1149%).
+22:41:51 WARN  [WARN] [AUDIO] 9 block(s) took longer than the block time (total 2494, worst 1149%).
+22:41:51 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 2495, worst 1149%).
+22:42:00 INFO  [SUCCESS] [3D] Applied 'spiral_galaxy' preset to 22 track(s).
+22:42:06 WARN  [WARN] [AUDIO] 6 block(s) took longer than the block time (total 2501, worst 1149%).
+22:42:18 WARN  [WARN] [AUDIO] 29 block(s) took longer than the block time (total 2530, worst 1149%).
+22:42:19 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 2531, worst 1149%).
+22:42:19 WARN  [WARN] [AUDIO] 3 block(s) took longer than the block time (total 2534, worst 1149%).
+22:42:20 WARN  [WARN] [AUDIO] 15 block(s) took longer than the block time (total 2549, worst 1149%).
+22:42:20 WARN  [WARN] [AUDIO] 6 block(s) took longer than the block time (total 2555, worst 1149%).
+22:42:30 WARN  [WARN] [AUDIO] 2 block(s) took longer than the block time (total 2557, worst 1149%).
+22:42:35 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 2558, worst 1149%).
+22:42:42 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 2559, worst 1149%).
+22:42:58 WARN  [WARN] [AUDIO] 7 block(s) took longer than the block time (total 2566, worst 1149%).
+22:43:00 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 2567, worst 1149%).
+22:43:00 WARN  [WARN] [AUDIO] 6 block(s) took longer than the block time (total 2573, worst 1149%).
+22:43:15 WARN  [WARN] [AUDIO] 12 block(s) took longer than the block time (total 2585, worst 1149%).
+22:43:15 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 2586, worst 1149%).
+22:43:20 WARN  [WARN] [AUDIO] 7 block(s) took longer than the block time (total 2593, worst 1149%).
+22:43:26 WARN  [WARN] [AUDIO] 5 block(s) took longer than the block time (total 2598, worst 1149%).
+22:43:26 WARN  [WARN] [AUDIO] 3 block(s) took longer than the block time (total 2601, worst 1149%).
+22:43:27 WARN  [WARN] [AUDIO] 8 block(s) took longer than the block time (total 2609, worst 1149%).
+22:43:28 WARN  [WARN] [AUDIO] 8 block(s) took longer than the block time (total 2617, worst 1149%).
+22:43:31 WARN  [WARN] [AUDIO] 5 block(s) took longer than the block time (total 2622, worst 1149%).
+22:43:31 WARN  [WARN] [AUDIO] 5 block(s) took longer than the block time (total 2627, worst 1149%).
+22:43:34 WARN  [WARN] [AUDIO] 12 block(s) took longer than the block time (total 2639, worst 1149%).
+22:43:34 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 2640, worst 1149%).
+22:43:37 WARN  [WARN] [AUDIO] 10 block(s) took longer than the block time (total 2650, worst 1149%).
+22:43:37 WARN  [WARN] [AUDIO] 2 block(s) took longer than the block time (total 2652, worst 1149%).
+22:43:40 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 2653, worst 1149%).
+22:43:44 WARN  [WARN] [AUDIO] 11 block(s) took longer than the block time (total 2664, worst 1149%).
+22:43:49 WARN  [WARN] [AUDIO] 5 block(s) took longer than the block time (total 2669, worst 1149%).
+22:43:49 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 2670, worst 1149%).
+22:44:07 WARN  [WARN] [AUDIO] 13 block(s) took longer than the block time (total 2683, worst 1149%).
+22:44:07 WARN  [WARN] [AUDIO] 2 block(s) took longer than the block time (total 2685, worst 1149%).
+22:44:07 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 2686, worst 1149%).
+22:44:12 WARN  [WARN] [AUDIO] 13 block(s) took longer than the block time (total 2699, worst 1149%).
+22:44:12 WARN  [WARN] [AUDIO] 5 block(s) took longer than the block time (total 2704, worst 1149%).
+22:48:53 DEBUG [BOOT] Scanning audio drivers in background...
+22:48:53 DEBUG [BOOT] ==============================================================================
+22:48:53 DEBUG [BOOT]            AUDIO DRIVER & DEVICE INVENTORY (FULL SYSTEM SCAN)
+22:48:53 DEBUG [BOOT] ==============================================================================
+22:48:53 DEBUG [PROBE] ID 00 | Driver: MME            | In: 2 Out: 0 | 44100 Hz | Microsoft Sound Mapper - Input
+22:48:53 DEBUG [PROBE] ID 01 | Driver: MME            | In: 4 Out: 0 | 44100 Hz | Microphone Array (Intel® Smart  [DEFAULT-IN]
+22:48:53 DEBUG [PROBE] ID 02 | Driver: MME            | In: 1 Out: 0 | 44100 Hz | Headset (JBL TUNE510BT)
+22:48:53 DEBUG [PROBE] ID 03 | Driver: MME            | In: 0 Out: 2 | 44100 Hz | Microsoft Sound Mapper - Output
+22:48:53 DEBUG [PROBE] ID 04 | Driver: MME            | In: 0 Out: 2 | 44100 Hz | Headphones (JBL TUNE510BT) [DEFAULT-OUT]
+22:48:53 DEBUG [PROBE] ID 05 | Driver: MME            | In: 0 Out: 2 | 44100 Hz | Speaker (2- Realtek(R) Audio)
+22:48:53 DEBUG [PROBE] ID 06 | Driver: Windows DirectSound | In: 2 Out: 0 | 44100 Hz | Primary Sound Capture Driver [DEFAULT-IN]
+22:48:53 DEBUG [PROBE] ID 07 | Driver: Windows DirectSound | In: 4 Out: 0 | 44100 Hz | Microphone Array (Intel® Smart Sound Technology for Digital Microphones)
+22:48:53 DEBUG [PROBE] ID 08 | Driver: Windows DirectSound | In: 1 Out: 0 | 44100 Hz | Headset (JBL TUNE510BT)
+22:48:53 DEBUG [PROBE] ID 09 | Driver: Windows DirectSound | In: 0 Out: 2 | 44100 Hz | Primary Sound Driver [DEFAULT-OUT]
+22:48:53 DEBUG [PROBE] ID 10 | Driver: Windows DirectSound | In: 0 Out: 2 | 44100 Hz | Headphones (JBL TUNE510BT)
+22:48:53 DEBUG [PROBE] ID 11 | Driver: Windows DirectSound | In: 0 Out: 2 | 44100 Hz | Speaker (2- Realtek(R) Audio)
+22:48:53 DEBUG [PROBE] ID 12 | Driver: Windows WASAPI | In: 0 Out: 2 | 48000 Hz | Speaker (2- Realtek(R) Audio)
+22:48:53 DEBUG [PROBE] ID 13 | Driver: Windows WASAPI | In: 0 Out: 2 | 48000 Hz | Headphones (JBL TUNE510BT) [DEFAULT-OUT]
+22:48:53 DEBUG [PROBE] ID 14 | Driver: Windows WASAPI | In: 2 Out: 0 | 48000 Hz | Microphone Array (Intel® Smart Sound Technology for Digital Microphones) [DEFAULT-IN]
+22:48:53 DEBUG [PROBE] ID 15 | Driver: Windows WASAPI | In: 1 Out: 0 | 16000 Hz | Headset (JBL TUNE510BT)
+22:48:53 DEBUG [PROBE] ID 16 | Driver: Windows WDM-KS | In: 0 Out: 1 | 8000 Hz | Headset (@System32\drivers\bthhfenum.sys,#2;%1 Hands-Free%0
+;(Noise Airwave Max 4))
+22:48:53 DEBUG [PROBE] ID 17 | Driver: Windows WDM-KS | In: 1 Out: 0 | 8000 Hz | Headset (@System32\drivers\bthhfenum.sys,#2;%1 Hands-Free%0
+;(Noise Airwave Max 4))
+22:48:53 DEBUG [PROBE] ID 18 | Driver: Windows WDM-KS | In: 2 Out: 0 | 44100 Hz | Input ()
+22:48:53 DEBUG [PROBE] ID 19 | Driver: Windows WDM-KS | In: 2 Out: 0 | 48000 Hz | Microphone Array 1 () [DEFAULT-IN]
+22:48:53 DEBUG [PROBE] ID 20 | Driver: Windows WDM-KS | In: 2 Out: 0 | 48000 Hz | Microphone Array 2 ()
+22:48:53 DEBUG [PROBE] ID 21 | Driver: Windows WDM-KS | In: 4 Out: 0 | 16000 Hz | Microphone Array 3 ()
+22:48:53 DEBUG [PROBE] ID 22 | Driver: Windows WDM-KS | In: 2 Out: 0 | 48000 Hz | Stereo Mix (Realtek HD Audio Stereo input)
+22:48:53 DEBUG [PROBE] ID 23 | Driver: Windows WDM-KS | In: 2 Out: 0 | 44100 Hz | Microphone (Realtek HD Audio Mic input)
+22:48:53 DEBUG [PROBE] ID 24 | Driver: Windows WDM-KS | In: 0 Out: 2 | 44100 Hz | Speakers 1 (Realtek HD Audio output with SST)
+22:48:53 DEBUG [PROBE] ID 25 | Driver: Windows WDM-KS | In: 0 Out: 2 | 44100 Hz | Speakers 2 (Realtek HD Audio output with SST)
+22:48:53 DEBUG [PROBE] ID 26 | Driver: Windows WDM-KS | In: 2 Out: 0 | 48000 Hz | PC Speaker (Realtek HD Audio output with SST)
+22:48:53 DEBUG [PROBE] ID 27 | Driver: Windows WDM-KS | In: 0 Out: 2 | 44100 Hz | Headphones 1 (Realtek HD Audio 2nd output with SST)
+22:48:53 DEBUG [PROBE] ID 28 | Driver: Windows WDM-KS | In: 0 Out: 2 | 44100 Hz | Headphones 2 (Realtek HD Audio 2nd output with SST)
+22:48:53 DEBUG [PROBE] ID 29 | Driver: Windows WDM-KS | In: 2 Out: 0 | 48000 Hz | PC Speaker (Realtek HD Audio 2nd output with SST)
+22:48:53 DEBUG [PROBE] ID 30 | Driver: Windows WDM-KS | In: 0 Out: 2 | 44100 Hz | Headphones ()
+22:48:53 DEBUG [PROBE] ID 31 | Driver: Windows WDM-KS | In: 0 Out: 2 | 44100 Hz | Headphones ()
+22:48:53 DEBUG [PROBE] ID 32 | Driver: Windows WDM-KS | In: 0 Out: 1 | 8000 Hz | Output (@System32\drivers\bthhfenum.sys,#4;%1 Hands-Free HF Audio%0
+;(Redmi Note 11))
+22:48:53 DEBUG [PROBE] ID 33 | Driver: Windows WDM-KS | In: 1 Out: 0 | 8000 Hz | Input (@System32\drivers\bthhfenum.sys,#4;%1 Hands-Free HF Audio%0
+;(Redmi Note 11))
+22:48:53 DEBUG [PROBE] ID 34 | Driver: Windows WDM-KS | In: 0 Out: 1 | 8000 Hz | Headset (@System32\drivers\bthhfenum.sys,#2;%1 Hands-Free%0
+;(BLAUPUNKT BB))
+22:48:53 DEBUG [PROBE] ID 35 | Driver: Windows WDM-KS | In: 1 Out: 0 | 8000 Hz | Headset (@System32\drivers\bthhfenum.sys,#2;%1 Hands-Free%0
+;(BLAUPUNKT BB))
+22:48:53 DEBUG [PROBE] ID 36 | Driver: Windows WDM-KS | In: 2 Out: 0 | 44100 Hz | Input ()
+22:48:53 DEBUG [PROBE] ID 37 | Driver: Windows WDM-KS | In: 0 Out: 1 | 8000 Hz | Output (@System32\drivers\bthhfenum.sys,#4;%1 Hands-Free HF Audio%0
+;(moto g54 5G))
+22:48:53 DEBUG [PROBE] ID 38 | Driver: Windows WDM-KS | In: 1 Out: 0 | 8000 Hz | Input (@System32\drivers\bthhfenum.sys,#4;%1 Hands-Free HF Audio%0
+;(moto g54 5G))
+22:48:53 DEBUG [PROBE] ID 39 | Driver: Windows WDM-KS | In: 0 Out: 2 | 44100 Hz | Headphones ()
+22:48:53 DEBUG [PROBE] ID 40 | Driver: Windows WDM-KS | In: 0 Out: 2 | 44100 Hz | Headphones ()
+22:48:53 DEBUG [PROBE] ID 41 | Driver: Windows WDM-KS | In: 0 Out: 2 | 44100 Hz | Headphones ()
+22:48:53 DEBUG [PROBE] ID 42 | Driver: Windows WDM-KS | In: 0 Out: 2 | 44100 Hz | Headphones ()
+22:48:53 DEBUG [PROBE] ID 43 | Driver: Windows WDM-KS | In: 0 Out: 1 | 8000 Hz | Headset (@System32\drivers\bthhfenum.sys,#2;%1 Hands-Free%0
+;(Rockerz 450 Pro))
+22:48:53 DEBUG [PROBE] ID 44 | Driver: Windows WDM-KS | In: 1 Out: 0 | 8000 Hz | Headset (@System32\drivers\bthhfenum.sys,#2;%1 Hands-Free%0
+;(Rockerz 450 Pro))
+22:48:53 DEBUG [PROBE] ID 45 | Driver: Windows WDM-KS | In: 0 Out: 2 | 44100 Hz | Headphones ()
+22:48:53 DEBUG [PROBE] ID 46 | Driver: Windows WDM-KS | In: 0 Out: 1 | 8000 Hz | Headset (@System32\drivers\bthhfenum.sys,#2;%1 Hands-Free%0
+;(Galaxy Buds Pro (6288)))
+22:48:53 DEBUG [PROBE] ID 47 | Driver: Windows WDM-KS | In: 1 Out: 0 | 8000 Hz | Headset (@System32\drivers\bthhfenum.sys,#2;%1 Hands-Free%0
+;(Galaxy Buds Pro (6288)))
+22:48:53 DEBUG [PROBE] ID 48 | Driver: Windows WDM-KS | In: 0 Out: 2 | 48000 Hz | Headphones () [DEFAULT-OUT]
+22:48:53 DEBUG [PROBE] ID 49 | Driver: Windows WDM-KS | In: 0 Out: 1 | 16000 Hz | Headset (@System32\drivers\bthhfenum.sys,#2;%1 Hands-Free%0
+;(JBL TUNE510BT))
+22:48:53 DEBUG [PROBE] ID 50 | Driver: Windows WDM-KS | In: 1 Out: 0 | 16000 Hz | Headset (@System32\drivers\bthhfenum.sys,#2;%1 Hands-Free%0
+;(JBL TUNE510BT))
+22:48:53 DEBUG [BOOT] ==============================================================================
+22:48:53 INFO  [SYS] 51 device(s) total | 24 usable input(s), 27 usable output(s). Select devices and MOUNT AUDIO ENGINE.
+22:48:58 INFO  [SYS] [AUDIO] Trying exclusive-split 48000/160 ...
+22:48:58 INFO  [SUCCESS] [AUDIO] Trying exclusive-split 48000/160 ... OK
+22:48:58 INFO  [SUCCESS] [AUDIO] Running: WASAPI EXCLUSIVE SPLIT 48000 Hz / 160
+22:48:58 INFO  [SUCCESS] Audio engine mounted (WASAPI EXCLUSIVE SPLIT 48000 Hz / 160). Press PLAY to start the transport.
+22:48:58 WARN  [WARN] [AUDIO] Exclusive mode: other programs cannot use this sound card until you UNMOUNT.
+22:48:58 WARN  [WARN] [AUDIO] Windows power plan is 'Balanced'. The CPU can slow down between audio blocks and cause crackles. For best results choose High performance: Control Panel > Power Options > High performance (see README).
+22:49:06 INFO  [SUCCESS] Project loaded: C:/Users/ADMIN/Downloads/sairat_v3.llproj (22 track(s)).
+22:49:27 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 1, worst 119%).
+22:49:28 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 2, worst 135%).
+22:49:38 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 3, worst 135%).
+22:49:43 INFO  [SUCCESS] [LAYOUT] Applied 'cube' preset (8 speakers).
+22:49:43 WARN  [WARN] [AUDIO] 2 block(s) took longer than the block time (total 5, worst 168%).
+22:49:45 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 6, worst 168%).
+22:49:45 WARN  [WARN] [AUDIO] 2 block(s) took longer than the block time (total 8, worst 168%).
+22:49:45 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 9, worst 168%).
+22:49:50 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 10, worst 168%).
+22:49:50 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 11, worst 168%).
+22:49:51 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 12, worst 202%).
+22:49:52 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 13, worst 202%).
+22:49:54 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 14, worst 202%).
+22:49:56 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 15, worst 202%).
+22:49:56 WARN  [WARN] [AUDIO] 3 block(s) took longer than the block time (total 18, worst 202%).
+22:49:56 WARN  [WARN] [AUDIO] 3 block(s) took longer than the block time (total 21, worst 202%).
+22:49:59 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 22, worst 202%).
+22:50:00 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 23, worst 202%).
+22:50:01 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 24, worst 202%).
+22:50:04 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 25, worst 202%).
+22:50:06 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 26, worst 202%).
+22:50:08 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 27, worst 202%).
+22:50:08 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 28, worst 202%).
+22:50:12 INFO  [SUCCESS] [LAYOUT] Applied auto time/level alignment to all enabled speakers.
+22:50:12 WARN  [WARN] [AUDIO] 4 block(s) took longer than the block time (total 32, worst 202%).
+22:50:14 INFO  [SUCCESS] [LAYOUT] Applied auto time/level alignment to all enabled speakers.
+22:50:15 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 33, worst 202%).
+22:50:16 INFO  [SUCCESS] [LAYOUT] Applied auto time/level alignment to all enabled speakers.
+22:50:16 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 34, worst 202%).
+22:50:54 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 35, worst 202%).
+22:50:58 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 36, worst 202%).
+22:51:06 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 37, worst 202%).
+22:51:11 WARN  [WARN] [AUDIO] 3 block(s) took longer than the block time (total 40, worst 352%).
+22:51:11 WARN  [WARN] [AUDIO] 2 block(s) took longer than the block time (total 42, worst 352%).
+22:51:19 INFO  [SUCCESS] [3D] Applied 'carousel' preset to 22 track(s).
+22:51:31 WARN  [WARN] [AUDIO] 6 block(s) took longer than the block time (total 48, worst 352%).
+22:51:42 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 49, worst 397%).
+22:51:44 WARN  [WARN] [AUDIO] 5 block(s) took longer than the block time (total 54, worst 397%).
+22:52:12 WARN  [WARN] [AUDIO] 11 block(s) took longer than the block time (total 65, worst 397%).
+22:52:12 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 66, worst 397%).
+22:52:19 WARN  [WARN] [AUDIO] 5 block(s) took longer than the block time (total 71, worst 397%).
+22:52:26 WARN  [WARN] [AUDIO] 3 block(s) took longer than the block time (total 74, worst 397%).
+22:52:29 WARN  [WARN] [AUDIO] 9 block(s) took longer than the block time (total 83, worst 397%).
+22:52:29 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 84, worst 397%).
+22:52:29 WARN  [WARN] [AUDIO] 5 block(s) took longer than the block time (total 89, worst 397%).
+22:52:36 WARN  [WARN] [AUDIO] 12 block(s) took longer than the block time (total 101, worst 397%).
+22:52:37 WARN  [WARN] [AUDIO] 13 block(s) took longer than the block time (total 114, worst 397%).
+22:52:37 WARN  [WARN] [AUDIO] 2 block(s) took longer than the block time (total 116, worst 397%).
+22:52:38 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 117, worst 397%).
+22:52:41 WARN  [WARN] [AUDIO] 10 block(s) took longer than the block time (total 127, worst 397%).
+22:52:42 WARN  [WARN] [AUDIO] 24 block(s) took longer than the block time (total 151, worst 397%).
+22:52:47 WARN  [WARN] [AUDIO] 8 block(s) took longer than the block time (total 159, worst 397%).
+22:52:49 WARN  [WARN] [AUDIO] 17 block(s) took longer than the block time (total 176, worst 397%).
+22:52:50 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 177, worst 397%).
+22:52:51 WARN  [WARN] [AUDIO] 18 block(s) took longer than the block time (total 195, worst 397%).
+22:52:51 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 196, worst 397%).
+22:52:52 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 197, worst 397%).
+22:52:52 WARN  [WARN] [AUDIO] 7 block(s) took longer than the block time (total 204, worst 397%).
+22:53:13 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 205, worst 397%).
+22:53:23 INFO  [SUCCESS] [3D] Applied 'swarm' preset to 22 track(s).
+22:53:26 WARN  [WARN] [AUDIO] 9 block(s) took longer than the block time (total 214, worst 397%).
+22:53:26 WARN  [WARN] [AUDIO] 9 block(s) took longer than the block time (total 223, worst 397%).
+22:53:47 INFO  [SUCCESS] [LAYOUT] Applied 'stereo' preset (2 speakers).
+22:53:47 WARN  [WARN] [AUDIO] 10 block(s) took longer than the block time (total 233, worst 469%).
+22:53:47 WARN  [WARN] [AUDIO] 25 block(s) took longer than the block time (total 258, worst 469%).
+22:53:47 WARN  [WARN] [AUDIO] 26 block(s) took longer than the block time (total 284, worst 469%).
+22:53:48 WARN  [WARN] [AUDIO] 19 block(s) took longer than the block time (total 303, worst 469%).
+22:53:48 WARN  [WARN] [AUDIO] 25 block(s) took longer than the block time (total 328, worst 469%).
+22:53:48 WARN  [WARN] [AUDIO] 26 block(s) took longer than the block time (total 354, worst 469%).
+22:53:48 WARN  [WARN] [AUDIO] 29 block(s) took longer than the block time (total 383, worst 469%).
+22:53:48 WARN  [WARN] [AUDIO] 23 block(s) took longer than the block time (total 406, worst 469%).
+22:53:55 WARN  [WARN] [AUDIO] 13 block(s) took longer than the block time (total 419, worst 545%).
+22:53:55 WARN  [WARN] [AUDIO] 30 block(s) took longer than the block time (total 449, worst 592%).
+22:53:55 WARN  [WARN] [AUDIO] 36 block(s) took longer than the block time (total 485, worst 592%).
+22:53:56 WARN  [WARN] [AUDIO] 26 block(s) took longer than the block time (total 511, worst 592%).
+22:53:56 WARN  [WARN] [AUDIO] 19 block(s) took longer than the block time (total 530, worst 592%).
+22:53:56 WARN  [WARN] [AUDIO] 30 block(s) took longer than the block time (total 560, worst 592%).
+22:53:56 WARN  [WARN] [AUDIO] 39 block(s) took longer than the block time (total 599, worst 592%).
+22:53:56 WARN  [WARN] [AUDIO] 32 block(s) took longer than the block time (total 631, worst 592%).
+22:53:57 WARN  [WARN] [AUDIO] 40 block(s) took longer than the block time (total 671, worst 592%).
+22:53:57 WARN  [WARN] [AUDIO] 31 block(s) took longer than the block time (total 702, worst 592%).
+22:53:57 WARN  [WARN] [AUDIO] 39 block(s) took longer than the block time (total 741, worst 592%).
+22:53:57 WARN  [WARN] [AUDIO] 30 block(s) took longer than the block time (total 771, worst 592%).
+22:53:58 WARN  [WARN] [AUDIO] 49 block(s) took longer than the block time (total 820, worst 592%).
+22:53:58 WARN  [WARN] [AUDIO] 28 block(s) took longer than the block time (total 848, worst 592%).
+22:53:58 WARN  [WARN] [AUDIO] 37 block(s) took longer than the block time (total 885, worst 592%).
+22:53:58 WARN  [WARN] [AUDIO] 24 block(s) took longer than the block time (total 909, worst 592%).
+22:53:59 WARN  [WARN] [AUDIO] 30 block(s) took longer than the block time (total 939, worst 592%).
+22:53:59 WARN  [WARN] [AUDIO] 22 block(s) took longer than the block time (total 961, worst 592%).
+22:53:59 WARN  [WARN] [AUDIO] 28 block(s) took longer than the block time (total 989, worst 592%).
+22:53:59 WARN  [WARN] [AUDIO] 29 block(s) took longer than the block time (total 1018, worst 592%).
+22:53:59 WARN  [WARN] [AUDIO] 34 block(s) took longer than the block time (total 1052, worst 592%).
+22:53:59 WARN  [WARN] [AUDIO] 31 block(s) took longer than the block time (total 1083, worst 592%).
+22:54:00 WARN  [WARN] [AUDIO] 20 block(s) took longer than the block time (total 1103, worst 592%).
+22:54:01 INFO  [SUCCESS] [LAYOUT] Applied auto time/level alignment to all enabled speakers.
+22:54:01 WARN  [WARN] [AUDIO] 10 block(s) took longer than the block time (total 1113, worst 592%).
+22:54:02 WARN  [WARN] [AUDIO] 34 block(s) took longer than the block time (total 1147, worst 592%).
+22:54:02 WARN  [WARN] [AUDIO] 37 block(s) took longer than the block time (total 1184, worst 592%).
+22:54:02 WARN  [WARN] [AUDIO] 35 block(s) took longer than the block time (total 1219, worst 592%).
+22:54:02 WARN  [WARN] [AUDIO] 37 block(s) took longer than the block time (total 1256, worst 592%).
+22:54:02 WARN  [WARN] [AUDIO] 37 block(s) took longer than the block time (total 1293, worst 592%).
+22:54:02 WARN  [WARN] [AUDIO] 35 block(s) took longer than the block time (total 1328, worst 592%).
+22:54:03 WARN  [WARN] [AUDIO] 34 block(s) took longer than the block time (total 1362, worst 592%).
+22:54:03 WARN  [WARN] [AUDIO] 35 block(s) took longer than the block time (total 1397, worst 592%).
+22:54:03 WARN  [WARN] [AUDIO] 33 block(s) took longer than the block time (total 1430, worst 592%).
+22:54:03 WARN  [WARN] [AUDIO] 36 block(s) took longer than the block time (total 1466, worst 592%).
+22:54:03 WARN  [WARN] [AUDIO] 38 block(s) took longer than the block time (total 1504, worst 592%).
+22:54:03 WARN  [WARN] [AUDIO] 32 block(s) took longer than the block time (total 1536, worst 592%).
+22:54:04 WARN  [WARN] [AUDIO] 22 block(s) took longer than the block time (total 1558, worst 592%).
+22:54:06 WARN  [WARN] [AUDIO] 10 block(s) took longer than the block time (total 1568, worst 592%).
+22:54:06 WARN  [WARN] [AUDIO] 33 block(s) took longer than the block time (total 1601, worst 592%).
+22:54:06 WARN  [WARN] [AUDIO] 42 block(s) took longer than the block time (total 1643, worst 592%).
+22:54:06 WARN  [WARN] [AUDIO] 50 block(s) took longer than the block time (total 1693, worst 592%).
+22:54:07 WARN  [WARN] [AUDIO] 49 block(s) took longer than the block time (total 1742, worst 592%).
+22:54:07 WARN  [WARN] [AUDIO] 50 block(s) took longer than the block time (total 1792, worst 592%).
+22:54:07 WARN  [WARN] [AUDIO] 37 block(s) took longer than the block time (total 1829, worst 592%).
+22:54:07 WARN  [WARN] [AUDIO] 32 block(s) took longer than the block time (total 1861, worst 592%).
+22:54:08 WARN  [WARN] [AUDIO] 20 block(s) took longer than the block time (total 1881, worst 592%).
+22:54:08 WARN  [WARN] [AUDIO] 34 block(s) took longer than the block time (total 1915, worst 592%).
+22:54:08 WARN  [WARN] [AUDIO] 29 block(s) took longer than the block time (total 1944, worst 592%).
+22:54:08 WARN  [WARN] [AUDIO] 19 block(s) took longer than the block time (total 1963, worst 592%).
+22:54:09 WARN  [WARN] [AUDIO] 31 block(s) took longer than the block time (total 1994, worst 737%).
+22:54:09 WARN  [WARN] [AUDIO] 21 block(s) took longer than the block time (total 2015, worst 737%).
+22:54:09 WARN  [WARN] [AUDIO] 16 block(s) took longer than the block time (total 2031, worst 737%).
+22:54:09 WARN  [WARN] [AUDIO] 30 block(s) took longer than the block time (total 2061, worst 737%).
+22:54:10 WARN  [WARN] [AUDIO] 27 block(s) took longer than the block time (total 2088, worst 737%).
+22:54:10 WARN  [WARN] [AUDIO] 27 block(s) took longer than the block time (total 2115, worst 737%).
+22:54:10 WARN  [WARN] [AUDIO] 20 block(s) took longer than the block time (total 2135, worst 737%).
+22:54:10 WARN  [WARN] [AUDIO] 30 block(s) took longer than the block time (total 2165, worst 737%).
+22:54:10 WARN  [WARN] [AUDIO] 24 block(s) took longer than the block time (total 2189, worst 737%).
+22:54:11 WARN  [WARN] [AUDIO] 25 block(s) took longer than the block time (total 2214, worst 737%).
+22:54:11 WARN  [WARN] [AUDIO] 32 block(s) took longer than the block time (total 2246, worst 737%).
+22:54:11 WARN  [WARN] [AUDIO] 34 block(s) took longer than the block time (total 2280, worst 737%).
+22:54:11 WARN  [WARN] [AUDIO] 31 block(s) took longer than the block time (total 2311, worst 737%).
+22:54:11 WARN  [WARN] [AUDIO] 32 block(s) took longer than the block time (total 2343, worst 737%).
+22:54:11 WARN  [WARN] [AUDIO] 33 block(s) took longer than the block time (total 2376, worst 737%).
+22:54:12 WARN  [WARN] [AUDIO] 24 block(s) took longer than the block time (total 2400, worst 737%).
+22:54:14 WARN  [WARN] [AUDIO] 6 block(s) took longer than the block time (total 2406, worst 737%).
+22:54:24 WARN  [WARN] [AUDIO] 14 block(s) took longer than the block time (total 2420, worst 737%).
+22:54:36 WARN  [WARN] [AUDIO] 9 block(s) took longer than the block time (total 2429, worst 737%).
+22:54:36 WARN  [WARN] [AUDIO] 15 block(s) took longer than the block time (total 2444, worst 737%).
+22:54:37 WARN  [WARN] [AUDIO] 19 block(s) took longer than the block time (total 2463, worst 737%).
+22:54:37 WARN  [WARN] [AUDIO] 20 block(s) took longer than the block time (total 2483, worst 737%).
+22:54:38 INFO  [SUCCESS] [3D] Applied 'counter_rings' preset to 22 track(s).
+22:54:38 INFO  [SUCCESS] [3D] Applied 'counter_rings' preset to 22 track(s).
+22:54:45 INFO  [SUCCESS] [3D] Applied 'flocking' preset to 22 track(s).
+22:54:46 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 2484, worst 737%).
+22:54:57 INFO  [SUCCESS] [3D] Applied 'spiral_galaxy' preset to 22 track(s).
+22:55:01 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 2485, worst 737%).
+22:55:12 INFO  [SUCCESS] Project loaded: C:/Users/ADMIN/Downloads/sairat_v4_122_tracks.llproj (122 track(s)).
+22:55:13 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 2486, worst 737%).
+22:55:13 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 2487, worst 737%).
+22:55:17 WARN  [WARN] [AUDIO] 4 block(s) took longer than the block time (total 2491, worst 737%).
+22:55:24 INFO  [SUCCESS] [LAYOUT] Applied 'cube' preset (8 speakers).
+22:55:24 WARN  [WARN] [AUDIO] 4 block(s) took longer than the block time (total 2495, worst 737%).
+22:55:26 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 2496, worst 737%).
+22:55:32 WARN  [WARN] [AUDIO] 2 block(s) took longer than the block time (total 2498, worst 737%).
+22:55:40 WARN  [WARN] [AUDIO] 4 block(s) took longer than the block time (total 2502, worst 737%).
+22:55:40 WARN  [WARN] [AUDIO] 4 block(s) took longer than the block time (total 2506, worst 737%).
+22:55:41 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 2507, worst 737%).
+22:55:42 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 2508, worst 737%).
+22:55:43 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 2509, worst 737%).
+22:55:50 WARN  [WARN] [AUDIO] 2 block(s) took longer than the block time (total 2511, worst 737%).
+22:55:56 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 2512, worst 737%).
+22:55:58 WARN  [WARN] [AUDIO] 4 block(s) took longer than the block time (total 2516, worst 737%).
+22:56:01 WARN  [WARN] [AUDIO] 3 block(s) took longer than the block time (total 2519, worst 737%).
+22:56:07 INFO  [SUCCESS] [3D] Applied 'spiral_galaxy' preset to 122 track(s).
+22:56:13 WARN  [WARN] [AUDIO] 19 block(s) took longer than the block time (total 2538, worst 737%).
+22:56:15 INFO  [SUCCESS] [LAYOUT] Applied auto time/level alignment to all enabled speakers.
+22:56:15 WARN  [WARN] [AUDIO] 18 block(s) took longer than the block time (total 2556, worst 737%).
+22:56:15 WARN  [WARN] [AUDIO] 7 block(s) took longer than the block time (total 2563, worst 737%).
+22:56:15 WARN  [WARN] [AUDIO] 4 block(s) took longer than the block time (total 2567, worst 737%).
+22:56:15 WARN  [WARN] [AUDIO] 2 block(s) took longer than the block time (total 2569, worst 737%).
+22:56:22 WARN  [WARN] [AUDIO] 18 block(s) took longer than the block time (total 2587, worst 737%).
+22:56:22 WARN  [WARN] [AUDIO] 4 block(s) took longer than the block time (total 2591, worst 737%).
+22:56:58 WARN  [WARN] [AUDIO] 15 block(s) took longer than the block time (total 2606, worst 737%).
+22:57:01 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 2607, worst 737%).
+22:57:07 INFO  [SUCCESS] [3D] Applied 'flocking' preset to 122 track(s).
+22:57:11 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 2608, worst 737%).
+22:57:12 INFO  [SUCCESS] [3D] Applied 'counter_rings' preset to 122 track(s).
+22:57:32 WARN  [WARN] [AUDIO] 7 block(s) took longer than the block time (total 2615, worst 737%).
+22:57:42 INFO  [SYS] [AUDIO] SPLIT STREAM: block 160, prefill 1, underflows 818, overflows 2018, trims 392, input frames 25159680, repeated input blocks 73 | trace: E:\MIS\PROJECT_v056_spatial_perf_final\aux2note\CODE\logs\split_timing_20261201_225742.csv
+22:57:42 INFO  [SYS] Audio engine unmounted.
+22:57:47 WARN  [WARN] [AUDIO] Tracks exist, so the sample rate stays at 48000 Hz (start a new project to change it).
+22:57:47 INFO  [SYS] [AUDIO] Trying exclusive-split 48000/160 ...
+22:57:47 INFO  [SUCCESS] [AUDIO] Trying exclusive-split 48000/160 ... OK
+22:57:47 INFO  [SUCCESS] [AUDIO] Running: WASAPI EXCLUSIVE SPLIT 48000 Hz / 160
+22:57:47 INFO  [SUCCESS] Audio engine mounted (WASAPI EXCLUSIVE SPLIT 48000 Hz / 160). Press PLAY to start the transport.
+22:57:47 WARN  [WARN] [AUDIO] Exclusive mode: other programs cannot use this sound card until you UNMOUNT.
+22:57:47 WARN  [WARN] [AUDIO] Windows power plan is 'Balanced'. The CPU can slow down between audio blocks and cause crackles. For best results choose High performance: Control Panel > Power Options > High performance (see README).
+22:57:47 WARN  [WARN] [AUDIO] 8 block(s) took longer than the block time (total 8, worst 291%).
+22:58:26 INFO  [SUCCESS] Project saved: C:/Users/ADMIN/Downloads/finalsairat122.llproj
+22:58:26 WARN  [WARN] [AUDIO] 4 block(s) took longer than the block time (total 12, worst 844%).
+22:58:49 DEBUG [BOOT] Scanning audio drivers in background...
+22:58:49 DEBUG [BOOT] ==============================================================================
+22:58:49 DEBUG [BOOT]            AUDIO DRIVER & DEVICE INVENTORY (FULL SYSTEM SCAN)
+22:58:49 DEBUG [BOOT] ==============================================================================
+22:58:49 DEBUG [PROBE] ID 00 | Driver: MME            | In: 2 Out: 0 | 44100 Hz | Microsoft Sound Mapper - Input
+22:58:49 DEBUG [PROBE] ID 01 | Driver: MME            | In: 2 Out: 0 | 44100 Hz | Headset Microphone (2- Realtek( [DEFAULT-IN]
+22:58:49 DEBUG [PROBE] ID 02 | Driver: MME            | In: 4 Out: 0 | 44100 Hz | Microphone Array (Intel® Smart 
+22:58:49 DEBUG [PROBE] ID 03 | Driver: MME            | In: 0 Out: 2 | 44100 Hz | Microsoft Sound Mapper - Output
+22:58:49 DEBUG [PROBE] ID 04 | Driver: MME            | In: 0 Out: 2 | 44100 Hz | Headphone (2- Realtek(R) Audio) [DEFAULT-OUT]
+22:58:49 DEBUG [PROBE] ID 05 | Driver: MME            | In: 0 Out: 2 | 44100 Hz | Speaker (2- Realtek(R) Audio)
+22:58:49 DEBUG [PROBE] ID 06 | Driver: Windows DirectSound | In: 2 Out: 0 | 44100 Hz | Primary Sound Capture Driver [DEFAULT-IN]
+22:58:49 DEBUG [PROBE] ID 07 | Driver: Windows DirectSound | In: 2 Out: 0 | 44100 Hz | Headset Microphone (2- Realtek(R) Audio)
+22:58:49 DEBUG [PROBE] ID 08 | Driver: Windows DirectSound | In: 4 Out: 0 | 44100 Hz | Microphone Array (Intel® Smart Sound Technology for Digital Microphones)
+22:58:49 DEBUG [PROBE] ID 09 | Driver: Windows DirectSound | In: 0 Out: 2 | 44100 Hz | Primary Sound Driver [DEFAULT-OUT]
+22:58:49 DEBUG [PROBE] ID 10 | Driver: Windows DirectSound | In: 0 Out: 2 | 44100 Hz | Headphone (2- Realtek(R) Audio)
+22:58:49 DEBUG [PROBE] ID 11 | Driver: Windows DirectSound | In: 0 Out: 2 | 44100 Hz | Speaker (2- Realtek(R) Audio)
+22:58:49 DEBUG [PROBE] ID 12 | Driver: Windows WASAPI | In: 0 Out: 2 | 48000 Hz | Speaker (2- Realtek(R) Audio)
+22:58:49 DEBUG [PROBE] ID 13 | Driver: Windows WASAPI | In: 0 Out: 2 | 48000 Hz | Headphone (2- Realtek(R) Audio) [DEFAULT-OUT]
+22:58:49 DEBUG [PROBE] ID 14 | Driver: Windows WASAPI | In: 2 Out: 0 | 48000 Hz | Headset Microphone (2- Realtek(R) Audio) [DEFAULT-IN]
+22:58:49 DEBUG [PROBE] ID 15 | Driver: Windows WASAPI | In: 2 Out: 0 | 48000 Hz | Microphone Array (Intel® Smart Sound Technology for Digital Microphones)
+22:58:49 DEBUG [PROBE] ID 16 | Driver: Windows WDM-KS | In: 2 Out: 0 | 48000 Hz | Microphone Array 1 ()
+22:58:49 DEBUG [PROBE] ID 17 | Driver: Windows WDM-KS | In: 2 Out: 0 | 48000 Hz | Microphone Array 2 ()
+22:58:49 DEBUG [PROBE] ID 18 | Driver: Windows WDM-KS | In: 4 Out: 0 | 16000 Hz | Microphone Array 3 ()
+22:58:49 DEBUG [PROBE] ID 19 | Driver: Windows WDM-KS | In: 2 Out: 0 | 48000 Hz | Stereo Mix (Realtek HD Audio Stereo input)
+22:58:49 DEBUG [PROBE] ID 20 | Driver: Windows WDM-KS | In: 2 Out: 0 | 44100 Hz | Microphone (Realtek HD Audio Mic input) [DEFAULT-IN]
+22:58:49 DEBUG [PROBE] ID 21 | Driver: Windows WDM-KS | In: 0 Out: 2 | 44100 Hz | Speakers 1 (Realtek HD Audio output with SST)
+22:58:49 DEBUG [PROBE] ID 22 | Driver: Windows WDM-KS | In: 0 Out: 2 | 44100 Hz | Speakers 2 (Realtek HD Audio output with SST)
+22:58:49 DEBUG [PROBE] ID 23 | Driver: Windows WDM-KS | In: 2 Out: 0 | 48000 Hz | PC Speaker (Realtek HD Audio output with SST)
+22:58:49 DEBUG [PROBE] ID 24 | Driver: Windows WDM-KS | In: 0 Out: 2 | 44100 Hz | Headphones 1 (Realtek HD Audio 2nd output with SST) [DEFAULT-OUT]
+22:58:49 DEBUG [PROBE] ID 25 | Driver: Windows WDM-KS | In: 0 Out: 2 | 44100 Hz | Headphones 2 (Realtek HD Audio 2nd output with SST)
+22:58:49 DEBUG [PROBE] ID 26 | Driver: Windows WDM-KS | In: 2 Out: 0 | 48000 Hz | PC Speaker (Realtek HD Audio 2nd output with SST)
+22:58:49 DEBUG [BOOT] ==============================================================================
+22:58:49 INFO  [SYS] 27 device(s) total | 15 usable input(s), 12 usable output(s). Select devices and MOUNT AUDIO ENGINE.
+23:00:14 INFO  [SYS] [AUDIO] Trying exclusive-split 48000/160 ...
+23:00:14 INFO  [SUCCESS] [AUDIO] Trying exclusive-split 48000/160 ... OK
+23:00:14 INFO  [SUCCESS] [AUDIO] Running: WASAPI EXCLUSIVE SPLIT 48000 Hz / 160
+23:00:14 INFO  [SUCCESS] Audio engine mounted (WASAPI EXCLUSIVE SPLIT 48000 Hz / 160). Press PLAY to start the transport.
+23:00:14 WARN  [WARN] [AUDIO] Exclusive mode: other programs cannot use this sound card until you UNMOUNT.
+23:00:14 WARN  [WARN] [AUDIO] Windows power plan is 'Balanced'. The CPU can slow down between audio blocks and cause crackles. For best results choose High performance: Control Panel > Power Options > High performance (see README).
+23:00:22 INFO  [SUCCESS] Project loaded: C:/Users/ADMIN/Downloads/finalsairat122.llproj (122 track(s)).
+23:00:22 WARN  [WARN] [AUDIO] 2 block(s) took longer than the block time (total 2, worst 168%).
+23:00:25 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 3, worst 168%).
+23:00:28 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 4, worst 168%).
+23:00:39 INFO  [SUCCESS] [3D] Applied 'orchestra_dome' preset to 122 track(s).
+23:00:45 INFO  [SUCCESS] [3D] Applied 'flocking' preset to 122 track(s).
+23:00:48 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 5, worst 168%).
+23:00:53 INFO  [SUCCESS] [3D] Applied 'carousel' preset to 122 track(s).
+23:00:58 WARN  [WARN] [AUDIO] 6 block(s) took longer than the block time (total 11, worst 185%).
+23:01:01 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 12, worst 185%).
+23:01:04 INFO  [SUCCESS] [3D] Applied 'spiral_galaxy' preset to 122 track(s).
+23:01:17 INFO  [SUCCESS] [LAYOUT] Applied auto time/level alignment to all enabled speakers.
+23:01:17 WARN  [WARN] [AUDIO] 16 block(s) took longer than the block time (total 28, worst 322%).
+23:01:20 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 29, worst 322%).
+23:01:21 WARN  [WARN] [AUDIO] 25 block(s) took longer than the block time (total 54, worst 322%).
+23:01:21 WARN  [WARN] [AUDIO] 2 block(s) took longer than the block time (total 56, worst 322%).
+23:01:23 WARN  [WARN] [AUDIO] 9 block(s) took longer than the block time (total 65, worst 339%).
+23:01:23 WARN  [WARN] [AUDIO] 30 block(s) took longer than the block time (total 95, worst 339%).
+23:01:23 WARN  [WARN] [AUDIO] 31 block(s) took longer than the block time (total 126, worst 339%).
+23:01:23 WARN  [WARN] [AUDIO] 31 block(s) took longer than the block time (total 157, worst 339%).
+23:01:24 WARN  [WARN] [AUDIO] 29 block(s) took longer than the block time (total 186, worst 339%).
+23:01:24 WARN  [WARN] [AUDIO] 33 block(s) took longer than the block time (total 219, worst 339%).
+23:01:24 WARN  [WARN] [AUDIO] 24 block(s) took longer than the block time (total 243, worst 339%).
+23:01:24 WARN  [WARN] [AUDIO] 32 block(s) took longer than the block time (total 275, worst 339%).
+23:01:24 WARN  [WARN] [AUDIO] 37 block(s) took longer than the block time (total 312, worst 339%).
+23:01:24 WARN  [WARN] [AUDIO] 33 block(s) took longer than the block time (total 345, worst 339%).
+23:01:25 WARN  [WARN] [AUDIO] 31 block(s) took longer than the block time (total 376, worst 339%).
+23:01:25 WARN  [WARN] [AUDIO] 27 block(s) took longer than the block time (total 403, worst 339%).
+23:01:25 WARN  [WARN] [AUDIO] 30 block(s) took longer than the block time (total 433, worst 339%).
+23:01:25 WARN  [WARN] [AUDIO] 32 block(s) took longer than the block time (total 465, worst 339%).
+23:01:25 WARN  [WARN] [AUDIO] 31 block(s) took longer than the block time (total 496, worst 339%).
+23:01:25 WARN  [WARN] [AUDIO] 30 block(s) took longer than the block time (total 526, worst 339%).
+23:01:26 WARN  [WARN] [AUDIO] 28 block(s) took longer than the block time (total 554, worst 339%).
+23:01:26 WARN  [WARN] [AUDIO] 31 block(s) took longer than the block time (total 585, worst 339%).
+23:01:26 WARN  [WARN] [AUDIO] 29 block(s) took longer than the block time (total 614, worst 339%).
+23:01:26 WARN  [WARN] [AUDIO] 28 block(s) took longer than the block time (total 642, worst 546%).
+23:01:26 WARN  [WARN] [AUDIO] 25 block(s) took longer than the block time (total 667, worst 546%).
+23:01:26 WARN  [WARN] [AUDIO] 30 block(s) took longer than the block time (total 697, worst 546%).
+23:01:27 WARN  [WARN] [AUDIO] 38 block(s) took longer than the block time (total 735, worst 546%).
+23:01:27 WARN  [WARN] [AUDIO] 25 block(s) took longer than the block time (total 760, worst 546%).
+23:01:27 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 761, worst 546%).
+23:01:32 WARN  [WARN] [AUDIO] 21 block(s) took longer than the block time (total 782, worst 546%).
+23:01:32 WARN  [WARN] [AUDIO] 27 block(s) took longer than the block time (total 809, worst 546%).
+23:01:32 WARN  [WARN] [AUDIO] 27 block(s) took longer than the block time (total 836, worst 546%).
+23:01:32 WARN  [WARN] [AUDIO] 26 block(s) took longer than the block time (total 862, worst 546%).
+23:01:33 WARN  [WARN] [AUDIO] 30 block(s) took longer than the block time (total 892, worst 546%).
+23:01:33 WARN  [WARN] [AUDIO] 26 block(s) took longer than the block time (total 918, worst 546%).
+23:01:33 WARN  [WARN] [AUDIO] 23 block(s) took longer than the block time (total 941, worst 546%).
+23:01:33 WARN  [WARN] [AUDIO] 27 block(s) took longer than the block time (total 968, worst 546%).
+23:01:33 WARN  [WARN] [AUDIO] 23 block(s) took longer than the block time (total 991, worst 546%).
+23:01:33 WARN  [WARN] [AUDIO] 30 block(s) took longer than the block time (total 1021, worst 546%).
+23:01:34 WARN  [WARN] [AUDIO] 29 block(s) took longer than the block time (total 1050, worst 546%).
+23:01:34 WARN  [WARN] [AUDIO] 32 block(s) took longer than the block time (total 1082, worst 546%).
+23:01:34 WARN  [WARN] [AUDIO] 28 block(s) took longer than the block time (total 1110, worst 546%).
+23:01:34 WARN  [WARN] [AUDIO] 26 block(s) took longer than the block time (total 1136, worst 546%).
+23:01:34 WARN  [WARN] [AUDIO] 25 block(s) took longer than the block time (total 1161, worst 546%).
+23:01:35 WARN  [WARN] [AUDIO] 25 block(s) took longer than the block time (total 1186, worst 546%).
+23:01:35 WARN  [WARN] [AUDIO] 27 block(s) took longer than the block time (total 1213, worst 546%).
+23:01:35 WARN  [WARN] [AUDIO] 31 block(s) took longer than the block time (total 1244, worst 546%).
+23:01:35 WARN  [WARN] [AUDIO] 26 block(s) took longer than the block time (total 1270, worst 546%).
+23:01:35 WARN  [WARN] [AUDIO] 23 block(s) took longer than the block time (total 1293, worst 546%).
+23:01:35 WARN  [WARN] [AUDIO] 21 block(s) took longer than the block time (total 1314, worst 546%).
+23:01:36 WARN  [WARN] [AUDIO] 28 block(s) took longer than the block time (total 1342, worst 546%).
+23:01:36 WARN  [WARN] [AUDIO] 19 block(s) took longer than the block time (total 1361, worst 719%).
+23:01:36 WARN  [WARN] [AUDIO] 20 block(s) took longer than the block time (total 1381, worst 719%).
+23:01:36 WARN  [WARN] [AUDIO] 26 block(s) took longer than the block time (total 1407, worst 719%).
+23:01:36 WARN  [WARN] [AUDIO] 23 block(s) took longer than the block time (total 1430, worst 719%).
+23:01:36 WARN  [WARN] [AUDIO] 24 block(s) took longer than the block time (total 1454, worst 719%).
+23:01:37 WARN  [WARN] [AUDIO] 26 block(s) took longer than the block time (total 1480, worst 719%).
+23:01:37 WARN  [WARN] [AUDIO] 20 block(s) took longer than the block time (total 1500, worst 719%).
+23:01:37 WARN  [WARN] [AUDIO] 22 block(s) took longer than the block time (total 1522, worst 719%).
+23:01:37 WARN  [WARN] [AUDIO] 24 block(s) took longer than the block time (total 1546, worst 719%).
+23:01:37 WARN  [WARN] [AUDIO] 20 block(s) took longer than the block time (total 1566, worst 719%).
+23:01:38 WARN  [WARN] [AUDIO] 20 block(s) took longer than the block time (total 1586, worst 774%).
+23:01:38 WARN  [WARN] [AUDIO] 23 block(s) took longer than the block time (total 1609, worst 774%).
+23:01:38 WARN  [WARN] [AUDIO] 24 block(s) took longer than the block time (total 1633, worst 774%).
+23:01:38 WARN  [WARN] [AUDIO] 27 block(s) took longer than the block time (total 1660, worst 774%).
+23:01:38 WARN  [WARN] [AUDIO] 29 block(s) took longer than the block time (total 1689, worst 774%).
+23:01:38 WARN  [WARN] [AUDIO] 26 block(s) took longer than the block time (total 1715, worst 774%).
+23:01:39 WARN  [WARN] [AUDIO] 27 block(s) took longer than the block time (total 1742, worst 774%).
+23:01:39 WARN  [WARN] [AUDIO] 22 block(s) took longer than the block time (total 1764, worst 774%).
+23:01:39 WARN  [WARN] [AUDIO] 26 block(s) took longer than the block time (total 1790, worst 774%).
+23:01:39 WARN  [WARN] [AUDIO] 28 block(s) took longer than the block time (total 1818, worst 774%).
+23:01:39 WARN  [WARN] [AUDIO] 27 block(s) took longer than the block time (total 1845, worst 774%).
+23:01:40 WARN  [WARN] [AUDIO] 28 block(s) took longer than the block time (total 1873, worst 774%).
+23:01:40 WARN  [WARN] [AUDIO] 27 block(s) took longer than the block time (total 1900, worst 774%).
+23:01:40 WARN  [WARN] [AUDIO] 30 block(s) took longer than the block time (total 1930, worst 774%).
+23:01:40 WARN  [WARN] [AUDIO] 30 block(s) took longer than the block time (total 1960, worst 774%).
+23:01:40 WARN  [WARN] [AUDIO] 32 block(s) took longer than the block time (total 1992, worst 774%).
+23:01:40 WARN  [WARN] [AUDIO] 25 block(s) took longer than the block time (total 2017, worst 774%).
+23:01:41 WARN  [WARN] [AUDIO] 30 block(s) took longer than the block time (total 2047, worst 774%).
+23:01:41 WARN  [WARN] [AUDIO] 27 block(s) took longer than the block time (total 2074, worst 774%).
+23:01:41 WARN  [WARN] [AUDIO] 28 block(s) took longer than the block time (total 2102, worst 774%).
+23:01:41 WARN  [WARN] [AUDIO] 24 block(s) took longer than the block time (total 2126, worst 774%).
+23:01:41 WARN  [WARN] [AUDIO] 15 block(s) took longer than the block time (total 2141, worst 774%).
+23:01:42 WARN  [WARN] [AUDIO] 24 block(s) took longer than the block time (total 2165, worst 774%).
+23:01:42 WARN  [WARN] [AUDIO] 28 block(s) took longer than the block time (total 2193, worst 774%).
+23:01:42 WARN  [WARN] [AUDIO] 28 block(s) took longer than the block time (total 2221, worst 774%).
+23:01:42 WARN  [WARN] [AUDIO] 22 block(s) took longer than the block time (total 2243, worst 774%).
+23:01:42 WARN  [WARN] [AUDIO] 23 block(s) took longer than the block time (total 2266, worst 774%).
+23:01:42 WARN  [WARN] [AUDIO] 23 block(s) took longer than the block time (total 2289, worst 774%).
+23:01:43 WARN  [WARN] [AUDIO] 26 block(s) took longer than the block time (total 2315, worst 774%).
+23:01:43 WARN  [WARN] [AUDIO] 29 block(s) took longer than the block time (total 2344, worst 774%).
+23:01:43 WARN  [WARN] [AUDIO] 29 block(s) took longer than the block time (total 2373, worst 774%).
+23:01:43 WARN  [WARN] [AUDIO] 25 block(s) took longer than the block time (total 2398, worst 774%).
+23:01:43 WARN  [WARN] [AUDIO] 17 block(s) took longer than the block time (total 2415, worst 774%).
+23:01:44 WARN  [WARN] [AUDIO] 27 block(s) took longer than the block time (total 2442, worst 774%).
+23:01:44 WARN  [WARN] [AUDIO] 26 block(s) took longer than the block time (total 2468, worst 774%).
+23:01:44 WARN  [WARN] [AUDIO] 22 block(s) took longer than the block time (total 2490, worst 774%).
+23:01:44 WARN  [WARN] [AUDIO] 25 block(s) took longer than the block time (total 2515, worst 774%).
+23:01:44 WARN  [WARN] [AUDIO] 28 block(s) took longer than the block time (total 2543, worst 774%).
+23:01:44 WARN  [WARN] [AUDIO] 29 block(s) took longer than the block time (total 2572, worst 774%).
+23:01:45 WARN  [WARN] [AUDIO] 31 block(s) took longer than the block time (total 2603, worst 774%).
+23:01:45 WARN  [WARN] [AUDIO] 24 block(s) took longer than the block time (total 2627, worst 774%).
+23:01:45 WARN  [WARN] [AUDIO] 27 block(s) took longer than the block time (total 2654, worst 774%).
+23:01:45 WARN  [WARN] [AUDIO] 28 block(s) took longer than the block time (total 2682, worst 774%).
+23:01:45 WARN  [WARN] [AUDIO] 30 block(s) took longer than the block time (total 2712, worst 774%).
+23:01:45 WARN  [WARN] [AUDIO] 29 block(s) took longer than the block time (total 2741, worst 774%).
+23:01:46 WARN  [WARN] [AUDIO] 28 block(s) took longer than the block time (total 2769, worst 774%).
+23:01:46 WARN  [WARN] [AUDIO] 26 block(s) took longer than the block time (total 2795, worst 774%).
+23:01:46 WARN  [WARN] [AUDIO] 27 block(s) took longer than the block time (total 2822, worst 774%).
+23:01:46 WARN  [WARN] [AUDIO] 31 block(s) took longer than the block time (total 2853, worst 774%).
+23:01:46 WARN  [WARN] [AUDIO] 31 block(s) took longer than the block time (total 2884, worst 774%).
+23:01:47 WARN  [WARN] [AUDIO] 30 block(s) took longer than the block time (total 2914, worst 774%).
+23:01:47 WARN  [WARN] [AUDIO] 24 block(s) took longer than the block time (total 2938, worst 774%).
+23:01:47 WARN  [WARN] [AUDIO] 32 block(s) took longer than the block time (total 2970, worst 774%).
+23:01:47 WARN  [WARN] [AUDIO] 15 block(s) took longer than the block time (total 2985, worst 774%).
+23:01:51 WARN  [WARN] [AUDIO] 2 block(s) took longer than the block time (total 2987, worst 774%).
+23:01:51 WARN  [WARN] [AUDIO] 17 block(s) took longer than the block time (total 3004, worst 774%).
+23:01:52 WARN  [WARN] [AUDIO] 25 block(s) took longer than the block time (total 3029, worst 774%).
+23:01:52 WARN  [WARN] [AUDIO] 19 block(s) took longer than the block time (total 3048, worst 787%).
+23:01:52 WARN  [WARN] [AUDIO] 9 block(s) took longer than the block time (total 3057, worst 787%).
+23:01:53 WARN  [WARN] [AUDIO] 2 block(s) took longer than the block time (total 3059, worst 787%).
+23:01:56 WARN  [WARN] [AUDIO] 24 block(s) took longer than the block time (total 3083, worst 787%).
+23:01:56 WARN  [WARN] [AUDIO] 43 block(s) took longer than the block time (total 3126, worst 787%).
+23:01:57 WARN  [WARN] [AUDIO] 49 block(s) took longer than the block time (total 3175, worst 787%).
+23:01:57 WARN  [WARN] [AUDIO] 36 block(s) took longer than the block time (total 3211, worst 787%).
+23:01:57 WARN  [WARN] [AUDIO] 32 block(s) took longer than the block time (total 3243, worst 787%).
+23:01:57 WARN  [WARN] [AUDIO] 36 block(s) took longer than the block time (total 3279, worst 787%).
+23:01:58 WARN  [WARN] [AUDIO] 40 block(s) took longer than the block time (total 3319, worst 787%).
+23:01:58 WARN  [WARN] [AUDIO] 52 block(s) took longer than the block time (total 3371, worst 787%).
+23:01:58 WARN  [WARN] [AUDIO] 26 block(s) took longer than the block time (total 3397, worst 787%).
+23:01:58 WARN  [WARN] [AUDIO] 39 block(s) took longer than the block time (total 3436, worst 787%).
+23:01:59 WARN  [WARN] [AUDIO] 37 block(s) took longer than the block time (total 3473, worst 787%).
+23:01:59 WARN  [WARN] [AUDIO] 47 block(s) took longer than the block time (total 3520, worst 787%).
+23:01:59 WARN  [WARN] [AUDIO] 34 block(s) took longer than the block time (total 3554, worst 787%).
+23:01:59 WARN  [WARN] [AUDIO] 34 block(s) took longer than the block time (total 3588, worst 787%).
+23:02:00 WARN  [WARN] [AUDIO] 41 block(s) took longer than the block time (total 3629, worst 787%).
+23:02:00 WARN  [WARN] [AUDIO] 44 block(s) took longer than the block time (total 3673, worst 787%).
+23:02:00 WARN  [WARN] [AUDIO] 34 block(s) took longer than the block time (total 3707, worst 787%).
+23:02:00 WARN  [WARN] [AUDIO] 34 block(s) took longer than the block time (total 3741, worst 787%).
+23:02:01 WARN  [WARN] [AUDIO] 32 block(s) took longer than the block time (total 3773, worst 787%).
+23:02:01 WARN  [WARN] [AUDIO] 45 block(s) took longer than the block time (total 3818, worst 787%).
+23:02:01 WARN  [WARN] [AUDIO] 41 block(s) took longer than the block time (total 3859, worst 787%).
+23:02:02 WARN  [WARN] [AUDIO] 43 block(s) took longer than the block time (total 3902, worst 787%).
+23:02:02 WARN  [WARN] [AUDIO] 32 block(s) took longer than the block time (total 3934, worst 1657%).
+23:02:03 WARN  [WARN] [AUDIO] 28 block(s) took longer than the block time (total 3962, worst 1657%).
+23:02:03 WARN  [WARN] [AUDIO] 49 block(s) took longer than the block time (total 4011, worst 1657%).
+23:02:03 WARN  [WARN] [AUDIO] 34 block(s) took longer than the block time (total 4045, worst 1657%).
+23:02:04 WARN  [WARN] [AUDIO] 30 block(s) took longer than the block time (total 4075, worst 1657%).
+23:02:04 WARN  [WARN] [AUDIO] 28 block(s) took longer than the block time (total 4103, worst 1657%).
+23:02:04 WARN  [WARN] [AUDIO] 35 block(s) took longer than the block time (total 4138, worst 1657%).
+23:02:04 WARN  [WARN] [AUDIO] 37 block(s) took longer than the block time (total 4175, worst 1657%).
+23:02:05 WARN  [WARN] [AUDIO] 29 block(s) took longer than the block time (total 4204, worst 1797%).
+23:02:05 WARN  [WARN] [AUDIO] 33 block(s) took longer than the block time (total 4237, worst 1797%).
+23:02:06 WARN  [WARN] [AUDIO] 31 block(s) took longer than the block time (total 4268, worst 1797%).
+23:02:06 WARN  [WARN] [AUDIO] 31 block(s) took longer than the block time (total 4299, worst 1797%).
+23:02:07 WARN  [WARN] [AUDIO] 25 block(s) took longer than the block time (total 4324, worst 1797%).
+23:02:07 WARN  [WARN] [AUDIO] 34 block(s) took longer than the block time (total 4358, worst 1797%).
+23:02:07 WARN  [WARN] [AUDIO] 44 block(s) took longer than the block time (total 4402, worst 1797%).
+23:02:08 WARN  [WARN] [AUDIO] 33 block(s) took longer than the block time (total 4435, worst 1797%).
+23:02:08 WARN  [WARN] [AUDIO] 41 block(s) took longer than the block time (total 4476, worst 1797%).
+23:02:08 WARN  [WARN] [AUDIO] 63 block(s) took longer than the block time (total 4539, worst 1797%).
+23:02:09 WARN  [WARN] [AUDIO] 42 block(s) took longer than the block time (total 4581, worst 1797%).
+23:02:09 WARN  [WARN] [AUDIO] 37 block(s) took longer than the block time (total 4618, worst 1797%).
+23:02:09 WARN  [WARN] [AUDIO] 43 block(s) took longer than the block time (total 4661, worst 1797%).
+23:02:09 WARN  [WARN] [AUDIO] 42 block(s) took longer than the block time (total 4703, worst 1797%).
+23:02:10 WARN  [WARN] [AUDIO] 46 block(s) took longer than the block time (total 4749, worst 1797%).
+23:02:10 WARN  [WARN] [AUDIO] 28 block(s) took longer than the block time (total 4777, worst 1797%).
+23:02:10 WARN  [WARN] [AUDIO] 26 block(s) took longer than the block time (total 4803, worst 1797%).
+23:02:11 WARN  [WARN] [AUDIO] 34 block(s) took longer than the block time (total 4837, worst 1797%).
+23:02:11 WARN  [WARN] [AUDIO] 30 block(s) took longer than the block time (total 4867, worst 1797%).
+23:02:11 WARN  [WARN] [AUDIO] 46 block(s) took longer than the block time (total 4913, worst 1797%).
+23:02:11 WARN  [WARN] [AUDIO] 29 block(s) took longer than the block time (total 4942, worst 1797%).
+23:02:12 WARN  [WARN] [AUDIO] 40 block(s) took longer than the block time (total 4982, worst 1797%).
+23:02:12 WARN  [WARN] [AUDIO] 41 block(s) took longer than the block time (total 5023, worst 1797%).
+23:02:12 WARN  [WARN] [AUDIO] 37 block(s) took longer than the block time (total 5060, worst 1797%).
+23:02:13 WARN  [WARN] [AUDIO] 37 block(s) took longer than the block time (total 5097, worst 1797%).
+23:02:13 WARN  [WARN] [AUDIO] 38 block(s) took longer than the block time (total 5135, worst 1797%).
+23:02:13 WARN  [WARN] [AUDIO] 52 block(s) took longer than the block time (total 5187, worst 1797%).
+23:02:13 WARN  [WARN] [AUDIO] 35 block(s) took longer than the block time (total 5222, worst 1797%).
+23:02:14 WARN  [WARN] [AUDIO] 53 block(s) took longer than the block time (total 5275, worst 1797%).
+23:02:14 WARN  [WARN] [AUDIO] 38 block(s) took longer than the block time (total 5313, worst 1797%).
+23:02:14 WARN  [WARN] [AUDIO] 32 block(s) took longer than the block time (total 5345, worst 1797%).
+23:02:15 WARN  [WARN] [AUDIO] 47 block(s) took longer than the block time (total 5392, worst 1797%).
+23:02:15 WARN  [WARN] [AUDIO] 56 block(s) took longer than the block time (total 5448, worst 1797%).
+23:02:15 WARN  [WARN] [AUDIO] 35 block(s) took longer than the block time (total 5483, worst 1797%).
+23:02:16 WARN  [WARN] [AUDIO] 31 block(s) took longer than the block time (total 5514, worst 1797%).
+23:02:16 WARN  [WARN] [AUDIO] 23 block(s) took longer than the block time (total 5537, worst 1797%).
+23:02:16 WARN  [WARN] [AUDIO] 32 block(s) took longer than the block time (total 5569, worst 1797%).
+23:02:17 WARN  [WARN] [AUDIO] 46 block(s) took longer than the block time (total 5615, worst 1797%).
+23:02:17 WARN  [WARN] [AUDIO] 40 block(s) took longer than the block time (total 5655, worst 1797%).
+23:02:17 WARN  [WARN] [AUDIO] 39 block(s) took longer than the block time (total 5694, worst 1797%).
+23:02:17 WARN  [WARN] [AUDIO] 41 block(s) took longer than the block time (total 5735, worst 1797%).
+23:02:18 WARN  [WARN] [AUDIO] 44 block(s) took longer than the block time (total 5779, worst 1797%).
+23:02:18 WARN  [WARN] [AUDIO] 47 block(s) took longer than the block time (total 5826, worst 1797%).
+23:02:18 WARN  [WARN] [AUDIO] 62 block(s) took longer than the block time (total 5888, worst 1797%).
+23:02:19 WARN  [WARN] [AUDIO] 43 block(s) took longer than the block time (total 5931, worst 1797%).
+23:02:19 WARN  [WARN] [AUDIO] 45 block(s) took longer than the block time (total 5976, worst 1797%).
+23:02:19 WARN  [WARN] [AUDIO] 30 block(s) took longer than the block time (total 6006, worst 1797%).
+23:02:20 WARN  [WARN] [AUDIO] 22 block(s) took longer than the block time (total 6028, worst 1797%).
+23:02:20 WARN  [WARN] [AUDIO] 56 block(s) took longer than the block time (total 6084, worst 1797%).
+23:02:20 WARN  [WARN] [AUDIO] 36 block(s) took longer than the block time (total 6120, worst 1797%).
+23:02:20 WARN  [WARN] [AUDIO] 43 block(s) took longer than the block time (total 6163, worst 1797%).
+23:02:21 WARN  [WARN] [AUDIO] 43 block(s) took longer than the block time (total 6206, worst 1797%).
+23:02:21 WARN  [WARN] [AUDIO] 46 block(s) took longer than the block time (total 6252, worst 1797%).
+23:02:21 WARN  [WARN] [AUDIO] 48 block(s) took longer than the block time (total 6300, worst 1797%).
+23:02:22 WARN  [WARN] [AUDIO] 54 block(s) took longer than the block time (total 6354, worst 1797%).
+23:02:22 WARN  [WARN] [AUDIO] 51 block(s) took longer than the block time (total 6405, worst 1797%).
+23:02:22 WARN  [WARN] [AUDIO] 53 block(s) took longer than the block time (total 6458, worst 1797%).
+23:02:23 WARN  [WARN] [AUDIO] 39 block(s) took longer than the block time (total 6497, worst 1797%).
+23:02:23 WARN  [WARN] [AUDIO] 41 block(s) took longer than the block time (total 6538, worst 1797%).
+23:02:23 WARN  [WARN] [AUDIO] 38 block(s) took longer than the block time (total 6576, worst 1797%).
+23:02:23 WARN  [WARN] [AUDIO] 55 block(s) took longer than the block time (total 6631, worst 1797%).
+23:02:24 WARN  [WARN] [AUDIO] 45 block(s) took longer than the block time (total 6676, worst 1797%).
+23:02:24 WARN  [WARN] [AUDIO] 40 block(s) took longer than the block time (total 6716, worst 1797%).
+23:02:24 WARN  [WARN] [AUDIO] 50 block(s) took longer than the block time (total 6766, worst 1797%).
+23:02:25 WARN  [WARN] [AUDIO] 40 block(s) took longer than the block time (total 6806, worst 1797%).
+23:02:25 WARN  [WARN] [AUDIO] 35 block(s) took longer than the block time (total 6841, worst 1797%).
+23:02:25 WARN  [WARN] [AUDIO] 39 block(s) took longer than the block time (total 6880, worst 1797%).
+23:02:25 WARN  [WARN] [AUDIO] 41 block(s) took longer than the block time (total 6921, worst 1797%).
+23:02:26 WARN  [WARN] [AUDIO] 32 block(s) took longer than the block time (total 6953, worst 1797%).
+23:02:26 WARN  [WARN] [AUDIO] 59 block(s) took longer than the block time (total 7012, worst 1797%).
+23:02:26 WARN  [WARN] [AUDIO] 43 block(s) took longer than the block time (total 7055, worst 1797%).
+23:02:27 WARN  [WARN] [AUDIO] 46 block(s) took longer than the block time (total 7101, worst 1797%).
+23:02:27 WARN  [WARN] [AUDIO] 63 block(s) took longer than the block time (total 7164, worst 1797%).
+23:02:27 WARN  [WARN] [AUDIO] 36 block(s) took longer than the block time (total 7200, worst 1797%).
+23:02:28 WARN  [WARN] [AUDIO] 35 block(s) took longer than the block time (total 7235, worst 1797%).
+23:02:28 WARN  [WARN] [AUDIO] 46 block(s) took longer than the block time (total 7281, worst 1797%).
+23:02:28 WARN  [WARN] [AUDIO] 27 block(s) took longer than the block time (total 7308, worst 1797%).
+23:02:28 WARN  [WARN] [AUDIO] 49 block(s) took longer than the block time (total 7357, worst 1797%).
+23:02:29 WARN  [WARN] [AUDIO] 29 block(s) took longer than the block time (total 7386, worst 1797%).
+23:02:29 WARN  [WARN] [AUDIO] 37 block(s) took longer than the block time (total 7423, worst 1797%).
+23:02:29 WARN  [WARN] [AUDIO] 55 block(s) took longer than the block time (total 7478, worst 1797%).
+23:02:30 WARN  [WARN] [AUDIO] 42 block(s) took longer than the block time (total 7520, worst 1797%).
+23:02:30 WARN  [WARN] [AUDIO] 37 block(s) took longer than the block time (total 7557, worst 1797%).
+23:02:30 WARN  [WARN] [AUDIO] 57 block(s) took longer than the block time (total 7614, worst 1797%).
+23:02:31 WARN  [WARN] [AUDIO] 47 block(s) took longer than the block time (total 7661, worst 1797%).
+23:02:31 WARN  [WARN] [AUDIO] 47 block(s) took longer than the block time (total 7708, worst 1797%).
+23:02:31 WARN  [WARN] [AUDIO] 59 block(s) took longer than the block time (total 7767, worst 1797%).
+23:02:32 WARN  [WARN] [AUDIO] 56 block(s) took longer than the block time (total 7823, worst 1797%).
+23:02:32 WARN  [WARN] [AUDIO] 48 block(s) took longer than the block time (total 7871, worst 1797%).
+23:02:32 WARN  [WARN] [AUDIO] 66 block(s) took longer than the block time (total 7937, worst 1797%).
+23:02:32 WARN  [WARN] [AUDIO] 41 block(s) took longer than the block time (total 7978, worst 1797%).
+23:02:33 WARN  [WARN] [AUDIO] 55 block(s) took longer than the block time (total 8033, worst 1797%).
+23:02:33 WARN  [WARN] [AUDIO] 52 block(s) took longer than the block time (total 8085, worst 1797%).
+23:02:34 WARN  [WARN] [AUDIO] 33 block(s) took longer than the block time (total 8118, worst 1797%).
+23:02:34 WARN  [WARN] [AUDIO] 30 block(s) took longer than the block time (total 8148, worst 1797%).
+23:02:34 WARN  [WARN] [AUDIO] 34 block(s) took longer than the block time (total 8182, worst 1797%).
+23:02:34 WARN  [WARN] [AUDIO] 34 block(s) took longer than the block time (total 8216, worst 1797%).
+23:02:35 WARN  [WARN] [AUDIO] 27 block(s) took longer than the block time (total 8243, worst 1797%).
+23:02:35 WARN  [WARN] [AUDIO] 60 block(s) took longer than the block time (total 8303, worst 1797%).
+23:02:35 WARN  [WARN] [AUDIO] 35 block(s) took longer than the block time (total 8338, worst 1797%).
+23:02:36 WARN  [WARN] [AUDIO] 44 block(s) took longer than the block time (total 8382, worst 1797%).
+23:02:36 WARN  [WARN] [AUDIO] 41 block(s) took longer than the block time (total 8423, worst 1797%).
+23:02:36 WARN  [WARN] [AUDIO] 43 block(s) took longer than the block time (total 8466, worst 1797%).
+23:02:36 WARN  [WARN] [AUDIO] 46 block(s) took longer than the block time (total 8512, worst 1797%).
+23:02:37 WARN  [WARN] [AUDIO] 46 block(s) took longer than the block time (total 8558, worst 1797%).
+23:02:37 WARN  [WARN] [AUDIO] 46 block(s) took longer than the block time (total 8604, worst 1797%).
+23:02:37 WARN  [WARN] [AUDIO] 42 block(s) took longer than the block time (total 8646, worst 1797%).
+23:02:37 WARN  [WARN] [AUDIO] 39 block(s) took longer than the block time (total 8685, worst 1797%).
+23:02:38 WARN  [WARN] [AUDIO] 42 block(s) took longer than the block time (total 8727, worst 1797%).
+23:02:38 WARN  [WARN] [AUDIO] 45 block(s) took longer than the block time (total 8772, worst 1797%).
+23:02:38 WARN  [WARN] [AUDIO] 40 block(s) took longer than the block time (total 8812, worst 1797%).
+23:02:39 WARN  [WARN] [AUDIO] 38 block(s) took longer than the block time (total 8850, worst 1797%).
+23:02:39 WARN  [WARN] [AUDIO] 41 block(s) took longer than the block time (total 8891, worst 1797%).
+23:02:39 WARN  [WARN] [AUDIO] 53 block(s) took longer than the block time (total 8944, worst 1797%).
+23:02:40 WARN  [WARN] [AUDIO] 39 block(s) took longer than the block time (total 8983, worst 1797%).
+23:02:40 WARN  [WARN] [AUDIO] 32 block(s) took longer than the block time (total 9015, worst 1797%).
+23:02:40 WARN  [WARN] [AUDIO] 43 block(s) took longer than the block time (total 9058, worst 1797%).
+23:02:40 WARN  [WARN] [AUDIO] 19 block(s) took longer than the block time (total 9077, worst 1797%).
+23:02:41 WARN  [WARN] [AUDIO] 47 block(s) took longer than the block time (total 9124, worst 1797%).
+23:02:41 WARN  [WARN] [AUDIO] 34 block(s) took longer than the block time (total 9158, worst 1797%).
+23:02:41 WARN  [WARN] [AUDIO] 55 block(s) took longer than the block time (total 9213, worst 1797%).
+23:02:42 WARN  [WARN] [AUDIO] 38 block(s) took longer than the block time (total 9251, worst 1797%).
+23:02:42 WARN  [WARN] [AUDIO] 41 block(s) took longer than the block time (total 9292, worst 1797%).
+23:02:42 WARN  [WARN] [AUDIO] 32 block(s) took longer than the block time (total 9324, worst 1797%).
+23:02:43 WARN  [WARN] [AUDIO] 56 block(s) took longer than the block time (total 9380, worst 1797%).
+23:02:43 WARN  [WARN] [AUDIO] 46 block(s) took longer than the block time (total 9426, worst 1797%).
+23:02:44 WARN  [WARN] [AUDIO] 38 block(s) took longer than the block time (total 9464, worst 1797%).
+23:02:44 WARN  [WARN] [AUDIO] 36 block(s) took longer than the block time (total 9500, worst 1797%).
+23:02:44 WARN  [WARN] [AUDIO] 31 block(s) took longer than the block time (total 9531, worst 1797%).
+23:02:44 WARN  [WARN] [AUDIO] 29 block(s) took longer than the block time (total 9560, worst 1797%).
+23:02:45 WARN  [WARN] [AUDIO] 39 block(s) took longer than the block time (total 9599, worst 1797%).
+23:02:45 WARN  [WARN] [AUDIO] 42 block(s) took longer than the block time (total 9641, worst 1797%).
+23:02:45 WARN  [WARN] [AUDIO] 43 block(s) took longer than the block time (total 9684, worst 1797%).
+23:02:46 WARN  [WARN] [AUDIO] 32 block(s) took longer than the block time (total 9716, worst 1797%).
+23:02:46 WARN  [WARN] [AUDIO] 38 block(s) took longer than the block time (total 9754, worst 1797%).
+23:02:46 WARN  [WARN] [AUDIO] 37 block(s) took longer than the block time (total 9791, worst 1797%).
+23:02:47 WARN  [WARN] [AUDIO] 24 block(s) took longer than the block time (total 9815, worst 1797%).
+23:02:47 WARN  [WARN] [AUDIO] 38 block(s) took longer than the block time (total 9853, worst 1797%).
+23:02:47 WARN  [WARN] [AUDIO] 36 block(s) took longer than the block time (total 9889, worst 1797%).
+23:02:47 WARN  [WARN] [AUDIO] 39 block(s) took longer than the block time (total 9928, worst 1797%).
+23:02:48 WARN  [WARN] [AUDIO] 39 block(s) took longer than the block time (total 9967, worst 1797%).
+23:02:48 WARN  [WARN] [AUDIO] 38 block(s) took longer than the block time (total 10005, worst 1797%).
+23:02:48 WARN  [WARN] [AUDIO] 38 block(s) took longer than the block time (total 10043, worst 1797%).
+23:02:49 WARN  [WARN] [AUDIO] 54 block(s) took longer than the block time (total 10097, worst 1797%).
+23:02:49 WARN  [WARN] [AUDIO] 47 block(s) took longer than the block time (total 10144, worst 1797%).
+23:02:49 WARN  [WARN] [AUDIO] 36 block(s) took longer than the block time (total 10180, worst 1797%).
+23:02:50 WARN  [WARN] [AUDIO] 34 block(s) took longer than the block time (total 10214, worst 1797%).
+23:02:50 WARN  [WARN] [AUDIO] 33 block(s) took longer than the block time (total 10247, worst 1797%).
+23:02:50 WARN  [WARN] [AUDIO] 51 block(s) took longer than the block time (total 10298, worst 1797%).
+23:02:50 INFO  [SYS] [3D EXPORT] Starting offline render (6 format(s)) -> C:\Users\ADMIN\Downloads
+23:02:51 WARN  [WARN] [AUDIO] 45 block(s) took longer than the block time (total 10343, worst 1797%).
+23:02:51 WARN  [WARN] [AUDIO] 39 block(s) took longer than the block time (total 10382, worst 1797%).
+23:02:51 WARN  [WARN] [AUDIO] 22 block(s) took longer than the block time (total 10404, worst 1797%).
+23:02:51 WARN  [WARN] [AUDIO] 32 block(s) took longer than the block time (total 10436, worst 1797%).
+23:02:52 WARN  [WARN] [AUDIO] 38 block(s) took longer than the block time (total 10474, worst 1797%).
+23:02:52 WARN  [WARN] [AUDIO] 42 block(s) took longer than the block time (total 10516, worst 1797%).
+23:02:52 WARN  [WARN] [AUDIO] 34 block(s) took longer than the block time (total 10550, worst 1797%).
+23:02:53 WARN  [WARN] [AUDIO] 32 block(s) took longer than the block time (total 10582, worst 1797%).
+23:02:53 WARN  [WARN] [AUDIO] 33 block(s) took longer than the block time (total 10615, worst 1797%).
+23:02:53 WARN  [WARN] [AUDIO] 39 block(s) took longer than the block time (total 10654, worst 1797%).
+23:02:53 WARN  [WARN] [AUDIO] 39 block(s) took longer than the block time (total 10693, worst 1797%).
+23:02:54 WARN  [WARN] [AUDIO] 41 block(s) took longer than the block time (total 10734, worst 1797%).
+23:02:54 WARN  [WARN] [AUDIO] 33 block(s) took longer than the block time (total 10767, worst 1797%).
+23:02:54 WARN  [WARN] [AUDIO] 35 block(s) took longer than the block time (total 10802, worst 1797%).
+23:02:55 WARN  [WARN] [AUDIO] 37 block(s) took longer than the block time (total 10839, worst 1797%).
+23:02:55 WARN  [WARN] [AUDIO] 36 block(s) took longer than the block time (total 10875, worst 1797%).
+23:02:55 WARN  [WARN] [AUDIO] 29 block(s) took longer than the block time (total 10904, worst 1797%).
+23:02:56 WARN  [WARN] [AUDIO] 42 block(s) took longer than the block time (total 10946, worst 1797%).
+23:02:56 WARN  [WARN] [AUDIO] 39 block(s) took longer than the block time (total 10985, worst 1797%).
+23:02:56 WARN  [WARN] [AUDIO] 33 block(s) took longer than the block time (total 11018, worst 1797%).
+23:02:57 WARN  [WARN] [AUDIO] 27 block(s) took longer than the block time (total 11045, worst 1797%).
+23:02:57 WARN  [WARN] [AUDIO] 35 block(s) took longer than the block time (total 11080, worst 1797%).
+23:02:57 WARN  [WARN] [AUDIO] 37 block(s) took longer than the block time (total 11117, worst 1797%).
+23:02:58 WARN  [WARN] [AUDIO] 40 block(s) took longer than the block time (total 11157, worst 1797%).
+23:02:58 WARN  [WARN] [AUDIO] 31 block(s) took longer than the block time (total 11188, worst 1797%).
+23:02:58 WARN  [WARN] [AUDIO] 36 block(s) took longer than the block time (total 11224, worst 1797%).
+23:02:58 WARN  [WARN] [AUDIO] 31 block(s) took longer than the block time (total 11255, worst 1797%).
+23:02:59 WARN  [WARN] [AUDIO] 30 block(s) took longer than the block time (total 11285, worst 1797%).
+23:02:59 WARN  [WARN] [AUDIO] 33 block(s) took longer than the block time (total 11318, worst 1797%).
+23:02:59 WARN  [WARN] [AUDIO] 38 block(s) took longer than the block time (total 11356, worst 1797%).
+23:03:00 WARN  [WARN] [AUDIO] 30 block(s) took longer than the block time (total 11386, worst 1797%).
+23:03:00 WARN  [WARN] [AUDIO] 34 block(s) took longer than the block time (total 11420, worst 1797%).
+23:03:00 WARN  [WARN] [AUDIO] 43 block(s) took longer than the block time (total 11463, worst 1797%).
+23:03:01 WARN  [WARN] [AUDIO] 28 block(s) took longer than the block time (total 11491, worst 1797%).
+23:03:01 WARN  [WARN] [AUDIO] 37 block(s) took longer than the block time (total 11528, worst 1797%).
+23:03:02 WARN  [WARN] [AUDIO] 35 block(s) took longer than the block time (total 11563, worst 1797%).
+23:03:02 WARN  [WARN] [AUDIO] 16 block(s) took longer than the block time (total 11579, worst 1797%).
+23:03:02 WARN  [WARN] [AUDIO] 29 block(s) took longer than the block time (total 11608, worst 1797%).
+23:03:02 WARN  [WARN] [AUDIO] 36 block(s) took longer than the block time (total 11644, worst 1797%).
+23:03:03 WARN  [WARN] [AUDIO] 41 block(s) took longer than the block time (total 11685, worst 1797%).
+23:03:03 WARN  [WARN] [AUDIO] 43 block(s) took longer than the block time (total 11728, worst 1797%).
+23:03:03 WARN  [WARN] [AUDIO] 36 block(s) took longer than the block time (total 11764, worst 1797%).
+23:03:04 WARN  [WARN] [AUDIO] 34 block(s) took longer than the block time (total 11798, worst 1797%).
+23:03:04 WARN  [WARN] [AUDIO] 38 block(s) took longer than the block time (total 11836, worst 1797%).
+23:03:05 WARN  [WARN] [AUDIO] 38 block(s) took longer than the block time (total 11874, worst 1797%).
+23:03:05 WARN  [WARN] [AUDIO] 37 block(s) took longer than the block time (total 11911, worst 1797%).
+23:03:05 WARN  [WARN] [AUDIO] 39 block(s) took longer than the block time (total 11950, worst 1797%).
+23:03:06 WARN  [WARN] [AUDIO] 37 block(s) took longer than the block time (total 11987, worst 1797%).
+23:03:06 WARN  [WARN] [AUDIO] 42 block(s) took longer than the block time (total 12029, worst 1797%).
+23:03:06 WARN  [WARN] [AUDIO] 40 block(s) took longer than the block time (total 12069, worst 1797%).
+23:03:07 WARN  [WARN] [AUDIO] 37 block(s) took longer than the block time (total 12106, worst 1797%).
+23:03:07 WARN  [WARN] [AUDIO] 35 block(s) took longer than the block time (total 12141, worst 1797%).
+23:03:07 WARN  [WARN] [AUDIO] 21 block(s) took longer than the block time (total 12162, worst 1797%).
+23:03:07 WARN  [WARN] [AUDIO] 35 block(s) took longer than the block time (total 12197, worst 1797%).
+23:03:08 WARN  [WARN] [AUDIO] 32 block(s) took longer than the block time (total 12229, worst 1797%).
+23:03:08 WARN  [WARN] [AUDIO] 39 block(s) took longer than the block time (total 12268, worst 1797%).
+23:03:08 WARN  [WARN] [AUDIO] 37 block(s) took longer than the block time (total 12305, worst 1797%).
+23:03:09 WARN  [WARN] [AUDIO] 42 block(s) took longer than the block time (total 12347, worst 1797%).
+23:03:09 WARN  [WARN] [AUDIO] 43 block(s) took longer than the block time (total 12390, worst 1797%).
+23:03:10 WARN  [WARN] [AUDIO] 25 block(s) took longer than the block time (total 12415, worst 1797%).
+23:03:10 WARN  [WARN] [AUDIO] 33 block(s) took longer than the block time (total 12448, worst 1797%).
+23:03:10 WARN  [WARN] [AUDIO] 30 block(s) took longer than the block time (total 12478, worst 1797%).
+23:03:11 WARN  [WARN] [AUDIO] 31 block(s) took longer than the block time (total 12509, worst 1797%).
+23:03:11 WARN  [WARN] [AUDIO] 38 block(s) took longer than the block time (total 12547, worst 1797%).
+23:03:11 WARN  [WARN] [AUDIO] 53 block(s) took longer than the block time (total 12600, worst 1797%).
+23:03:12 WARN  [WARN] [AUDIO] 31 block(s) took longer than the block time (total 12631, worst 1797%).
+23:03:12 WARN  [WARN] [AUDIO] 28 block(s) took longer than the block time (total 12659, worst 1797%).
+23:03:12 WARN  [WARN] [AUDIO] 33 block(s) took longer than the block time (total 12692, worst 1797%).
+23:03:13 WARN  [WARN] [AUDIO] 26 block(s) took longer than the block time (total 12718, worst 1797%).
+23:03:13 WARN  [WARN] [AUDIO] 36 block(s) took longer than the block time (total 12754, worst 1797%).
+23:03:13 WARN  [WARN] [AUDIO] 38 block(s) took longer than the block time (total 12792, worst 1797%).
+23:03:13 WARN  [WARN] [AUDIO] 46 block(s) took longer than the block time (total 12838, worst 1797%).
+23:03:14 WARN  [WARN] [AUDIO] 40 block(s) took longer than the block time (total 12878, worst 1797%).
+23:03:14 WARN  [WARN] [AUDIO] 59 block(s) took longer than the block time (total 12937, worst 1797%).
+23:03:14 WARN  [WARN] [AUDIO] 41 block(s) took longer than the block time (total 12978, worst 1797%).
+23:03:15 WARN  [WARN] [AUDIO] 43 block(s) took longer than the block time (total 13021, worst 1797%).
+23:03:15 WARN  [WARN] [AUDIO] 37 block(s) took longer than the block time (total 13058, worst 1797%).
+23:03:15 WARN  [WARN] [AUDIO] 39 block(s) took longer than the block time (total 13097, worst 1797%).
+23:03:16 WARN  [WARN] [AUDIO] 46 block(s) took longer than the block time (total 13143, worst 1797%).
+23:03:16 WARN  [WARN] [AUDIO] 38 block(s) took longer than the block time (total 13181, worst 1797%).
+23:03:16 WARN  [WARN] [AUDIO] 43 block(s) took longer than the block time (total 13224, worst 1797%).
+23:03:17 WARN  [WARN] [AUDIO] 49 block(s) took longer than the block time (total 13273, worst 1797%).
+23:03:17 WARN  [WARN] [AUDIO] 43 block(s) took longer than the block time (total 13316, worst 1797%).
+23:03:17 WARN  [WARN] [AUDIO] 35 block(s) took longer than the block time (total 13351, worst 1797%).
+23:03:18 WARN  [WARN] [AUDIO] 27 block(s) took longer than the block time (total 13378, worst 1797%).
+23:03:18 WARN  [WARN] [AUDIO] 35 block(s) took longer than the block time (total 13413, worst 1797%).
+23:03:18 WARN  [WARN] [AUDIO] 32 block(s) took longer than the block time (total 13445, worst 1797%).
+23:03:19 WARN  [WARN] [AUDIO] 36 block(s) took longer than the block time (total 13481, worst 1797%).
+23:03:19 WARN  [WARN] [AUDIO] 27 block(s) took longer than the block time (total 13508, worst 1797%).
+23:03:19 WARN  [WARN] [AUDIO] 38 block(s) took longer than the block time (total 13546, worst 1797%).
+23:03:20 WARN  [WARN] [AUDIO] 44 block(s) took longer than the block time (total 13590, worst 1797%).
+23:03:20 WARN  [WARN] [AUDIO] 41 block(s) took longer than the block time (total 13631, worst 1797%).
+23:03:20 WARN  [WARN] [AUDIO] 36 block(s) took longer than the block time (total 13667, worst 1797%).
+23:03:21 WARN  [WARN] [AUDIO] 37 block(s) took longer than the block time (total 13704, worst 1797%).
+23:03:21 WARN  [WARN] [AUDIO] 38 block(s) took longer than the block time (total 13742, worst 1797%).
+23:03:21 WARN  [WARN] [AUDIO] 25 block(s) took longer than the block time (total 13767, worst 1797%).
+23:03:22 WARN  [WARN] [AUDIO] 30 block(s) took longer than the block time (total 13797, worst 1797%).
+23:03:22 WARN  [WARN] [AUDIO] 32 block(s) took longer than the block time (total 13829, worst 1797%).
+23:03:23 WARN  [WARN] [AUDIO] 47 block(s) took longer than the block time (total 13876, worst 1797%).
+23:03:23 WARN  [WARN] [AUDIO] 37 block(s) took longer than the block time (total 13913, worst 1797%).
+23:03:23 WARN  [WARN] [AUDIO] 36 block(s) took longer than the block time (total 13949, worst 1797%).
+23:03:24 WARN  [WARN] [AUDIO] 35 block(s) took longer than the block time (total 13984, worst 1797%).
+23:03:24 WARN  [WARN] [AUDIO] 39 block(s) took longer than the block time (total 14023, worst 1797%).
+23:03:24 WARN  [WARN] [AUDIO] 30 block(s) took longer than the block time (total 14053, worst 1797%).
+23:03:25 WARN  [WARN] [AUDIO] 43 block(s) took longer than the block time (total 14096, worst 1797%).
+23:03:25 WARN  [WARN] [AUDIO] 29 block(s) took longer than the block time (total 14125, worst 1797%).
+23:03:25 WARN  [WARN] [AUDIO] 44 block(s) took longer than the block time (total 14169, worst 1797%).
+23:03:25 WARN  [WARN] [AUDIO] 37 block(s) took longer than the block time (total 14206, worst 1797%).
+23:03:26 WARN  [WARN] [AUDIO] 40 block(s) took longer than the block time (total 14246, worst 1797%).
+23:03:26 WARN  [WARN] [AUDIO] 38 block(s) took longer than the block time (total 14284, worst 1797%).
+23:03:27 WARN  [WARN] [AUDIO] 36 block(s) took longer than the block time (total 14320, worst 1797%).
+23:03:27 WARN  [WARN] [AUDIO] 39 block(s) took longer than the block time (total 14359, worst 1797%).
+23:03:27 WARN  [WARN] [AUDIO] 36 block(s) took longer than the block time (total 14395, worst 1797%).
+23:03:27 WARN  [WARN] [AUDIO] 41 block(s) took longer than the block time (total 14436, worst 1797%).
+23:03:28 WARN  [WARN] [AUDIO] 59 block(s) took longer than the block time (total 14495, worst 1797%).
+23:03:28 WARN  [WARN] [AUDIO] 44 block(s) took longer than the block time (total 14539, worst 1797%).
+23:03:28 WARN  [WARN] [AUDIO] 17 block(s) took longer than the block time (total 14556, worst 1797%).
+23:03:28 WARN  [WARN] [AUDIO] 14 block(s) took longer than the block time (total 14570, worst 1797%).
+23:03:29 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 14571, worst 1797%).
+23:03:32 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 14572, worst 1797%).
+23:03:34 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 14573, worst 1797%).
+23:03:36 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 14574, worst 1797%).
+23:03:36 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 14575, worst 1797%).
+23:03:37 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 14576, worst 1797%).
+23:03:38 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 14577, worst 1797%).
+23:03:39 WARN  [WARN] [AUDIO] 5 block(s) took longer than the block time (total 14582, worst 1797%).
+23:03:39 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 14583, worst 1797%).
+23:03:44 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 14584, worst 1797%).
+23:03:44 WARN  [WARN] [AUDIO] 6 block(s) took longer than the block time (total 14590, worst 1797%).
+23:03:44 WARN  [WARN] [AUDIO] 6 block(s) took longer than the block time (total 14596, worst 1797%).
+23:03:47 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 14597, worst 1797%).
+23:03:48 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 14598, worst 1797%).
+23:03:50 WARN  [WARN] [AUDIO] 3 block(s) took longer than the block time (total 14601, worst 1797%).
+23:03:50 WARN  [WARN] [AUDIO] 2 block(s) took longer than the block time (total 14603, worst 1797%).
+23:03:51 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 14604, worst 1797%).
+23:03:51 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 14605, worst 1797%).
+23:03:54 WARN  [WARN] [AUDIO] 2 block(s) took longer than the block time (total 14607, worst 1797%).
+23:03:54 WARN  [WARN] [AUDIO] 2 block(s) took longer than the block time (total 14609, worst 1797%).
+23:03:55 WARN  [WARN] [AUDIO] 3 block(s) took longer than the block time (total 14612, worst 1797%).
+23:03:56 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 14613, worst 1797%).
+23:04:00 WARN  [WARN] [AUDIO] 3 block(s) took longer than the block time (total 14616, worst 1797%).
+23:04:00 WARN  [WARN] [AUDIO] 17 block(s) took longer than the block time (total 14633, worst 1797%).
+23:04:00 WARN  [WARN] [AUDIO] 4 block(s) took longer than the block time (total 14637, worst 1797%).
+23:04:00 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 14638, worst 1797%).
+23:04:01 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 14639, worst 1797%).
+23:04:07 INFO  [SUCCESS] [LAYOUT] Applied auto time/level alignment to all enabled speakers.
+23:04:08 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 14640, worst 1797%).
+23:04:12 WARN  [WARN] [AUDIO] 13 block(s) took longer than the block time (total 14653, worst 1797%).
+23:04:12 WARN  [WARN] [AUDIO] 3 block(s) took longer than the block time (total 14656, worst 1797%).
+23:04:14 WARN  [WARN] [AUDIO] 19 block(s) took longer than the block time (total 14675, worst 1797%).
+23:04:14 WARN  [WARN] [AUDIO] 58 block(s) took longer than the block time (total 14733, worst 1797%).
+23:04:14 WARN  [WARN] [AUDIO] 52 block(s) took longer than the block time (total 14785, worst 1797%).
+23:04:14 WARN  [WARN] [AUDIO] 18 block(s) took longer than the block time (total 14803, worst 1797%).
+23:04:15 WARN  [WARN] [AUDIO] 25 block(s) took longer than the block time (total 14828, worst 1797%).
+23:04:16 WARN  [WARN] [AUDIO] 68 block(s) took longer than the block time (total 14896, worst 1797%).
+23:04:16 WARN  [WARN] [AUDIO] 71 block(s) took longer than the block time (total 14967, worst 1797%).
+23:04:16 WARN  [WARN] [AUDIO] 57 block(s) took longer than the block time (total 15024, worst 1797%).
+23:04:17 WARN  [WARN] [AUDIO] 62 block(s) took longer than the block time (total 15086, worst 1797%).
+23:04:17 WARN  [WARN] [AUDIO] 58 block(s) took longer than the block time (total 15144, worst 1797%).
+23:04:17 WARN  [WARN] [AUDIO] 50 block(s) took longer than the block time (total 15194, worst 1797%).
+23:04:18 WARN  [WARN] [AUDIO] 44 block(s) took longer than the block time (total 15238, worst 1797%).
+23:04:18 WARN  [WARN] [AUDIO] 42 block(s) took longer than the block time (total 15280, worst 1797%).
+23:04:18 WARN  [WARN] [AUDIO] 44 block(s) took longer than the block time (total 15324, worst 1797%).
+23:04:19 WARN  [WARN] [AUDIO] 60 block(s) took longer than the block time (total 15384, worst 1797%).
+23:04:19 WARN  [WARN] [AUDIO] 38 block(s) took longer than the block time (total 15422, worst 1797%).
+23:04:19 WARN  [WARN] [AUDIO] 47 block(s) took longer than the block time (total 15469, worst 1797%).
+23:04:19 WARN  [WARN] [AUDIO] 50 block(s) took longer than the block time (total 15519, worst 1797%).
+23:04:20 WARN  [WARN] [AUDIO] 40 block(s) took longer than the block time (total 15559, worst 1797%).
+23:04:20 WARN  [WARN] [AUDIO] 56 block(s) took longer than the block time (total 15615, worst 1797%).
+23:04:20 WARN  [WARN] [AUDIO] 39 block(s) took longer than the block time (total 15654, worst 1797%).
+23:04:21 WARN  [WARN] [AUDIO] 56 block(s) took longer than the block time (total 15710, worst 1797%).
+23:04:21 WARN  [WARN] [AUDIO] 30 block(s) took longer than the block time (total 15740, worst 1797%).
+23:04:21 INFO  [SUCCESS] [3D] Applied 'counter_rings' preset to 122 track(s).
+23:04:21 WARN  [WARN] [AUDIO] 59 block(s) took longer than the block time (total 15799, worst 1797%).
+23:04:22 WARN  [WARN] [AUDIO] 33 block(s) took longer than the block time (total 15832, worst 1797%).
+23:04:22 WARN  [WARN] [AUDIO] 57 block(s) took longer than the block time (total 15889, worst 1797%).
+23:04:22 WARN  [WARN] [AUDIO] 45 block(s) took longer than the block time (total 15934, worst 1797%).
+23:04:23 WARN  [WARN] [AUDIO] 57 block(s) took longer than the block time (total 15991, worst 1797%).
+23:04:23 WARN  [WARN] [AUDIO] 56 block(s) took longer than the block time (total 16047, worst 1797%).
+23:04:23 WARN  [WARN] [AUDIO] 55 block(s) took longer than the block time (total 16102, worst 1797%).
+23:04:24 WARN  [WARN] [AUDIO] 55 block(s) took longer than the block time (total 16157, worst 1797%).
+23:04:24 WARN  [WARN] [AUDIO] 44 block(s) took longer than the block time (total 16201, worst 1797%).
+23:04:24 WARN  [WARN] [AUDIO] 41 block(s) took longer than the block time (total 16242, worst 1797%).
+23:04:25 WARN  [WARN] [AUDIO] 60 block(s) took longer than the block time (total 16302, worst 1797%).
+23:04:25 WARN  [WARN] [AUDIO] 52 block(s) took longer than the block time (total 16354, worst 1797%).
+23:04:25 WARN  [WARN] [AUDIO] 54 block(s) took longer than the block time (total 16408, worst 1797%).
+23:04:26 WARN  [WARN] [AUDIO] 45 block(s) took longer than the block time (total 16453, worst 1797%).
+23:04:26 WARN  [WARN] [AUDIO] 43 block(s) took longer than the block time (total 16496, worst 1797%).
+23:04:26 WARN  [WARN] [AUDIO] 44 block(s) took longer than the block time (total 16540, worst 1797%).
+23:04:26 WARN  [WARN] [AUDIO] 32 block(s) took longer than the block time (total 16572, worst 1797%).
+23:04:27 WARN  [WARN] [AUDIO] 41 block(s) took longer than the block time (total 16613, worst 1797%).
+23:04:27 WARN  [WARN] [AUDIO] 35 block(s) took longer than the block time (total 16648, worst 1797%).
+23:04:27 WARN  [WARN] [AUDIO] 38 block(s) took longer than the block time (total 16686, worst 1797%).
+23:04:28 WARN  [WARN] [AUDIO] 50 block(s) took longer than the block time (total 16736, worst 1797%).
+23:04:28 WARN  [WARN] [AUDIO] 46 block(s) took longer than the block time (total 16782, worst 1797%).
+23:04:28 WARN  [WARN] [AUDIO] 40 block(s) took longer than the block time (total 16822, worst 1797%).
+23:04:28 WARN  [WARN] [AUDIO] 41 block(s) took longer than the block time (total 16863, worst 1797%).
+23:04:29 WARN  [WARN] [AUDIO] 48 block(s) took longer than the block time (total 16911, worst 1797%).
+23:04:29 WARN  [WARN] [AUDIO] 37 block(s) took longer than the block time (total 16948, worst 1797%).
+23:04:29 WARN  [WARN] [AUDIO] 31 block(s) took longer than the block time (total 16979, worst 1797%).
+23:04:30 WARN  [WARN] [AUDIO] 35 block(s) took longer than the block time (total 17014, worst 1797%).
+23:04:30 WARN  [WARN] [AUDIO] 42 block(s) took longer than the block time (total 17056, worst 1797%).
+23:04:30 WARN  [WARN] [AUDIO] 40 block(s) took longer than the block time (total 17096, worst 1797%).
+23:04:30 WARN  [WARN] [AUDIO] 47 block(s) took longer than the block time (total 17143, worst 1797%).
+23:04:31 WARN  [WARN] [AUDIO] 41 block(s) took longer than the block time (total 17184, worst 1797%).
+23:04:31 WARN  [WARN] [AUDIO] 33 block(s) took longer than the block time (total 17217, worst 1797%).
+23:04:31 WARN  [WARN] [AUDIO] 61 block(s) took longer than the block time (total 17278, worst 1797%).
+23:04:32 WARN  [WARN] [AUDIO] 38 block(s) took longer than the block time (total 17316, worst 1797%).
+23:04:32 WARN  [WARN] [AUDIO] 44 block(s) took longer than the block time (total 17360, worst 1797%).
+23:04:32 WARN  [WARN] [AUDIO] 42 block(s) took longer than the block time (total 17402, worst 1797%).
+23:04:33 WARN  [WARN] [AUDIO] 29 block(s) took longer than the block time (total 17431, worst 1797%).
+23:04:33 WARN  [WARN] [AUDIO] 61 block(s) took longer than the block time (total 17492, worst 1797%).
+23:04:33 WARN  [WARN] [AUDIO] 39 block(s) took longer than the block time (total 17531, worst 1797%).
+23:04:34 WARN  [WARN] [AUDIO] 42 block(s) took longer than the block time (total 17573, worst 1797%).
+23:04:34 WARN  [WARN] [AUDIO] 38 block(s) took longer than the block time (total 17611, worst 1797%).
+23:04:34 WARN  [WARN] [AUDIO] 56 block(s) took longer than the block time (total 17667, worst 1797%).
+23:04:35 WARN  [WARN] [AUDIO] 43 block(s) took longer than the block time (total 17710, worst 1797%).
+23:04:35 WARN  [WARN] [AUDIO] 29 block(s) took longer than the block time (total 17739, worst 1797%).
+23:04:35 WARN  [WARN] [AUDIO] 31 block(s) took longer than the block time (total 17770, worst 1797%).
+23:04:36 WARN  [WARN] [AUDIO] 31 block(s) took longer than the block time (total 17801, worst 1797%).
+23:04:36 WARN  [WARN] [AUDIO] 28 block(s) took longer than the block time (total 17829, worst 1797%).
+23:04:36 WARN  [WARN] [AUDIO] 18 block(s) took longer than the block time (total 17847, worst 1797%).
+23:04:36 WARN  [WARN] [AUDIO] 12 block(s) took longer than the block time (total 17859, worst 1797%).
+23:04:37 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 17860, worst 1797%).
+23:04:39 WARN  [WARN] [AUDIO] 9 block(s) took longer than the block time (total 17869, worst 1797%).
+23:04:42 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 17870, worst 1797%).
+23:04:43 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 17871, worst 1797%).
+23:04:43 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 17872, worst 1797%).
+23:04:43 WARN  [WARN] [AUDIO] 5 block(s) took longer than the block time (total 17877, worst 1797%).
+23:04:45 WARN  [WARN] [AUDIO] 2 block(s) took longer than the block time (total 17879, worst 1797%).
+23:04:46 INFO  [SUCCESS] Project loaded: C:/Users/ADMIN/Downloads/sairat_v3.llproj (22 track(s)).
+23:04:46 WARN  [WARN] [AUDIO] 4 block(s) took longer than the block time (total 17883, worst 1797%).
+23:04:48 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 17884, worst 1797%).
+23:04:50 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 17885, worst 1797%).
+23:04:51 INFO  [SUCCESS] [3D] Applied 'counter_rings' preset to 22 track(s).
+23:04:52 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 17886, worst 1797%).
+23:04:53 WARN  [WARN] [AUDIO] 8 block(s) took longer than the block time (total 17894, worst 1797%).
+23:04:53 WARN  [WARN] [AUDIO] 6 block(s) took longer than the block time (total 17900, worst 1797%).
+23:04:54 WARN  [WARN] [AUDIO] 12 block(s) took longer than the block time (total 17912, worst 1797%).
+23:04:54 WARN  [WARN] [AUDIO] 4 block(s) took longer than the block time (total 17916, worst 1797%).
+23:04:54 WARN  [WARN] [AUDIO] 4 block(s) took longer than the block time (total 17920, worst 1797%).
+23:04:54 WARN  [WARN] [AUDIO] 4 block(s) took longer than the block time (total 17924, worst 1797%).
+23:05:03 WARN  [WARN] [AUDIO] 12 block(s) took longer than the block time (total 17936, worst 1797%).
+23:05:08 WARN  [WARN] [AUDIO] 7 block(s) took longer than the block time (total 17943, worst 1797%).
+23:05:08 WARN  [WARN] [AUDIO] 4 block(s) took longer than the block time (total 17947, worst 1797%).
+23:05:08 INFO  [SUCCESS] [LAYOUT] Applied 'cube' preset (8 speakers).
+23:05:09 WARN  [WARN] [AUDIO] 15 block(s) took longer than the block time (total 17962, worst 1797%).
+23:05:09 WARN  [WARN] [AUDIO] 4 block(s) took longer than the block time (total 17966, worst 1797%).
+23:05:09 WARN  [WARN] [AUDIO] 3 block(s) took longer than the block time (total 17969, worst 1797%).
+23:05:10 WARN  [WARN] [AUDIO] 2 block(s) took longer than the block time (total 17971, worst 1797%).
+23:05:11 WARN  [WARN] [AUDIO] 2 block(s) took longer than the block time (total 17973, worst 1797%).
+23:05:11 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 17974, worst 1797%).
+23:05:13 WARN  [WARN] [AUDIO] 5 block(s) took longer than the block time (total 17979, worst 1797%).
+23:05:13 WARN  [WARN] [AUDIO] 9 block(s) took longer than the block time (total 17988, worst 1797%).
+23:05:13 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 17989, worst 1797%).
+23:05:13 WARN  [WARN] [AUDIO] 12 block(s) took longer than the block time (total 18001, worst 1797%).
+23:05:14 WARN  [WARN] [AUDIO] 27 block(s) took longer than the block time (total 18028, worst 1797%).
+23:05:14 WARN  [WARN] [AUDIO] 16 block(s) took longer than the block time (total 18044, worst 1797%).
+23:05:14 WARN  [WARN] [AUDIO] 3 block(s) took longer than the block time (total 18047, worst 1797%).
+23:05:16 WARN  [WARN] [AUDIO] 11 block(s) took longer than the block time (total 18058, worst 1797%).
+23:05:16 WARN  [WARN] [AUDIO] 2 block(s) took longer than the block time (total 18060, worst 1797%).
+23:05:19 WARN  [WARN] [AUDIO] 15 block(s) took longer than the block time (total 18075, worst 1797%).
+23:05:19 WARN  [WARN] [AUDIO] 10 block(s) took longer than the block time (total 18085, worst 1797%).
+23:05:19 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 18086, worst 1797%).
+23:05:19 WARN  [WARN] [AUDIO] 17 block(s) took longer than the block time (total 18103, worst 1797%).
+23:05:20 WARN  [WARN] [AUDIO] 28 block(s) took longer than the block time (total 18131, worst 1797%).
+23:07:43 WARN  [WARN] [3D EXPORT] binaural_mp3: lameenc not installed — wrote WAV instead -> C:\Users\ADMIN\Downloads\finalsairat122_3D_headphones.wav
+23:07:43 INFO  [SUCCESS] [3D EXPORT] Wrote finalsairat122_3D_headphones.wav
+23:07:43 WARN  [WARN] [3D EXPORT] laptop_mp3: lameenc not installed — wrote WAV instead -> C:\Users\ADMIN\Downloads\finalsairat122_3D_laptop.wav
+23:07:43 INFO  [SUCCESS] [3D EXPORT] Wrote finalsairat122_3D_laptop.wav
+23:07:43 INFO  [SUCCESS] [3D EXPORT] Wrote finalsairat122_DolbyAtmos_ADM.wav
+23:07:43 INFO  [SUCCESS] [3D EXPORT] Wrote finalsairat122_7.1.4_AtmosBed.wav
+00:08:44 INFO  [SYS] [AUDIO] SPLIT STREAM: block 160, prefill 1, underflows 6141, overflows 1123175, trims 3410, input frames 194348160, repeated input blocks 456 | trace: E:\MIS\PROJECT_v056_spatial_perf_final\aux2note\CODE\logs\split_timing_20261202_000844.csv
+00:08:44 INFO  [SYS] Audio engine unmounted.

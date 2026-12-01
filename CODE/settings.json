@@ -7,7 +7,7 @@
   "block_size": 160,
   "record_offset_ms": 0.0,
   "in_device": "Microphone Array (Intel\u00ae Smart Sound Technology for Digital Microphones)",
-  "out_device": "Speaker (2- Realtek(R) Audio)",
+  "out_device": "Headphone (2- Realtek(R) Audio)",
   "calibration": null,
   "ui_scale": 1.0
 }
