@@ -1,5 +1,11 @@
 # Change log (reconstructed from saved folders)
 
+## M25b
+
+Variant of M25: same code, with differences in documents or data
+
+[Details](versions/M25b.md)
+
 ## M25a
 
 v056: fixes the frozen interface at startup and adds native C99 speed-up.
