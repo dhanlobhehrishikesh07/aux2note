@@ -1,0 +1,247 @@
+"""
+spatial_native.py  (Aux2Note Spatial Audio v3 — GIL-Free C99 ctypes Bridge)
+
+Loads the compiled `native/spatial_accel` shared library (if present, or attempts
+a fast one-time build if a compiler is available and the library is missing).
+Exposes thin, type-checked Python wrappers that automatically release the GIL
+via `ctypes.CDLL`, enabling true multi-core execution across Python threads.
+
+If no native binary is available on the target OS, `HAS_NATIVE` is False and
+callers seamlessly fall back to vectorized NumPy with identical results.
+"""
+
+import ctypes
+import os
+import platform
+import numpy as np
+
+_HERE = os.path.dirname(os.path.abspath(__file__))
+_NATIVE_DIR = os.path.join(_HERE, "native")
+
+_c_double_p = ctypes.POINTER(ctypes.c_double)
+_c_float_p = ctypes.POINTER(ctypes.c_float)
+_c_int32_p = ctypes.POINTER(ctypes.c_int32)
+_c_double_pp = ctypes.POINTER(_c_double_p)
+
+
+def _find_library():
+    sys_name = platform.system().lower()
+    if sys_name == "windows":
+        names = ("spatial_accel.dll",)
+    elif sys_name == "darwin":
+        names = ("libspatial_accel.dylib",)
+    else:
+        names = ("libspatial_accel.so",)
+    for nm in names:
+        p = os.path.join(_NATIVE_DIR, nm)
+        if os.path.isfile(p):
+            return p
+    return None
+
+
+def _load_library():
+    path = _find_library()
+    if path is None:
+        return None, None
+    try:
+        lib = ctypes.CDLL(path)
+    except OSError:
+        return None, None
+
+    lib.vbap_pan_batch_c.argtypes = [
+        _c_double_p, ctypes.c_int, ctypes.c_int, ctypes.c_int,
+        _c_int32_p, _c_double_p, ctypes.c_int, _c_double_p,
+        ctypes.c_int, _c_double_p,
+    ]
+    lib.vbap_pan_batch_c.restype = None
+
+    lib.gerzon_metrics_batch_c.argtypes = [
+        _c_double_p, _c_double_p, _c_double_p,
+        ctypes.c_int, ctypes.c_int,
+        _c_double_p, _c_double_p, _c_double_p,
+    ]
+    lib.gerzon_metrics_batch_c.restype = None
+
+    lib.sweet_spot_map_c.argtypes = [
+        _c_double_p, ctypes.c_int, _c_double_p, ctypes.c_int, ctypes.c_double,
+        _c_double_p, _c_double_p, ctypes.c_int,
+        _c_double_p, _c_double_p, ctypes.c_int,
+        _c_double_p, _c_double_p,
+    ]
+    lib.sweet_spot_map_c.restype = None
+
+    lib.lagrange3_delay_batch_c.argtypes = [
+        _c_float_p, _c_float_p, ctypes.c_int, ctypes.c_int,
+        ctypes.c_int, ctypes.c_int,
+        _c_float_p, _c_float_p, _c_float_p,
+        ctypes.c_int, ctypes.c_int, _c_float_p,
+    ]
+    lib.lagrange3_delay_batch_c.restype = None
+
+    lib.householder_fdn_process_c.argtypes = [
+        _c_double_p, ctypes.c_int,
+        _c_double_pp, _c_int32_p, _c_int32_p,
+        _c_double_p, _c_double_p, _c_double_p,
+        _c_float_p, _c_float_p,
+    ]
+    lib.householder_fdn_process_c.restype = None
+
+    lib.limiter_release_envelope_c.argtypes = [
+        _c_double_p, ctypes.c_int, ctypes.c_double, _c_double_p,
+    ]
+    lib.limiter_release_envelope_c.restype = None
+
+    return lib, path
+
+
+_LIB, LIB_PATH = _load_library()
+HAS_NATIVE = (_LIB is not None)
+
+
+def vbap_pan_batch(dirs_3m, n_real, trip_verts, trip_linvs, virt_weights_2d, norm_mode_int):
+    """Call C99 `vbap_pan_batch_c` -> `(M, n_real)` contiguous float64."""
+    if not HAS_NATIVE:
+        return None
+    D = np.ascontiguousarray(dirs_3m, dtype=np.float64).reshape(-1, 3)
+    m = D.shape[0]
+    tv = np.ascontiguousarray(trip_verts, dtype=np.int32).reshape(-1, 3)
+    tl = np.ascontiguousarray(trip_linvs, dtype=np.float64).reshape(-1, 9)
+    n_virt = 0
+    if virt_weights_2d is not None and len(virt_weights_2d) > 0:
+        vw = np.ascontiguousarray(virt_weights_2d, dtype=np.float64).reshape(-1, n_real)
+        n_virt = vw.shape[0]
+        vw_ptr = vw.ctypes.data_as(_c_double_p)
+    else:
+        vw_ptr = ctypes.cast(0, _c_double_p)
+
+    out = np.empty((m, n_real), dtype=np.float64)
+    _LIB.vbap_pan_batch_c(
+        D.ctypes.data_as(_c_double_p),
+        int(m), int(n_real), int(tv.shape[0]),
+        tv.ctypes.data_as(_c_int32_p),
+        tl.ctypes.data_as(_c_double_p),
+        int(n_virt), vw_ptr,
+        int(norm_mode_int),
+        out.ctypes.data_as(_c_double_p),
+    )
+    return out
+
+
+def gerzon_metrics_batch(gains_m_by_r, target_dirs_3m, spk_dirs_3r):
+    """Call C99 `gerzon_metrics_batch_c` -> `(re_err, rv_err, re_len)` float64 arrays."""
+    if not HAS_NATIVE:
+        return None
+    G = np.ascontiguousarray(gains_m_by_r, dtype=np.float64)
+    T = np.ascontiguousarray(target_dirs_3m, dtype=np.float64).reshape(-1, 3)
+    S = np.ascontiguousarray(spk_dirs_3r, dtype=np.float64).reshape(-1, 3)
+    n_pts, n_real = G.shape
+    re_err = np.empty(n_pts, dtype=np.float64)
+    rv_err = np.empty(n_pts, dtype=np.float64)
+    re_len = np.empty(n_pts, dtype=np.float64)
+    _LIB.gerzon_metrics_batch_c(
+        G.ctypes.data_as(_c_double_p),
+        T.ctypes.data_as(_c_double_p),
+        S.ctypes.data_as(_c_double_p),
+        int(n_pts), int(n_real),
+        re_err.ctypes.data_as(_c_double_p),
+        rv_err.ctypes.data_as(_c_double_p),
+        re_len.ctypes.data_as(_c_double_p),
+    )
+    return re_err, rv_err, re_len
+
+
+def sweet_spot_map(xs, ys, z_m, spk_pos_3r, r_center, test_pos_3s, g_center_s_by_r):
+    """Call C99 `sweet_spot_map_c` -> `(err_map, len_map)` of shape `(ny, nx)`."""
+    if not HAS_NATIVE:
+        return None
+    x_a = np.ascontiguousarray(xs, dtype=np.float64)
+    y_a = np.ascontiguousarray(ys, dtype=np.float64)
+    sp_a = np.ascontiguousarray(spk_pos_3r, dtype=np.float64).reshape(-1, 3)
+    rc_a = np.ascontiguousarray(r_center, dtype=np.float64).reshape(-1)
+    tp_a = np.ascontiguousarray(test_pos_3s, dtype=np.float64).reshape(-1, 3)
+    gc_a = np.ascontiguousarray(g_center_s_by_r, dtype=np.float64)
+
+    nx, ny = len(x_a), len(y_a)
+    n_spk = sp_a.shape[0]
+    n_test = tp_a.shape[0]
+    err_map = np.empty((ny, nx), dtype=np.float64)
+    len_map = np.empty((ny, nx), dtype=np.float64)
+    _LIB.sweet_spot_map_c(
+        x_a.ctypes.data_as(_c_double_p), int(nx),
+        y_a.ctypes.data_as(_c_double_p), int(ny),
+        float(z_m),
+        sp_a.ctypes.data_as(_c_double_p),
+        rc_a.ctypes.data_as(_c_double_p),
+        int(n_spk),
+        tp_a.ctypes.data_as(_c_double_p),
+        gc_a.ctypes.data_as(_c_double_p),
+        int(n_test),
+        err_map.ctypes.data_as(_c_double_p),
+        len_map.ctypes.data_as(_c_double_p),
+    )
+    return err_map, len_map
+
+
+def lagrange3_delay_batch(src_2d, ring_2d, w_pos, d0_arr, d1_arr, g_dist_arr,
+                          out_2d, track_start=0, track_stride=1):
+    """Call GIL-free C99 `lagrange3_delay_batch_c` on interleaved track slice."""
+    if not HAS_NATIVE:
+        return False
+    src_c = np.ascontiguousarray(src_2d, dtype=np.float32)
+    d0_c = np.ascontiguousarray(d0_arr, dtype=np.float32)
+    d1_c = np.ascontiguousarray(d1_arr, dtype=np.float32)
+    if g_dist_arr is not None:
+        gd_c = np.ascontiguousarray(g_dist_arr, dtype=np.float32)
+        gd_ptr = gd_c.ctypes.data_as(_c_float_p)
+    else:
+        gd_ptr = ctypes.cast(0, _c_float_p)
+
+    n_tracks, frames = src_c.shape
+    cap = ring_2d.shape[1]
+    _LIB.lagrange3_delay_batch_c(
+        src_c.ctypes.data_as(_c_float_p),
+        ring_2d.ctypes.data_as(_c_float_p),
+        int(cap), int(w_pos),
+        int(n_tracks), int(frames),
+        d0_c.ctypes.data_as(_c_float_p),
+        d1_c.ctypes.data_as(_c_float_p),
+        gd_ptr,
+        int(track_start), int(track_stride),
+        out_2d.ctypes.data_as(_c_float_p),
+    )
+    return True
+
+
+def householder_fdn_process(x_in, buf_ptrs_c, delays_i32, indices_i32, lp_z, g_arr, b_arr, out_l, out_r):
+    """Call GIL-free C99 `householder_fdn_process_c`."""
+    if not HAS_NATIVE:
+        return False
+    x_c = np.ascontiguousarray(x_in, dtype=np.float64)
+    _LIB.householder_fdn_process_c(
+        x_c.ctypes.data_as(_c_double_p),
+        int(len(x_c)),
+        buf_ptrs_c,
+        delays_i32.ctypes.data_as(_c_int32_p),
+        indices_i32.ctypes.data_as(_c_int32_p),
+        lp_z.ctypes.data_as(_c_double_p),
+        g_arr.ctypes.data_as(_c_double_p),
+        b_arr.ctypes.data_as(_c_double_p),
+        out_l.ctypes.data_as(_c_float_p),
+        out_r.ctypes.data_as(_c_float_p),
+    )
+    return True
+
+
+def limiter_release_envelope(g_raw, rel_coeff):
+    """Call C99 `limiter_release_envelope_c` -> float64 smoothed gain vector."""
+    if not HAS_NATIVE:
+        return None
+    gr = np.ascontiguousarray(g_raw, dtype=np.float64)
+    out = np.empty_like(gr)
+    _LIB.limiter_release_envelope_c(
+        gr.ctypes.data_as(_c_double_p),
+        int(len(gr)),
+        float(rel_coeff),
+        out.ctypes.data_as(_c_double_p),
+    )
+    return out

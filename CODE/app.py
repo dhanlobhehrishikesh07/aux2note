@@ -77,12 +77,17 @@ class LiveLooperApp:
         self.bind_shortcuts()
         self._maximize()
 
+        self._prewarmer = None
+        self._device_scan_inflight = False
+
         self._after("logs", 30, self.process_logs)
         self._after("playhead", 60, self.tick_playhead)
         self._after("telemetry", 150, self.update_telemetry)
         self._after("debug", 500, self._refresh_debug_tab)
 
-        self.refresh_devices()
+        # Schedule device probe & spatial DP pre-warmer AFTER window paints so main.py opens instantly!
+        self._after("boot_devices", 20, lambda: self.refresh_devices(blocking=False))
+        self._after("prewarm_spatial", 250, self._start_spatial_prewarmer)
 
     def _after(self, key, ms, fn):
         """Schedule a repeating UI timer and remember its id so on_close() can cancel it."""
@@ -589,39 +594,79 @@ class LiveLooperApp:
                 return i
         return wasapi[0] if wasapi else 0
 
-    def refresh_devices(self):
-        """Startup diagnostic: log every audio driver/device the OS exposes,
-        then populate the input/output dropdowns from that same scan."""
+    def _start_spatial_prewarmer(self):
+        try:
+            import spatial_pipeline as _sp_pipe
+            self._prewarmer = _sp_pipe.StartupPrewarmer(_sp_pipe.GLOBAL_DP_CACHE)
+            self._prewarmer.start(
+                sample_rate=self.engine.sample_rate,
+                params=getattr(self.engine.spatial_scene, "params", None),
+                presets=("stereo", "5.1", "7.1.4"),
+            )
+        except Exception:
+            pass
+
+    def refresh_devices(self, blocking=True):
+        """Scan audio drivers/devices and populate dropdowns.
+        When `blocking=False` (used at startup), probes PortAudio/ASIO/WASAPI on a
+        background thread so the main window appears immediately without freezing."""
+        if not blocking:
+            if getattr(self, "_device_scan_inflight", False):
+                return
+            self._device_scan_inflight = True
+            self.log("Scanning audio drivers in background...", "BOOT")
+
+            def _scan_bg():
+                try:
+                    rows, err = self.engine.probe_all_devices()
+                    inputs, outputs = self.engine.list_devices()
+                    payload = (rows or [], err, inputs, outputs, None)
+                except Exception as exc:
+                    payload = ([], None, [], [], exc)
+                try:
+                    self.root.after(0, lambda p=payload: self._finish_refresh_devices(*p))
+                except tk.TclError:
+                    self._device_scan_inflight = False
+
+            threading.Thread(target=_scan_bg, name="LL-DeviceScan", daemon=True).start()
+            return
+
+        try:
+            rows, err = self.engine.probe_all_devices()
+            inputs, outputs = self.engine.list_devices()
+            self._finish_refresh_devices(rows or [], err, inputs, outputs, None)
+        except Exception as exc:
+            self._finish_refresh_devices([], None, [], [], exc)
+
+    def _finish_refresh_devices(self, rows, err, inputs, outputs, exc):
+        self._device_scan_inflight = False
+        if exc is not None:
+            self.log(f"Device scan failed: {exc}", "CRIT")
+            return
         self.log("=" * 78, "BOOT")
         self.log("           AUDIO DRIVER & DEVICE INVENTORY (FULL SYSTEM SCAN)", "BOOT")
         self.log("=" * 78, "BOOT")
-        try:
-            rows, err = self.engine.probe_all_devices()
-            self._device_rows = rows or []
-            if err:
-                self.log(f"Device probe error: {err}", "CRIT")
-            for r in rows:
-                tags = []
-                if r["is_default_in"]:
-                    tags.append("DEFAULT-IN")
-                if r["is_default_out"]:
-                    tags.append("DEFAULT-OUT")
-                tag_str = f" [{', '.join(tags)}]" if tags else ""
-                self.log(
-                    f"ID {r['id']:02d} | Driver: {r['driver']:<14} | "
-                    f"In:{r['max_in']:>2} Out:{r['max_out']:>2} | "
-                    f"{r['default_sr']:.0f} Hz | {r['name']}{tag_str}", "PROBE")
-            self.log("=" * 78, "BOOT")
-
-            inputs, outputs = self.engine.list_devices()
-            self.audio_panel.set_devices(inputs, outputs, rows, saved=self.settings)
-            if not inputs or not outputs:
-                self.log("No usable input/output device(s) found - the engine cannot mount "
-                          "until at least one of each is available on this system.", "WARN")
-            self.log(f"{len(rows)} device(s) total | {len(inputs)} usable input(s), "
-                      f"{len(outputs)} usable output(s). Select devices and MOUNT AUDIO ENGINE.", "SYS")
-        except Exception as e:
-            self.log(f"Device scan failed: {e}", "CRIT")
+        self._device_rows = rows
+        if err:
+            self.log(f"Device probe error: {err}", "CRIT")
+        for r in rows:
+            tags = []
+            if r["is_default_in"]:
+                tags.append("DEFAULT-IN")
+            if r["is_default_out"]:
+                tags.append("DEFAULT-OUT")
+            tag_str = f" [{', '.join(tags)}]" if tags else ""
+            self.log(
+                f"ID {r['id']:02d} | Driver: {r['driver']:<14} | "
+                f"In:{r['max_in']:>2} Out:{r['max_out']:>2} | "
+                f"{r['default_sr']:.0f} Hz | {r['name']}{tag_str}", "PROBE")
+        self.log("=" * 78, "BOOT")
+        self.audio_panel.set_devices(inputs, outputs, rows, saved=self.settings)
+        if not inputs or not outputs:
+            self.log("No usable input/output device(s) found - the engine cannot mount "
+                      "until at least one of each is available on this system.", "WARN")
+        self.log(f"{len(rows)} device(s) total | {len(inputs)} usable input(s), "
+                  f"{len(outputs)} usable output(s). Select devices and MOUNT AUDIO ENGINE.", "SYS")
 
     def toggle_engine(self):
         if not self.engine.is_active:
@@ -1096,6 +1141,8 @@ class LiveLooperApp:
     # ------------------------------------------------------------------ #
     def on_close(self):
         self.cancel_timers()
+        if getattr(self, "_prewarmer", None) is not None:
+            self._prewarmer.stop()
         theme.remove_scale_listener(self._on_ui_scale)
         self._save_settings(self.audio_panel.get_settings())
         self.engine.close_stream()

@@ -26,6 +26,7 @@ import numpy as np
 
 import spatial_layout as sl
 import spatial_math as sm
+import spatial_native as snat
 import spatial_panner as sp_pan
 import spatial_propagation as sprop
 from spatial_params import ParameterSet
@@ -465,27 +466,28 @@ def compute_sweet_spot_map(
     r_center = np.array([max(sm.distance(s.position, lis_center.position), 0.1) for s in speakers], dtype=np.float64)
     spk_pos = np.array([s.position for s in speakers], dtype=np.float64)
 
-    err_map = np.zeros((n_g, n_g), dtype=np.float64)
-    len_map = np.zeros((n_g, n_g), dtype=np.float64)
-
-    for iy, y in enumerate(ys):
-        for ix, x in enumerate(xs):
-            L = np.array([x, y, float(z_m)], dtype=np.float64)
-            lis_xy = ListenerSpec(x, y, float(z_m))
-            # Physical relative level at off-center listener: g_eff_i = g_center_i * (r_center_i / r_xy_i)
-            r_xy = np.maximum(np.linalg.norm(spk_pos - L[None, :], axis=1), 0.1)
-            rel_att = r_center / r_xy
-
-            errs = []
-            lens = []
-            for p_w, g_c in test_sources:
-                g_eff = g_c * rel_att
-                target_loc = lis_xy.world_to_listener(p_w)
-                gm = sp_pan.compute_gerzon_vectors(g_eff, speakers, lis_xy, target_loc)
-                errs.append(gm.r_e_err_deg)
-                lens.append(gm.r_e_len)
-            err_map[iy, ix] = float(np.mean(errs))
-            len_map[iy, ix] = float(np.mean(lens))
+    if snat.HAS_NATIVE and len(speakers) > 0 and len(test_sources) > 0:
+        test_pos_arr = np.asarray([ts[0] for ts in test_sources], dtype=np.float64)
+        g_center_arr = np.asarray([ts[1] for ts in test_sources], dtype=np.float64)
+        err_map, len_map = snat.sweet_spot_map(
+            xs, ys, float(z_m), spk_pos, r_center, test_pos_arr, g_center_arr
+        )
+    else:
+        err_map = np.zeros((n_g, n_g), dtype=np.float64)
+        len_map = np.zeros((n_g, n_g), dtype=np.float64)
+        for iy, y in enumerate(ys):
+            for ix, x in enumerate(xs):
+                L = np.array([x, y, float(z_m)], dtype=np.float64)
+                lis_xy = ListenerSpec(x, y, float(z_m))
+                r_xy = np.maximum(np.linalg.norm(spk_pos - L[None, :], axis=1), 0.1)
+                rel_att = r_center / r_xy
+                errs, lens = [], []
+                for p_w, g_c in test_sources:
+                    gm = sp_pan.compute_gerzon_vectors(g_c * rel_att, speakers, lis_xy, lis_xy.world_to_listener(p_w))
+                    errs.append(gm.r_e_err_deg)
+                    lens.append(gm.r_e_len)
+                err_map[iy, ix] = float(np.mean(errs))
+                len_map[iy, ix] = float(np.mean(lens))
 
     best_flat = int(np.argmin(err_map))
     by, bx = divmod(best_flat, n_g)

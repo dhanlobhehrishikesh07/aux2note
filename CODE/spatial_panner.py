@@ -23,6 +23,7 @@ import numpy as np
 from scipy.spatial import ConvexHull, QhullError
 
 import spatial_math as sm
+import spatial_native as snat
 from spatial_params import ParameterSet
 from spatial_scene import ListenerSpec
 
@@ -123,6 +124,7 @@ class VBAPPanner:
         self._trip_linvs = None
         self._trip_linvs_flat = None
         self._trip_verts = None
+        self._virt_weights_2d = None
         self._build()
 
     def _build(self):
@@ -213,6 +215,13 @@ class VBAPPanner:
             self._trip_linvs_flat = np.ascontiguousarray(
                 self._trip_linvs.transpose(1, 0, 2).reshape(3, -1)
             )
+            if self.virt_weights:
+                v_keys = sorted(self.virt_weights.keys())
+                self._virt_weights_2d = np.ascontiguousarray(
+                    np.stack([self.virt_weights[k] for k in v_keys], axis=0), dtype=np.float64
+                )
+            else:
+                self._virt_weights_2d = None
 
     def _raw_gains_single_dir(self, p_unit):
         """Compute unnormalized nonnegative real-speaker weights (length `n_real`)
@@ -332,6 +341,16 @@ class VBAPPanner:
             for j in range(m_src):
                 G_out[:, j] = self.pan(U[j], spread_deg=spread_deg, norm_mode=norm_mode)
             return G_out
+
+        if snat.HAS_NATIVE and self._trip_linvs is not None:
+            nm_int = 2 if norm_mode == "energy" else (1 if norm_mode == "amplitude" else 0)
+            G_real = snat.vbap_pan_batch(
+                U, self.n_real, self._trip_verts, self._trip_linvs, self._virt_weights_2d, nm_int
+            )
+            if G_real is not None:
+                for k, ch in enumerate(self.real_indices):
+                    G_out[ch, :] = G_real[:, k]
+                return G_out
 
         n_trip = len(self.triplets)
         G_all = (U @ self._trip_linvs_flat).reshape(m_src, n_trip, 3)
@@ -796,18 +815,48 @@ class CoverageMap:
 
 def compute_layout_coverage_map(panner_engine, n_az=36, n_el=19):
     """Evaluate `r_E` and `r_V` angular error over an equirectangular Azimuth x Elevation
-    sphere grid for the given `SpatialPannerEngine`."""
+    sphere grid for the given `SpatialPannerEngine` (accelerated via batch pan + C99)."""
     az_grid = np.linspace(-180.0, 180.0, int(n_az), endpoint=False)
     el_grid = np.linspace(-90.0, 90.0, int(n_el))
-    re_err = np.zeros((len(el_grid), len(az_grid)), dtype=np.float64)
-    rv_err = np.zeros((len(el_grid), len(az_grid)), dtype=np.float64)
-    re_len = np.zeros((len(el_grid), len(az_grid)), dtype=np.float64)
+    ne, na = len(el_grid), len(az_grid)
+    n_pts = ne * na
 
-    for ie, el in enumerate(el_grid):
-        for ia, az in enumerate(az_grid):
-            p_loc = sm.spherical_to_cartesian(az, el, 1.0)
-            g = panner_engine.pan_direction(p_loc)
-            gm = compute_gerzon_vectors(g, panner_engine.speakers, panner_engine.listener, p_loc)
+    # Vectorized unit direction grid (n_pts, 3)
+    az_r = np.deg2rad(az_grid)[None, :]
+    el_r = np.deg2rad(el_grid)[:, None]
+    ce = np.cos(el_r)
+    dirs = np.stack([
+        np.broadcast_to(ce * np.sin(az_r), (ne, na)),
+        np.broadcast_to(ce * np.cos(az_r), (ne, na)),
+        np.broadcast_to(np.sin(el_r), (ne, na)),
+    ], axis=2).reshape(n_pts, 3)
+
+    mode = panner_engine.params["panner"]
+    norm_mode = panner_engine.params["vbap_norm"]
+    sp_deg = float(panner_engine.params["vbap_spread_deg"])
+
+    if mode == "vbap":
+        G_all = panner_engine.vbap.pan_batch(dirs, spread_deg=sp_deg, norm_mode=norm_mode)
+    elif mode == "ambisonic":
+        G_all = panner_engine.ambisonic.pan_batch(dirs, norm_mode=norm_mode)
+    else:
+        G_all = np.column_stack([panner_engine.pan_direction(dirs[i]) for i in range(n_pts)])
+
+    # Extract real speaker gains (n_pts, n_real) and unit directions (n_real, 3)
+    vb = panner_engine.vbap
+    if snat.HAS_NATIVE and vb.n_real > 0:
+        G_real = np.ascontiguousarray(G_all[vb.real_indices, :].T, dtype=np.float64)
+        res_c = snat.gerzon_metrics_batch(G_real, dirs, vb.unit_dirs)
+        re_err = res_c[0].reshape(ne, na)
+        rv_err = res_c[1].reshape(ne, na)
+        re_len = res_c[2].reshape(ne, na)
+    else:
+        re_err = np.zeros((ne, na), dtype=np.float64)
+        rv_err = np.zeros((ne, na), dtype=np.float64)
+        re_len = np.zeros((ne, na), dtype=np.float64)
+        for i in range(n_pts):
+            ie, ia = divmod(i, na)
+            gm = compute_gerzon_vectors(G_all[:, i], panner_engine.speakers, panner_engine.listener, dirs[i])
             re_err[ie, ia] = gm.r_e_err_deg
             rv_err[ie, ia] = gm.r_v_err_deg
             re_len[ie, ia] = gm.r_e_len

@@ -22,6 +22,7 @@ import numpy as np
 from scipy.signal import lfilter
 
 import spatial_math as sm
+import spatial_native as snat
 from spatial_params import ParameterSet
 from spatial_panner import distance_gain
 
@@ -652,6 +653,22 @@ class BatchedPropagationBank:
             delta = np.clip(delta, -max_delta, max_delta)
         d1 = d0 + delta
 
+        # Fast GIL-free C99 path for Lagrange-3 (handles ring write + interp + distance law in 1 pass!)
+        if snat.HAS_NATIVE and self.order == 3:
+            if not hasattr(self, "_tmp_y") or self._tmp_y.shape != (k, n):
+                self._tmp_y = np.empty((k, n), dtype=np.float32)
+            if apply_distance_gain:
+                r_ref = max(1e-6, float(ps["ref_distance_m"]))
+                r_min = max(1e-6, float(ps["min_distance_m"]))
+                exp = float(ps["distance_law_exp"])
+                g_dist = ((r_ref / np.maximum(dists, r_min)) ** exp).astype(np.float32)
+            else:
+                g_dist = None
+            snat.lagrange3_delay_batch(src_2d, self._ring, self._w, d0, d1, g_dist, self._tmp_y)
+            self._w = (self._w + n) & self._mask
+            self._prev_d_samp = d1
+            return self._tmp_y.copy()
+
         # Write block to ring
         w = self._w
         cap = self._cap
@@ -740,3 +757,58 @@ class BatchedPropagationBank:
         self._w = (w + n) & mask
         self._prev_d_samp = d1
         return y.astype(np.float32)
+
+    def process_batch_parallel(self, src_2d, distances_m, executor, n_workers=4,
+                               params=None, apply_distance_gain=True):
+        """Interleaved multi-threaded GIL-free C99 Lagrange-3 processing.
+        Worker `tid` processes tracks `tid, tid+W, tid+2W, ...` in parallel with
+        zero Python GIL contention (disjoint rows of `self._ring` and `out_2d`)."""
+        if not (snat.HAS_NATIVE and self.order == 3 and n_workers > 1):
+            return self.process_batch(src_2d, distances_m, params=params, apply_distance_gain=apply_distance_gain)
+        if params is not None:
+            self.params = params
+        ps = self.params
+        k, n = src_2d.shape
+        if k == 0 or n == 0:
+            return src_2d.copy()
+        sr = float(self.sample_rate)
+        c = sm.speed_of_sound(ps["temperature_c"])
+        dists = np.asarray(distances_m, dtype=np.float64)
+        tau_raw = dists / c
+        if self._tau0 is None:
+            self._tau0 = tau_raw.copy()
+        if ps["doppler_enabled"]:
+            s = sm.clamp(float(ps["doppler_strength"]), 0.0, 1.0)
+            tau_t = self._tau0 + s * (tau_raw - self._tau0)
+        else:
+            tau_t = self._tau0
+        d_target = np.clip(tau_t * sr, float(self._half), float(self.max_delay_samples)).astype(np.float32)
+        d0 = d_target.copy() if self._prev_d_samp is None else self._prev_d_samp
+        max_delta = np.float32(MAX_DELAY_SLEW_RATE * float(n))
+        delta = np.clip(d_target - d0, -max_delta, max_delta)
+        d1 = d0 + delta
+
+        if apply_distance_gain:
+            r_ref = max(1e-6, float(ps["ref_distance_m"]))
+            r_min = max(1e-6, float(ps["min_distance_m"]))
+            exp = float(ps["distance_law_exp"])
+            g_dist = ((r_ref / np.maximum(dists, r_min)) ** exp).astype(np.float32)
+        else:
+            g_dist = None
+
+        if not hasattr(self, "_tmp_y") or self._tmp_y.shape != (k, n):
+            self._tmp_y = np.empty((k, n), dtype=np.float32)
+        out = self._tmp_y
+        w = self._w
+        nw = min(int(n_workers), k)
+        futs = [
+            executor.submit(
+                snat.lagrange3_delay_batch, src_2d, self._ring, w, d0, d1, g_dist, out, tid, nw
+            )
+            for tid in range(nw)
+        ]
+        for fut in futs:
+            fut.result()
+        self._w = (w + n) & self._mask
+        self._prev_d_samp = d1
+        return out.copy()

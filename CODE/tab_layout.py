@@ -32,6 +32,7 @@ import spatial_binaural as sp_bin
 import spatial_room as sp_rm
 import spatial_calibration as sp_cal
 import spatial_head_tracking as sp_ht
+import spatial_pipeline as sp_pipe
 from spatial_scene import SpeakerSpec, SpatialSceneV2
 from scroll_frame import ScrollableFrame, bind_wheel
 from tabs import BaseTab
@@ -148,10 +149,18 @@ class Tab(BaseTab):
         self.columnconfigure(0, weight=1)
         self.rowconfigure(1, weight=1)
 
+        self._diag_pipeline = sp_pipe.DiagnosticsPipeline(cache=sp_pipe.GLOBAL_DP_CACHE)
+        self._diag_shown = False
+        self._diag_gen = 0
+        self._probe_after_id = None
+        self._last_tree_sig = None
+        self._suppress_tree_select = False
+
         self._ensure_scene_v2()
         self._build_top_bar()
         self._build_main_area()
-        self.refresh_all()
+        # Fast lightweight UI populate ONLY (no heavy coverage/sweet-spot/XTC on startup!)
+        self.refresh_all(run_diagnostics=False)
 
         theme.add_scale_listener(self._on_scale)
         self.bind("<Destroy>", self._on_destroy_event, add="+")
@@ -523,14 +532,14 @@ class Tab(BaseTab):
         tk.Scale(insp, from_=-180.0, to=180.0, resolution=1.0, orient="horizontal",
                  variable=self.probe_az_var, showvalue=True, length=theme.scaled(140),
                  bg=p["bg"], fg=p["accent"], troughcolor=p["surface2"], highlightthickness=0, bd=0,
-                 command=lambda _v: self._update_diagnostics()).grid(row=r, column=1, sticky="ew", padx=6)
+                 command=lambda _v: self._on_probe_slider()).grid(row=r, column=1, sticky="ew", padx=6)
         r += 1
         tk.Label(insp, text="Probe El (°):", bg=p["bg"], fg=p["muted"], font=theme.font("SMALL")).grid(
             row=r, column=0, sticky="w", padx=6)
         tk.Scale(insp, from_=-90.0, to=90.0, resolution=1.0, orient="horizontal",
                  variable=self.probe_el_var, showvalue=True, length=theme.scaled(140),
                  bg=p["bg"], fg=p["accent"], troughcolor=p["surface2"], highlightthickness=0, bd=0,
-                 command=lambda _v: self._update_diagnostics()).grid(row=r, column=1, sticky="ew", padx=6)
+                 command=lambda _v: self._on_probe_slider()).grid(row=r, column=1, sticky="ew", padx=6)
         r += 1
         self.diag_lbl = tk.Label(insp, text="", bg=p["surface1"], fg="#C9F7D6", font=theme.font("MONO"),
                                  justify="left", anchor="w", padx=6, pady=5)
@@ -613,19 +622,19 @@ class Tab(BaseTab):
         self.selected_speaker_idx = max(0, min(self.selected_speaker_idx, len(spks) - 1))
         return spks[self.selected_speaker_idx]
 
-    def refresh_all(self):
+    def refresh_all(self, run_diagnostics=True):
         self._syncing_ui = True
+        self._suppress_tree_select = True
         try:
             sc = self.scene
             metrics = sl.compute_speaker_metrics(sc.speakers, sc.listener, sc.params)
             self.preset_var.set(sl.PRESET_LABEL_MAP.get(sc.layout_preset, sl.LAYOUT_PRESETS[-1][1]))
 
-            # Populate table
-            self.spk_tree.delete(*self.spk_tree.get_children())
-            for idx, (sp, m) in enumerate(zip(sc.speakers, metrics)):
-                self.spk_tree.insert(
-                    "", "end", iid=str(idx),
-                    values=(
+            # Populate table ONLY when rows changed (prevents <<TreeviewSelect>> re-entry loop!)
+            rows = tuple(
+                (
+                    str(idx),
+                    (
                         sp.id,
                         "ON" if sp.enabled else "-",
                         f"{m.distance_m:.2f}",
@@ -635,9 +644,19 @@ class Tab(BaseTab):
                         f"{sp.gain_db:+.1f}",
                     ),
                 )
+                for idx, (sp, m) in enumerate(zip(sc.speakers, metrics))
+            )
+            if rows != self._last_tree_sig:
+                self._last_tree_sig = rows
+                self.spk_tree.delete(*self.spk_tree.get_children())
+                for iid, vals in rows:
+                    self.spk_tree.insert("", "end", iid=iid, values=vals)
             sel_sp = self._selected_speaker()
             if sel_sp is not None and self.spk_tree.exists(str(self.selected_speaker_idx)):
-                self.spk_tree.selection_set(str(self.selected_speaker_idx))
+                cur_sel = self.spk_tree.selection()
+                want_iid = str(self.selected_speaker_idx)
+                if cur_sel != (want_iid,):
+                    self.spk_tree.selection_set(want_iid)
                 m = metrics[self.selected_speaker_idx]
                 self.spk_vars["id"].set(sel_sp.id)
                 self.spk_vars["x"].set(f"{sel_sp.x:.3f}")
@@ -680,13 +699,40 @@ class Tab(BaseTab):
                 text=f"c = {c:.2f} m/s  |  r_ref = {sc.params['ref_distance_m']:.2f} m"
             )
 
-            # Warnings & Phase 2 Diagnostics
+            # Warnings (fast) & Async Multi-Threaded Diagnostics (never blocks Tk!)
             self._update_warnings()
-            self._update_diagnostics()
+            if run_diagnostics and self._diag_shown:
+                self._update_diagnostics()
         finally:
             self._syncing_ui = False
+            # Release tree-select suppression AFTER Tk flushes any queued selection_set event!
+            try:
+                self.after_idle(self._clear_tree_suppress)
+            except tk.TclError:
+                self._suppress_tree_select = False
 
         self.redraw_viewport()
+
+    def _clear_tree_suppress(self):
+        self._suppress_tree_select = False
+
+    def _on_probe_slider(self):
+        if self._syncing_ui or not self._diag_shown:
+            return
+        if self._probe_after_id is not None:
+            try:
+                self.after_cancel(self._probe_after_id)
+            except tk.TclError:
+                pass
+        try:
+            self._probe_after_id = self.after(40, self._fire_probe_update)
+        except tk.TclError:
+            pass
+
+    def _fire_probe_update(self):
+        self._probe_after_id = None
+        if self._diag_shown:
+            self._update_diagnostics()
 
     def _update_warnings(self):
         warns = sl.check_layout_warnings(self.scene.speakers, self.scene.listener)
@@ -719,18 +765,48 @@ class Tab(BaseTab):
         return f"#{r:02x}{g:02x}{b:02x}"
 
     def _update_diagnostics(self):
+        """Schedule asynchronous multi-threaded diagnostics (DP-cached + C99 accelerated).
+        Never blocks the Tk main thread!"""
         sc = self.scene
-        eng = sp_pan.SpatialPannerEngine.from_scene(sc)
-        az = float(self.probe_az_var.get())
-        el = float(self.probe_el_var.get())
-        p_loc = sm.spherical_to_cartesian(az, el, 1.0)
-        g = eng.pan_direction(p_loc)
-        gm = sp_pan.compute_gerzon_vectors(g, sc.speakers, sc.listener, p_loc)
+        map_mode = self.diag_map_mode_var.get() if hasattr(self, "diag_map_mode_var") else "sphere"
 
+        def _deliver(snap):
+            try:
+                self.after(0, lambda s=snap: self._apply_diagnostics_snapshot(s))
+            except tk.TclError:
+                pass
+
+        self._diag_gen = self._diag_pipeline.submit(
+            speakers=sc.speakers,
+            listener=sc.listener,
+            params=sc.params,
+            room_a=getattr(sc, "room_a", None),
+            room_b=getattr(sc, "room_b", None),
+            sample_rate=self.engine.sample_rate,
+            probe_az_deg=float(self.probe_az_var.get()),
+            probe_el_deg=float(self.probe_el_var.get()),
+            map_mode=map_mode,
+            on_result=_deliver,
+            progressive=True,
+        )
+
+    def _apply_diagnostics_snapshot(self, snap):
+        """Paint completed background diagnostics onto Tk widgets (main thread only)."""
+        if snap.generation != self._diag_gen:
+            return
+        try:
+            if not self.winfo_exists():
+                return
+        except tk.TclError:
+            return
+
+        sc = self.scene
+        gm = snap.probe_gm
+        g = snap.probe_gains
         active_g = ", ".join(
             f"{sp.id}:{g[i]:.2f}"
             for i, sp in enumerate(sc.speakers)
-            if abs(g[i]) > 0.01
+            if i < len(g) and abs(g[i]) > 0.01
         ) or "none"
 
         self.diag_lbl.config(
@@ -741,13 +817,11 @@ class Tab(BaseTab):
                 f"Gains: {active_g[:34]}"
             )
         )
-        self._draw_coverage_map(eng)
-        try:
-            xtc_b = sp_bin.design_xtc_filters(
-                sample_rate=self.engine.sample_rate, params=sc.params,
-                speakers=sc.speakers, listener=sc.listener,
-            )
-            sep = xtc_b.measure_separation_db(300.0, 6000.0, target_ear="right")
+        self._paint_map_from_snapshot(snap)
+
+        if snap.xtc_bank is not None and snap.xtc_sep is not None:
+            xtc_b = snap.xtc_bank
+            sep = snap.xtc_sep
             sofa_ds = getattr(sc, "_hrtf_dataset", None)
             sofa_txt = (
                 f"SOFA: {sofa_ds.n_dirs} dirs ({sofa_ds.metadata.get('title', 'loaded')[:18]})"
@@ -760,9 +834,113 @@ class Tab(BaseTab):
                     f"{sofa_txt}"
                 )
             )
-        except Exception:
-            pass
-        self._update_room_diagnostics()
+        if snap.room_cmp is not None:
+            self._paint_room_comparison(snap.room_cmp)
+
+    def _paint_map_from_snapshot(self, snap):
+        c = self.cov_canvas
+        c.delete("all")
+        w = max(int(c.winfo_width()), theme.scaled(248))
+        h = max(int(c.winfo_height()), theme.scaled(118))
+        sc = self.scene
+
+        if snap.map_mode == "sweet_spot" and snap.sweet_spot_map is not None:
+            smap = snap.sweet_spot_map
+            ny, nx = smap.r_e_err_deg.shape
+            cw, ch = w / float(nx), h / float(ny)
+            for iy in range(ny):
+                y0 = (ny - 1 - iy) * ch
+                for ix in range(nx):
+                    x0 = ix * cw
+                    c.create_rectangle(x0, y0, x0 + cw + 0.5, y0 + ch + 0.5,
+                                       fill=self._err_to_hex(float(smap.r_e_err_deg[iy, ix])), outline="")
+            c.create_line(0, h * 0.5, w, h * 0.5, fill="#1E293B", dash=(2, 3))
+            c.create_line(w * 0.5, 0, w * 0.5, h, fill="#1E293B", dash=(2, 3))
+            lx = sm.clamp((sc.listener.x + 1.5) / 3.0, 0.0, 1.0) * w
+            ly = sm.clamp((1.5 - sc.listener.y) / 3.0, 0.0, 1.0) * h
+            c.create_oval(lx - 4, ly - 4, lx + 4, ly + 4, outline="#00FFFF", width=2)
+            self.cov_stats_lbl.config(
+                text=(
+                    f"Sweet-spot XY (±1.5m): center {smap.center_err_deg:.1f}° | "
+                    f"min {smap.min_err_deg:.1f}° | <10°: {smap.pct_under_10_deg:.0f}% ({snap.compute_ms:.1f}ms)"
+                )
+            )
+            return
+
+        if snap.coverage_map is not None:
+            cmap = snap.coverage_map
+            n_el, n_az = cmap.r_e_err_deg.shape
+            cw, ch = w / float(n_az), h / float(n_el)
+            for ie in range(n_el):
+                y0 = (n_el - 1 - ie) * ch
+                for ia in range(n_az):
+                    x0 = ia * cw
+                    c.create_rectangle(x0, y0, x0 + cw + 0.5, y0 + ch + 0.5,
+                                       fill=self._err_to_hex(float(cmap.r_e_err_deg[ie, ia])), outline="")
+            c.create_line(0, h * 0.5, w, h * 0.5, fill="#1E293B", dash=(2, 3))
+            c.create_line(w * 0.5, 0, w * 0.5, h, fill="#1E293B", dash=(2, 3))
+            for sp in sc.speakers:
+                if not sp.enabled or sp.id.upper() == "LFE":
+                    continue
+                p_loc = sc.listener.world_to_listener(sp.position)
+                s_az, s_el, _ = sm.cartesian_to_spherical(*p_loc)
+                sx = ((s_az + 180.0) / 360.0) * w
+                sy = ((90.0 - s_el) / 180.0) * h
+                c.create_oval(sx - 3, sy - 3, sx + 3, sy + 3, fill="#FFFFFF", outline="#000000", width=1)
+            paz, pel = float(self.probe_az_var.get()), float(self.probe_el_var.get())
+            px, py = ((paz + 180.0) / 360.0) * w, ((90.0 - pel) / 180.0) * h
+            c.create_oval(px - 4, py - 4, px + 4, py + 4, outline="#00FFFF", width=2)
+            self.cov_stats_lbl.config(
+                text=(
+                    f"Sphere r_E ({sc.params['panner']}/{sc.params['vbap_norm']}): "
+                    f"mean {cmap.mean_r_e_err_deg:.1f}° | <5°: {cmap.pct_under_5_deg:.0f}% ({snap.compute_ms:.1f}ms)"
+                )
+            )
+
+    def _paint_room_comparison(self, cmp):
+        sc = self.scene
+        if not hasattr(self, "room_diag_lbl"):
+            return
+        ra, rb = cmp.room_a, cmp.room_b
+        a_note = " (ignored on headphones)" if cmp.ignored_room_a else ""
+        cal_mode_warns = []
+        if str(sc.params["output_mode"]) != "headphones" and not getattr(sc.room_a, "measured", False):
+            cal_mode_warns.append("MODE: Approximate Room A (alignment only, no EQ)")
+        elif str(sc.params["output_mode"]) != "headphones" and sc.params["roomA_comp_enabled"]:
+            cal_mode_warns.append(f"MODE: Measured Room A EQ (-{sc.params['comp_max_cut_db']:.0f}/+{sc.params['comp_max_boost_db']:.0f} dB)")
+        w_lines = cal_mode_warns + [f"WARN: {w.message}" for w in cmp.warnings[:2]]
+        txt = (
+            f"Room A{a_note}: RT60={ra.rt60_mid_sec:.2f}s  d_c={ra.critical_distance_m:.2f}m  f_S={ra.schroeder_freq_hz:.0f}Hz\n"
+            f"Room B ({rb.shape}): RT60={rb.rt60_mid_sec:.2f}s ({rb.formula_used})  f_S={rb.schroeder_freq_hz:.0f}Hz\n"
+            f"Spk dist={cmp.nearest_speaker_dist_m:.2f}m"
+            + (f"  |  ER_A={cmp.first_er_a_ms:.1f}ms  ER_B={cmp.first_er_b_ms:.1f}ms"
+               if cmp.first_er_a_ms is not None and cmp.first_er_b_ms is not None else "")
+        )
+        if w_lines:
+            txt += "\n" + "\n".join(w_lines)
+        self.room_diag_lbl.config(text=txt)
+
+        c = self.mode_canvas
+        c.delete("all")
+        w = max(int(c.winfo_width()), theme.scaled(248))
+        h = max(int(c.winfo_height()), theme.scaled(86))
+        if rb.shape == "sphere":
+            c.create_text(w * 0.5, h * 0.5,
+                          text=f"Sphere Special-Effect Room\nFocus echo at 2R/c = {rb.focus_echo_ms:.1f} ms",
+                          fill="#FFCC33", font=theme.font("SMALL"), justify="center")
+            return
+        f_max = max(300.0, rb.schroeder_freq_hz * 1.2)
+        col_map = {"axial": "#FF5555", "tangential": "#FFCC33", "oblique": "#55CFFF"}
+        h_map = {"axial": 0.80, "tangential": 0.52, "oblique": 0.30}
+        for m in rb.modes:
+            x = (m.freq_hz / f_max) * (w - 16) + 8
+            top = h - 14 - (h - 24) * h_map.get(m.kind, 0.3)
+            c.create_line(x, h - 14, x, top, fill=col_map.get(m.kind, "#888888"), width=2 if m.kind == "axial" else 1)
+        xs = sm.clamp((rb.schroeder_freq_hz / f_max) * (w - 16) + 8, 8, w - 8)
+        c.create_line(xs, 8, xs, h - 14, fill="#00FF66", dash=(3, 2))
+        c.create_text(8, h - 6, anchor="w", text="0 Hz", fill="#8899AA", font=theme.font("SMALL"))
+        c.create_text(w - 8, h - 6, anchor="e", text=f"{f_max:.0f} Hz (f_S={rb.schroeder_freq_hz:.0f})",
+                      fill="#00FF66", font=theme.font("SMALL"))
 
 
     def _apply_room_entries(self):
@@ -915,14 +1093,18 @@ class Tab(BaseTab):
         )
 
     def _on_tree_select(self, _event=None):
-        if self._syncing_ui:
+        if self._syncing_ui or self._suppress_tree_select:
             return
         sel = self.spk_tree.selection()
         if not sel:
             return
-        self.selected_speaker_idx = int(sel[0])
+        new_idx = int(sel[0])
+        if new_idx == self.selected_speaker_idx and not self._selected_is_listener:
+            return
+        self.selected_speaker_idx = new_idx
         self._selected_is_listener = False
-        self.refresh_all()
+        # Only update selected-speaker inspector + viewport (no heavy diagnostics recompute!)
+        self.refresh_all(run_diagnostics=False)
 
     def _apply_preset(self):
         lbl = self.preset_var.get()
@@ -1316,7 +1498,8 @@ class Tab(BaseTab):
     # Tab Contract
     # ------------------------------------------------------------------ #
     def on_show(self):
-        self.refresh_all()
+        self._diag_shown = True
+        self.refresh_all(run_diagnostics=True)
 
     def on_tick(self):
         pass
@@ -1331,9 +1514,13 @@ class Tab(BaseTab):
     def _on_destroy_event(self, event):
         if str(event.widget) == str(self):
             theme.remove_scale_listener(self._on_scale)
+            if hasattr(self, "_diag_pipeline") and self._diag_pipeline is not None:
+                self._diag_pipeline.shutdown()
 
     def destroy(self):
         theme.remove_scale_listener(self._on_scale)
+        if hasattr(self, "_diag_pipeline") and self._diag_pipeline is not None:
+            self._diag_pipeline.shutdown()
         super().destroy()
 
     def _open_params_dialog(self):

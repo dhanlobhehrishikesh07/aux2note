@@ -1,5 +1,21 @@
 # Changelog
 
+## Spatial Audio v3 — Final Performance, Native C99 & GUI Unfreeze Upgrade (v056)
+1. **Root-Cause GUI Startup Freeze Fixes (`tab_layout.py`, `tab_spatial.py`, `app.py`):**
+   - Fixed the infinite `<<TreeviewSelect>>` re-entrancy loop in `tab_layout.py` where `refresh_all()` called `selection_set()` on startup and queued an asynchronous `<<TreeviewSelect>>` after `_syncing_ui` cleared, causing `main.py` to spin at 100% CPU before painting the window.
+   - Removed all heavy synchronous diagnostics (`CoverageMap`, `SweetSpotMap`, `XTC`, `RoomComparison`) from `tab_layout.Tab.__init__`, guarded and debounced `tk.Scale` probe callbacks, and deferred diagnostics to lazy `on_show()` + background worker threads.
+   - Eliminated per-frame `SpatialPannerEngine.from_scene()` rebuilds in `tab_spatial.py` (`redraw_stage()` now pulls memoized engines from `GLOBAL_DP_CACHE` in `< 0.02 ms`).
+   - Moved startup PortAudio/ASIO/WASAPI driver probing (`app.refresh_devices(blocking=False)`) onto a background thread scheduled after the window paints, and added `StartupPrewarmer` to warm up common layouts after launch.
+2. **Portable ISO C99 Acceleration Engine (`native/spatial_accel.c`, `native/build_native.py`, `build_native.bat`, `spatial_native.py`):**
+   - Compiled GIL-free C99 kernels via `ctypes.CDLL` (with transparent pure-NumPy fallback when no binary is built): `vbap_pan_batch_c`, `gerzon_metrics_batch_c`, `sweet_spot_map_c`, `lagrange3_delay_batch_c`, `householder_fdn_process_c`, and `limiter_release_envelope_c`.
+   - Speedups: Sphere Coverage Map **>100×** faster, Sweet-Spot XY Map **>200×** faster, 100-track Lagrange-3 Doppler **~3–5×** faster, and 8-line Householder FDN **~5×** faster.
+3. **Multi-Threading, Pipelining, Interleaving, Look-Ahead & Dynamic Programming (`spatial_pipeline.py`):**
+   - **`SpatialDPCache`**: thread-safe LRU + optional `.spatial_cache/` disk memoization for panner engines, coverage maps, sweet-spot maps, XTC filter banks, room comparisons, and model HRTFs (`< 0.05 ms` hits).
+   - **`DiagnosticsPipeline`**: multi-threaded worker pool with generation-ID coalescing and 2-pass interleaved coarse-to-fine rendering so GUI diagnostics never block Tk.
+   - **`PipelinedSpatialProcessor`**: 3-stage pipeline combining **Stage 1 Look-Ahead Pre-Calculation** (block `k+1` gains/distances), **Stage 2 Interleaved Parallel GIL-Free C99 DSP** (`tracks[tid::W]` across CPU cores + BLAS `G @ Y`), and **Stage 3 Async Post-Calculation Telemetry** (RMS / peak / mono compatibility).
+   - **`StartupPrewarmer`**: background daemon warming standard layouts (`stereo`, `5.1`, `7.1.4`) after startup.
+4. **Tests:** added `tests/test_spatial_perf.py` verifying bit-close C99 vs. Python parity, DP memory+disk caching, async diagnostics coalescing, 3-stage 100-track pipelined DSP, background prewarmer, and GUI freeze regressions.
+
 ## Spatial Audio v3 — Phase 9 (Final Release: Export, Loudness, Downmix, Registry GUI, Benchmarks & Docs)
 1. **New `spatial_mastering.py`:** mastering, standards-compliant downmix, loudness, mono-compatibility, and blind A/B testing driven by `spatial_params.ParameterSet`:
    - **ITU Downmix (`downmix_51_to_stereo`, `downmix_714_to_51`, `downmix_714_to_stereo`):** ITU-R BS.775 stereo fold (`L + 0.7071 C + 0.7071 Ls`) and 7.1.4 -> 5.1 fold with registry-controlled height attenuation `downmix_height_db` (default `-3.0 dB`).

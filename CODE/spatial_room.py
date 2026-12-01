@@ -37,7 +37,9 @@ from typing import Dict, List, Optional, Tuple
 import numpy as np
 from scipy.signal import lfilter
 
+import ctypes
 import spatial_math as sm
+import spatial_native as snat
 from spatial_params import ParameterSet
 from spatial_scene import DEFAULT_BANDS_HZ, ListenerSpec, RoomSpec, SurfaceSpec
 
@@ -650,9 +652,15 @@ class HouseholderFDN:
         self.delays = tuple(delays)
         self.min_delay = min(self.delays)
 
-        self._bufs = [np.zeros(d, dtype=np.float64) for d in self.delays]
+        self._bufs = [np.ascontiguousarray(np.zeros(d, dtype=np.float64)) for d in self.delays]
+        self._delays_i32 = np.ascontiguousarray(self.delays, dtype=np.int32)
+        self._idx_i32 = np.ascontiguousarray(np.zeros(self.N_LINES, dtype=np.int32))
+        self._buf_ptrs_c = (ctypes.POINTER(ctypes.c_double) * self.N_LINES)(
+            *[b.ctypes.data_as(ctypes.POINTER(ctypes.c_double)) for b in self._bufs]
+        )
         self._idx = [0] * self.N_LINES
-        self._lp_z = np.zeros(self.N_LINES, dtype=np.float64)
+        self._idx_i32.fill(0)
+        self._lp_z = np.ascontiguousarray(np.zeros(self.N_LINES, dtype=np.float64))
         self._g = np.zeros(self.N_LINES, dtype=np.float64)
         self._b = np.zeros(self.N_LINES, dtype=np.float64)
 
@@ -743,6 +751,14 @@ class HouseholderFDN:
             return z, z
 
         x_pd = self._apply_predelay(x_in)
+        if snat.HAS_NATIVE:
+            out_l_f = np.empty(n_samp, dtype=np.float32)
+            out_r_f = np.empty(n_samp, dtype=np.float32)
+            snat.householder_fdn_process(
+                x_pd, self._buf_ptrs_c, self._delays_i32, self._idx_i32,
+                self._lp_z, self._g, self._b, out_l_f, out_r_f,
+            )
+            return out_l_f, out_r_f
         out_l = np.zeros(n_samp, dtype=np.float64)
         out_r = np.zeros(n_samp, dtype=np.float64)
         n_lines = self.N_LINES

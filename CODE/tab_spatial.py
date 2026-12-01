@@ -1001,7 +1001,8 @@ class Tab(BaseTab):
             if hasattr(scene, "speakers") and hasattr(scene, "params"):
                 try:
                     import spatial_panner as _sp_pan
-                    _peng = _sp_pan.SpatialPannerEngine.from_scene(scene)
+                    import spatial_pipeline as _sp_pipe
+                    _peng = _sp_pipe.GLOBAL_DP_CACHE.get_panner_engine(scene.speakers, scene.listener, scene.params)
                     _ploc = scene.listener.world_to_listener((x, y, z))
                     _g = _peng.pan_direction(_ploc)
                     _gm = _sp_pan.compute_gerzon_vectors(_g, scene.speakers, scene.listener, _ploc)

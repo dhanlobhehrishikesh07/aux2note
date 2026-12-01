@@ -16,6 +16,7 @@ import numpy as np
 from scipy.signal import bilinear, lfilter, resample_poly
 
 import spatial_math as sm
+import spatial_native as snat
 from spatial_params import ParameterSet
 
 SQRT_HALF = math.sqrt(0.5)
@@ -114,17 +115,19 @@ class LookaheadTruePeakLimiter:
 
         g_raw = np.minimum(1.0, ceil_lin / np.maximum(dilated, 1e-12))
         rel_coeff = math.exp(-1.0 / max(1.0, self.release_ms * 1e-3 * self.sample_rate))
-        g_rel = g_raw.copy()
-        cur = 1.0
-        for i in range(n):
-            gr = float(g_raw[i])
-            if gr < cur:
-                cur = gr
-            else:
-                cur = gr + rel_coeff * (cur - gr)
-                if cur > gr:
+        g_rel = snat.limiter_release_envelope(g_raw, rel_coeff) if snat.HAS_NATIVE else None
+        if g_rel is None:
+            g_rel = g_raw.copy()
+            cur = 1.0
+            for i in range(n):
+                gr = float(g_raw[i])
+                if gr < cur:
                     cur = gr
-            g_rel[i] = cur
+                else:
+                    cur = gr + rel_coeff * (cur - gr)
+                    if cur > gr:
+                        cur = gr
+                g_rel[i] = cur
 
         if n_la >= 2 and n > n_la:
             k_att = min(n_la, n // 2)

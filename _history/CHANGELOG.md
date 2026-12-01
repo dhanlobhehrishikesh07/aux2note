@@ -1,5 +1,11 @@
 # Change log (reconstructed from saved folders)
 
+## M25a
+
+v056: fixes the frozen interface at startup and adds native C99 speed-up.
+
+[Details](versions/M25a.md)
+
 ## M24b
 
 Variant of M24: same code, with differences in documents or data
