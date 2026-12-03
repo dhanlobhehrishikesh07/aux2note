@@ -1,5 +1,11 @@
 # Change log (reconstructed from saved folders)
 
+## M25d
+
+Variant of M25: same code, with differences in documents or data
+
+[Details](versions/M25d.md)
+
 ## M25c
 
 Variant of M25: same code, with differences in documents or data
