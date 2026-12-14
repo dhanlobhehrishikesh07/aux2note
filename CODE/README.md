@@ -136,6 +136,7 @@ ui_theme.py  scroll_frame.py  timeline_view.py                theme, scrolling, 
 track.py  effects.py  fx_dialog.py  waveform_widget.py  project_io.py
 tests/                  automated tests          tools/   golden.py, dsp_bench.py, soak_test.py
 docs/QA_RESULTS.md      release checklist and results
+docs/DESK_QUAD_PLAN.md  plan for the 4-speaker desk setup (Altec front + Casio rear); presets/ holds the measurement template
 ```
 
 ## 8. Tests and soak test
@@ -179,3 +180,7 @@ python tools\soak_test.py --live --minutes 10 --block 128 --fx typical
 ## 10. Crackle Lab
 
 The app has a fifth tab, **Lab** (Ctrl+5), that records the exact sound card input and the block timing, then analyses clicks, dropouts, clipping, DC and hum. `run_crackle_matrix.bat --quick` repeats the test in several driver modes. Attach the resulting `analysis_pack.zip` (or `matrix_summary.md`) to a Claude chat. Nothing has run on a real sound card yet. Full guide: `docs/CRACKLE_LAB.md`.
+
+## 11. Desk Quad (planned)
+
+Four-speaker desk setup: Altec Lansing VS4121 as the front pair on the green jack and the Casio CTK-2500's built-in speakers as the rear pair through the blue jack set as an output. Plan only, not built yet. Read `docs/DESK_QUAD_PLAN.md`; measure with `docs/DESK_QUAD_MEASUREMENTS.md`; work board and start prompts in `docs/HANDOFF_desk_quad_plan.md`.
