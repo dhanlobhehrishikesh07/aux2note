@@ -974,6 +974,9 @@ class AudioEngine:
                     int(scene.params["xtc_fir_taps"]),
                     float(scene.params["speaker_span_deg"]),
                     float(scene.params["temperature_c"]),
+                    scene.params["xtc_mode"],
+                    float(scene.params["xtc_speaker_spacing_cm"]),
+                    float(scene.params["xtc_listen_distance_cm"]),
                     tuple((s.id, round(s.x, 3), round(s.y, 3), round(s.z, 3), s.enabled)
                           for s in getattr(scene, "speakers", ())),
                     (round(scene.listener.x, 3), round(scene.listener.y, 3), round(scene.listener.z, 3))

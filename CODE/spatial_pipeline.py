@@ -121,6 +121,9 @@ def _xtc_params_sig(sample_rate, speakers, listener, params):
         int(ps["xtc_fir_taps"]),
         round(float(ps["speaker_span_deg"]), 2),
         round(float(ps["temperature_c"]), 2),
+        str(ps["xtc_mode"]),
+        round(float(ps["xtc_speaker_spacing_cm"]), 1),
+        round(float(ps["xtc_listen_distance_cm"]), 1),
         _speakers_sig(speakers),
         _listener_sig(listener),
     )

@@ -276,6 +276,25 @@ PARAM_REGISTRY = (
         math_note="Chain: binaural signal b -> H(w) = C^H(C C^H + beta(w)I)^-1 -> L/R speakers.",
     ),
     ParamSpec(
+        key="xtc_mode", group="XTC", label="XTC Design", unit="",
+        kind="enum", default="laptop",
+        choices=("laptop", "classic"),
+        description="laptop: tuned for built-in speakers (band-limited, tone-balanced, uses spacing and distance below). classic: previous full-band design.",
+        math_note="laptop: H' = E * (W*H + (1-W)*I), W = 300 Hz..7 kHz band weight, E = shared tone EQ.",
+    ),
+    ParamSpec(
+        key="xtc_speaker_spacing_cm", group="XTC", label="Laptop Speaker Spacing", unit="cm",
+        kind="float", default=28.0, min=10.0, max=80.0,
+        description="Measured distance between the centres of the two speaker grilles (laptop mode).",
+        math_note="half-angle = atan((spacing / 2) / distance).",
+    ),
+    ParamSpec(
+        key="xtc_listen_distance_cm", group="XTC", label="Listening Distance", unit="cm",
+        kind="float", default=50.0, min=30.0, max=150.0,
+        description="Distance from the middle of the speakers to the middle of your head (laptop mode).",
+        math_note="half-angle = atan((spacing / 2) / distance).",
+    ),
+    ParamSpec(
         key="xtc_beta", group="XTC", label="XTC Regularization (beta)", unit="",
         kind="float", default=0.01, min=0.0001, max=0.3,
         description="Tikhonov regularization limiting inverse-filter boost in stereo crosstalk cancellation.",

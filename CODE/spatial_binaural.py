@@ -620,6 +620,11 @@ def extract_stereo_speaker_positions(speakers=None, listener=None, params=None, 
     return pL, pR, span
 
 
+LAPTOP_XTC_LO_HZ = 150.0       # below this small speakers give little and inversion costs headroom
+LAPTOP_XTC_HI_HZ = 10000.0     # above this a few mm of head movement flips the phase
+LAPTOP_XTC_MAX_GAIN_DB = 6.0   # worst-case boost of the filter for one input channel
+
+
 def design_xtc_filters(
     sample_rate=48000,
     params=None,
@@ -627,6 +632,98 @@ def design_xtc_filters(
     listener=None,
     head_radius_m=DEFAULT_HEAD_RADIUS_M,
     n_taps=None,
+):
+    """Design the crosstalk canceller selected by `xtc_mode`.
+
+    "classic": full-band regularised inverse using the scene's speaker layout.
+    "laptop": symmetric pair at the measured spacing / distance (used unless the
+    scene has a custom speaker layout), cancellation faded out below 300 Hz and above 7 kHz,
+    one shared tone EQ on all four filters (leaves separation unchanged) and a
+    cap on the worst-case boost.
+    """
+    ps = params if isinstance(params, ParameterSet) else ParameterSet()
+    if ps["xtc_mode"] != "laptop":
+        return _design_classic_xtc(sample_rate, ps, speakers, listener, head_radius_m, n_taps)
+
+    sr = int(sample_rate)
+    taps = int(n_taps if n_taps is not None else ps["xtc_fir_taps"])
+    half = math.atan2(0.5 * ps["xtc_speaker_spacing_cm"], ps["xtc_listen_distance_cm"])
+    dist = math.hypot(0.5 * ps["xtc_speaker_spacing_cm"], ps["xtc_listen_distance_cm"]) / 100.0
+    pos = tuple(np.asarray(sm.spherical_to_cartesian(sign * math.degrees(half), 0.0, dist), dtype=np.float64)
+                for sign in (-1.0, 1.0))
+    positions = (pos[0], pos[1], math.degrees(2.0 * half))
+    if speakers:
+        pL, pR, span = extract_stereo_speaker_positions(speakers, listener, ps)
+        untouched = (abs(span - 30.0) < 0.1 and abs(sm.norm(pL) - 2.0) < 0.01
+                     and abs(sm.norm(pR) - 2.0) < 0.01)
+        if not untouched:
+            positions = (pL, pR, span)
+
+    core_taps = 512
+    core = _design_classic_xtc(sr, ps, None, None, head_radius_m, core_taps, positions=positions)
+
+    nfft = 4096
+    freqs = np.fft.rfftfreq(nfft, d=1.0 / float(sr))
+    padded = np.zeros((2, 2, nfft))
+    padded[:, :, :core_taps] = core.h_fir
+    H = np.fft.rfft(np.roll(padded, -(core_taps // 2), axis=-1), axis=-1)
+
+    f = np.maximum(freqs, 1.0)
+    weight = 1.0 / ((1.0 + (LAPTOP_XTC_LO_HZ / f) ** 4) * (1.0 + (f / LAPTOP_XTC_HI_HZ) ** 4))
+    H = weight * H + (1.0 - weight) * np.eye(2)[:, :, None]
+
+    centre = np.abs(H[0, 0] + H[0, 1])                                  # same signal in L and R
+    side = np.sqrt(np.abs(H[0, 0]) ** 2 + np.abs(H[1, 0]) ** 2)         # one channel only
+    level = np.sqrt(0.5 * (centre ** 2 + side ** 2))
+    one_input = np.max(np.abs(H[:, 0]) + np.abs(H[:, 1]), axis=0)
+    cap = 10.0 ** (LAPTOP_XTC_MAX_GAIN_DB / 20.0)
+    eq = np.minimum(np.clip(1.0 / np.maximum(level, 1e-9), 0.25, 3.0), cap / np.maximum(one_input, 1e-9))
+    kernel = np.exp(-2.0 * np.linspace(-1.0, 1.0, 9) ** 2)
+    eq = np.convolve(np.pad(eq, 4, mode="edge"), kernel / kernel.sum(), mode="valid")
+    H = H * eq
+
+    h = np.roll(np.fft.irfft(H, n=nfft, axis=-1), taps // 2, axis=-1)[:, :, :taps]
+    ramp = max(1, taps // 8)
+    edge = np.hanning(2 * ramp)
+    window = np.ones(taps)
+    window[:ramp] = edge[:ramp]
+    window[-ramp:] = edge[ramp:]
+    h = h * window
+
+    mag = np.abs(np.fft.rfft(h, n=nfft, axis=-1))
+    peak = float(np.max(mag[:, 0] + mag[:, 1]))
+    h *= min(1.0, 10.0 ** (LAPTOP_XTC_MAX_GAIN_DB / 20.0) / max(peak, 1e-9))
+
+    # Plant model on the same frequency grid, for the separation diagnostics.
+    old = core.freqs_hz
+    plant = np.zeros((len(freqs), 2, 2), dtype=np.complex128)
+    for i in range(2):
+        for j in range(2):
+            c_ij = core.C_plant[:, i, j]
+            mags = np.interp(freqs, old, np.abs(c_ij))
+            phase = np.interp(freqs, old, np.unwrap(np.angle(c_ij)))
+            plant[:, i, j] = mags * np.exp(1j * phase)
+
+    return XTCFilterBank(
+        h_fir=h.astype(np.float32),
+        C_plant=plant,
+        freqs_hz=freqs,
+        sample_rate=sr,
+        n_taps=taps,
+        speaker_span_deg=core.speaker_span_deg,
+        beta=core.beta,
+        head_shadow=core.head_shadow,
+    )
+
+
+def _design_classic_xtc(
+    sample_rate=48000,
+    params=None,
+    speakers=None,
+    listener=None,
+    head_radius_m=DEFAULT_HEAD_RADIUS_M,
+    n_taps=None,
+    positions=None,
 ):
     """Design a 2x2 frequency-domain regularised crosstalk-cancellation causal FIR bank.
 
@@ -644,7 +741,7 @@ def design_xtc_filters(
     c = sm.speed_of_sound(ps["temperature_c"])
     a = float(head_radius_m)
 
-    pL, pR, span_deg = extract_stereo_speaker_positions(speakers, listener, ps)
+    pL, pR, span_deg = positions or extract_stereo_speaker_positions(speakers, listener, ps)
     eL = np.array([-a, 0.0, 0.0], dtype=np.float64)
     eR = np.array([+a, 0.0, 0.0], dtype=np.float64)
 

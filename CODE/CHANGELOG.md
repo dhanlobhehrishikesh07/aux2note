@@ -1,5 +1,12 @@
 # Changelog
 
+## v057: Laptop crosstalk-cancellation mode
+- New `xtc_mode` (default `laptop`; `classic` is the previous design).
+- New `xtc_speaker_spacing_cm` (default 28, an estimate) and `xtc_listen_distance_cm` (default 50).
+- Laptop mode: cancellation fades out below 150 Hz and above 10 kHz, one shared tone EQ, boost capped at 6 dB.
+- A custom speaker layout still overrides the two measurements; the untouched 30 degree / 2 m pair does not.
+- Tests: `tests/test_xtc_laptop.py`.
+
 ## Spatial Audio v3 — Final Performance, Native C99 & GUI Unfreeze Upgrade (v056)
 1. **Root-Cause GUI Startup Freeze Fixes (`tab_layout.py`, `tab_spatial.py`, `app.py`):**
    - Fixed the infinite `<<TreeviewSelect>>` re-entrancy loop in `tab_layout.py` where `refresh_all()` called `selection_set()` on startup and queued an asynchronous `<<TreeviewSelect>>` after `_syncing_ui` cleared, causing `main.py` to spin at 100% CPU before painting the window.

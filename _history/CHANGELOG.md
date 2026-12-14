@@ -1,5 +1,11 @@
 # Change log (reconstructed from saved folders)
 
+## M26a
+
+v057: laptop crosstalk-cancellation mode. Also records the plan for Desk Quad.
+
+[Details](versions/M26a.md)
+
 ## M25e
 
 Variant of M25: same code, with differences in documents or data
