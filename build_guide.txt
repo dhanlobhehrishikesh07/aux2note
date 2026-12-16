@@ -1,0 +1,25 @@
+SPEAKER BOX - BUILD GUIDE
+Size: 120 W x 220 H x 100 D mm, wall 4 mm
+Front holes: LED 5, tweeter 40, woofer 72 (3 inch), bass port 30 mm (tube 65 mm long)
+Back holes (top to bottom): volume 7, bass 7, switch 20, DC jack 8, aux 6 mm
+
+PARTS
+3 inch woofer, tweeter, mono amplifier board (12 V) with volume and bass control,
+12 V DC adapter and jack, power switch, 5 mm LED, resistors 1 k x 3,
+aux socket, 4.7 uF non-polar capacitor (8 ohm tweeter), wires, silicone, polyfill
+
+WIRING
+1. DC jack + > switch > amp +. DC jack - > amp -.
+2. After switch: 1 k resistor > LED long leg. LED short leg > -.
+3. Aux L and R > one 1 k resistor each > join > amp input. Aux ground > amp ground.
+4. Amp speaker + and - > woofer.
+5. Speaker + > capacitor > tweeter +. Tweeter - > speaker -.
+
+ASSEMBLY
+Print speaker_body.stl and speaker_back.stl (4 perimeters, 20-30% infill).
+Fit and test the parts before sealing the back with silicone.
+
+CHECK FIRST
+Hole sizes against your real parts, amp voltage and pin labels, minimum speaker ohms.
+Do not ground either speaker wire unless the amp manual allows it.
+The viewer's parts are simplified placeholders. Box tuning is an estimate.
