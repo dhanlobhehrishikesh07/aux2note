@@ -1,5 +1,11 @@
 # Change log (reconstructed from saved folders)
 
+## Q01
+
+Quad 4.0 tab: presets, placement guide, speaker test
+
+[Details](versions/Q01.md)
+
 ## M26d
 
 Variant of M26: same code, with differences in documents or data

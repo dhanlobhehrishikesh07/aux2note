@@ -185,8 +185,8 @@ class LabTabTests(unittest.TestCase):
     def test_lab_is_the_fifth_tab_and_ctrl5_shows_it(self):
         import tabs
         self.assertEqual(tabs.TAB_NAMES[4], "lab")
-        self.assertEqual(len(tabs.TAB_NAMES), 7)
-        self.assertEqual(len(self.app.notebook.tabs()), 7)
+        self.assertEqual(len(tabs.TAB_NAMES), 8)
+        self.assertEqual(len(self.app.notebook.tabs()), 8)
         self.assertEqual(type(self.tab).__module__, "tab_lab")
         self.app.select_tab("lab")
         self._settle()

@@ -1,10 +1,5 @@
 # Changelog
 
-## Planned: v058 Desk Quad (NOT BUILT YET)
-- Plan only: four-speaker desk layout (Altec VS4121 front pair + Casio CTK-2500 rear pair), 4-channel live output, test tones and a phone-based delay probe.
-- Full plan `docs/DESK_QUAD_PLAN.md`, work board and start prompts `docs/HANDOFF_desk_quad_plan.md`, measurement sheet `docs/DESK_QUAD_MEASUREMENTS.md`, template `presets/desk_quad_measurements.template.json`.
-- Phases: A geometry and presets, B speaker test generator, C 4-channel stream, D live quad renderer, E calibration tool, F docs and release.
-
 ## v057: Laptop crosstalk-cancellation mode
 - New `xtc_mode` (default `laptop`; `classic` is the previous design).
 - New `xtc_speaker_spacing_cm` (default 28, an estimate) and `xtc_listen_distance_cm` (default 50).

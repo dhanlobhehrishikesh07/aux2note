@@ -26,7 +26,7 @@ import ui_theme as theme
 from scroll_frame import ScrollableFrame, bind_wheel
 from waveform_widget import TimelineView, TimelineRuler, TrackStrip, CONTROL_COL_WIDTH
 
-TAB_NAMES = ("tracks", "mixer", "audio", "debug", "lab", "spatial", "layout")
+TAB_NAMES = ("tracks", "mixer", "audio", "debug", "lab", "spatial", "layout", "quad")
 TIMELINE_WIDTH_PX = 3000
 
 
@@ -334,7 +334,7 @@ class LayoutTab(BaseTab):
         ttk.Label(self, text="Layout editor tab not available.").grid(row=0, column=0, padx=16, pady=16)
 
 
-_DEFAULTS = {"tracks": TracksTab, "mixer": MixerTab, "audio": AudioTab, "debug": DebugTab,
+_DEFAULTS = {"quad": BaseTab, "tracks": TracksTab, "mixer": MixerTab, "audio": AudioTab, "debug": DebugTab,
              "lab": LabTab, "spatial": SpatialTab, "layout": LayoutTab}
 
 

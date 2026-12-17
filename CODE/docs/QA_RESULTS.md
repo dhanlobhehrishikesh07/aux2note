@@ -88,13 +88,6 @@ Tick when done. Write what you saw if it differs.
 | M31 | `run_crackle_matrix.bat --dry-run` | Prints the plan and total time; opens no sound device | PASS 2026-11-12 | 16 configurations x 5 scenarios, about 31 min; also --help OK |
 | M32 | `run_crackle_matrix.bat --quick` (follow the cable prompts) | Finishes; `matrix_summary.md` and `.csv` written; no run is `run_failed` | PARTIAL 2026-11-12 | quick runs of S1 and S3 only (separate commands); both finished and wrote matrix_summary.md/.csv; WASAPI failed with -9997 in S1, ok in S3; S2, S4, S5 not run |
 | M33 | Attach `analysis_pack.zip` and `matrix_summary.md` to a Claude chat | Claude can read the verdict and the table | PASS 2026-11-12 | attached packs and matrix summaries were read (T024) |
-| M34 | Desk Quad: Windows Configure Speakers > Quadraphonic > Test each speaker | Front left / right = Altec, rear left / right = the two Casio speakers | | |
-| M35 | Desk Quad: Casio auto power off cancelled, 40 minutes of rear noise | Rear pair still playing | | |
-| M36 | Desk Quad: speaker test T1 (identify) | Beep counts 1/2/3/4 come from FL / FR / RR / RL; if the Casio pair is swapped, set casio_orientation | | |
-| M37 | Desk Quad: speaker test T4 (level match) with a phone SPL app | All four speakers within +-1 dB at the head position | | |
-| M38 | Desk Quad: speaker test T5 + `tools/speaker_probe.py` | One click point at the head; measured delays within 0.3 ms of the layout | | |
-| M39 | Desk Quad: speaker tests T7 (circle) and T8 (bass fold) | Smooth circle (note where the sides are weak); 60 Hz to RL heard from the Altec sub | | |
-| M40 | Desk Quad: 4-channel output in WASAPI shared and exclusive | Opens 4 channels, or falls back to 2 with a log line saying why | | |
 
 ## 5. Pass criteria for 2.0
 
