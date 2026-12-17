@@ -1,0 +1,16 @@
+[
+  "tests/test_quad40_phase1.py::test_channel_choice",
+  "tests/test_quad40_phase1.py::test_front_matches_stereo_and_rear_is_silent",
+  "tests/test_quad40_phase1.py::test_open_falls_back_to_stereo_with_log",
+  "tests/test_quad40_phase1.py::test_open_four_channels",
+  "tests/test_quad40_phase1.py::test_stereo_ladder_unchanged_and_quad_falls_back_last",
+  "tests/test_quad40_phase2.py::test_each_speaker_angle_drives_its_channel_most",
+  "tests/test_quad40_phase2.py::test_lookahead_off_in_quad_and_51_tracks_play_all_channels",
+  "tests/test_quad40_phase2.py::test_moving_source_has_no_jumps",
+  "tests/test_quad40_phase2.py::test_non_3d_track_and_monitor_stay_front",
+  "tests/test_quad40_phase2.py::test_rear_is_audible_and_front_front_is_not_rear",
+  "tests/test_quad40_phase2.py::test_speakers_found_by_id_not_list_order",
+  "tests/test_quad40_phase2.py::test_stereo_stream_unchanged_and_quad_front_matches_front_only_path",
+  "tests/test_spatial_3d.py::HighTrackCountAndMultithreadTests::test_122_instruments_direct_blas_and_lookahead_mt",
+  "tests/test_spatial_3d.py::SpatialEngineAndDspTests::test_live_3d_orbit_moves_energy_left_to_right_in_all_listening_modes"
+]

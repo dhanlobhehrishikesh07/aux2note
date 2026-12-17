@@ -21,6 +21,7 @@ from settings_store import default_device_ids
 from telemetry import Telemetry, short_mode
 import latency_core
 from split_stream import SplitStream
+from quad_live import QuadRouter
 from debug_log import TestSignal
 from spatial_audio import SpatialPanner, SpatialRoomFX, DelayBankSpatialMixer
 from spatial_scene import SpatialSceneV2 as SpatialScene
@@ -67,6 +68,8 @@ class AudioEngine:
         self._xtc_sig = None
         self._batch_src = None
         self._batch_cap = (0, 0)
+        self._quad = QuadRouter()      # Quad 4.0: live 3D onto FL, FR, RL, RR
+        self._quad_bus = None
         # Multi-threaded DAW-style lookahead prefetcher for 12..200+ tracks
         self.lookahead_enabled = True
         self.lookahead_threshold = 12
@@ -596,6 +599,7 @@ class AudioEngine:
             self._room_l = np.zeros(frames, dtype=np.float32)
             self._room_r = np.zeros(frames, dtype=np.float32)
             self._in_buf = np.zeros(frames, dtype=np.float32)
+            self._quad_bus = np.zeros((frames, 4), dtype=np.float32)
             self._scratch_frames = frames
 
     def _callback(self, indata, outdata, frames, time_info, status):
@@ -664,8 +668,16 @@ class AudioEngine:
 
         # 1) Mix every already-existing, non-recording track first, so the
         #    "outline" loopback below can capture what's already playing.
+        # Quad 4.0: 4 output channels + quad layout -> 3D tracks pan onto FL/FR/RL/RR.
+        # (Lookahead renders stereo only, so it stays off until Phase 3.)
+        quad = (outdata.shape[1] >= 4 and self.spatial_scene.enabled
+                and self._quad.sync(self.spatial_scene))
+        bus = self._quad_bus if quad else None
+        if quad:
+            bus.fill(0.0)
         use_lookahead = (
-            self.is_active
+            not quad
+            and self.is_active
             and self.lookahead_enabled
             and not stopped
             and self.is_playing
@@ -678,12 +690,17 @@ class AudioEngine:
         else:
             self._mix_tracks_direct(
                 tracks, armed_recording, any_solo, pos, frames, pg, stopped,
-                mix_l, mix_r, room_l, room_r,
+                mix_l, mix_r, room_l, room_r, quad_bus=bus,
             )
 
         # 2) "Outline" loopback: what's already playing gets folded into
         #    the material captured by any armed/recording track.
-        existing_mono = (mix_l + mix_r) * 0.5 if self.record_with_output_enabled else None
+        if not self.record_with_output_enabled:
+            existing_mono = None
+        elif quad:
+            existing_mono = (mix_l + mix_r + bus[:, 2] + bus[:, 3]) * 0.5   # what is heard, mono
+        else:
+            existing_mono = (mix_l + mix_r) * 0.5
 
         for t in armed_recording:
             capture = input_signal
@@ -730,7 +747,12 @@ class AudioEngine:
         outdata[:, 0] = out_l
         if outdata.shape[1] > 1:
             outdata[:, 1] = out_r
-        outdata[:, 2:].fill(0.0)         # quad: rear stays silent until Phase 2
+        if quad:                         # rear pair: 3D tracks only (master FX/swap/delay: Phase 4)
+            outdata[:, 2] = soft_limit(bus[:, 2] * mg)
+            outdata[:, 3] = soft_limit(bus[:, 3] * mg)
+            outdata[:, 4:].fill(0.0)
+        else:
+            outdata[:, 2:].fill(0.0)
 
         # Only counts numbers here; the GUI thread turns them into log lines.
         self.telemetry.record(t_start, time.perf_counter(), frames,
@@ -765,7 +787,7 @@ class AudioEngine:
 
     def _mix_tracks_direct(self, tracks, armed_recording, any_solo, pos, frames, pg, stopped,
                            mix_l, mix_r, room_l, room_r,
-                           spatial_bank=None, spatial_room=None, batch_src=None):
+                           spatial_bank=None, spatial_room=None, batch_src=None, quad_bus=None):
         """High-speed track mixer using zero-allocation reads + batched BLAS
         DelayBankSpatialMixer for all 3D tracks."""
         if stopped:
@@ -790,6 +812,7 @@ class AudioEngine:
                 self._xtc_proc.reset()
             if self._sofa_conv is not None:
                 self._sofa_conv.reset()
+            self._quad.reset()
             return
 
         scene = self.spatial_scene
@@ -830,6 +853,7 @@ class AudioEngine:
         gain_list = []
         rm_list = []
         sp_list = []
+        tk_list = []
 
         for t in tracks:
             if t in armed_recording:
@@ -911,6 +935,7 @@ class AudioEngine:
                 gain_list.append(g_scalar)
                 rm_list.append(rm_send_eff)
                 sp_list.append(sp.spread)
+                tk_list.append(id(t))
                 k3d += 1
             else:
                 lg, rg = _track_gains(t, active, frames, self.sample_rate, pg)
@@ -951,7 +976,15 @@ class AudioEngine:
                 and sofa_ds is not None
                 and lmode in ("headphones", "laptop")
             )
-            if use_sofa:
+            if quad_bus is not None:
+                # Quad 4.0: VBAP gains per source onto FL/FR/RL/RR. FL/FR join the
+                # normal front mix below; rear stays in the bus. Room send is mono.
+                self._quad.render(tk_list, src_mat, az_list, el_list, dist_list, gain_list, quad_bus)
+                tl, tr = quad_bus[:, 0], quad_bus[:, 1]
+                rl = np.asarray(rm_list, dtype=np.float32) * np.asarray(gain_list, dtype=np.float32)
+                rl = (rl @ src_mat[:k3d]).astype(np.float32)
+                rr = rl
+            elif use_sofa:
                 if (self._sofa_conv is None
                         or self._sofa_conv.n_sources < k3d
                         or self._sofa_conv.block_size != frames

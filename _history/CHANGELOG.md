@@ -1,5 +1,11 @@
 # Change log (reconstructed from saved folders)
 
+## Q03
+
+Phase 2: live 3D panning on four speakers
+
+[Details](versions/Q03.md)
+
 ## Q02
 
 Phase 1: four-channel output support

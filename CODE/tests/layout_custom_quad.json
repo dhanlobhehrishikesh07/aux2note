@@ -1,0 +1,103 @@
+{
+  "layout_version": 1,
+  "layout_preset": "custom",
+  "listener": {
+    "x": 0.0,
+    "y": 0.0,
+    "z": 0.0,
+    "orientation_quaternion": [
+      1.0,
+      0.0,
+      0.0,
+      0.0
+    ],
+    "orientation": [
+      1.0,
+      0.0,
+      0.0,
+      0.0
+    ]
+  },
+  "speakers": [
+    {
+      "id": "FL",
+      "x": -0.6,
+      "y": 1.04,
+      "z": 0.0,
+      "aim_vector": [
+        0.49972,
+        -0.86619,
+        0.0
+      ],
+      "delay_ms": 0.0,
+      "gain_db": 1.588,
+      "eq": [],
+      "polarity": 1,
+      "enabled": true,
+      "small": false,
+      "eq_fir": []
+    },
+    {
+      "id": "FR",
+      "x": 0.6,
+      "y": 1.04,
+      "z": 0.0,
+      "aim_vector": [
+        -0.49972,
+        -0.86619,
+        0.0
+      ],
+      "delay_ms": 0.0,
+      "gain_db": 1.588,
+      "eq": [],
+      "polarity": 1,
+      "enabled": true,
+      "small": false,
+      "eq_fir": []
+    },
+    {
+      "id": "RL",
+      "x": -0.375,
+      "y": -0.75,
+      "z": 0.0,
+      "aim_vector": [
+        0.44721,
+        0.89443,
+        0.0
+      ],
+      "delay_ms": 1.0545,
+      "gain_db": -1.53,
+      "eq": [],
+      "polarity": 1,
+      "enabled": true,
+      "small": false,
+      "eq_fir": []
+    },
+    {
+      "id": "RR",
+      "x": 0.375,
+      "y": -0.75,
+      "z": 0.0,
+      "aim_vector": [
+        -0.44721,
+        0.89443,
+        0.0
+      ],
+      "delay_ms": 1.0545,
+      "gain_db": -1.53,
+      "eq": [],
+      "polarity": 1,
+      "enabled": true,
+      "small": false,
+      "eq_fir": []
+    }
+  ],
+  "params": {
+    "output_mode": "multi_speakers",
+    "temperature_c": 20.0,
+    "ref_distance_m": 1.0,
+    "min_distance_m": 0.25,
+    "distance_law_exp": 1.0,
+    "speaker_span_deg": 30.0
+  }
+}
