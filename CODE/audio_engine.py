@@ -16,7 +16,7 @@ import sounddevice as sd
 from dataclasses import replace
 
 from effects import EffectsChain, InputCleanup, ParamSmoother, soft_limit
-from stream_config import StreamConfig, build_ladder, check_same_hostapi
+from stream_config import StreamConfig, build_ladder, check_same_hostapi, wanted_channels_out
 from settings_store import default_device_ids
 from telemetry import Telemetry, short_mode
 import latency_core
@@ -164,6 +164,16 @@ class AudioEngine:
             })
         return rows, None
 
+    def quad_channels_out(self, out_device):
+        """(channels_out, reason) for the current layout and this output device."""
+        try:
+            max_out = int(sd.query_devices()[out_device]["max_output_channels"])
+        except Exception as e:
+            self._log(f"[AUDIO] Could not read the output channel count ({e})", "WARN")
+            max_out = 0
+        self.out_max_channels = max_out
+        return wanted_channels_out(self.spatial_scene, max_out)
+
     # ---- Stream opening (Phase 1: exclusive mode + fallback ladder) ---- #
     def _build_stream_kwargs(self, cfg):
         """The ONE place that decides the sounddevice.Stream arguments.
@@ -266,6 +276,12 @@ class AudioEngine:
             self.active_config = step
             self.mode_name = step.mode_label()
             self.is_active = True
+            if step.channels_out < cfg.channels_out:
+                self._log(f"[AUDIO] {cfg.channels_out}-channel output could not be opened "
+                          f"({last_error}). FALLING BACK TO STEREO: rear speakers stay silent.",
+                          "WARN")
+            self._log(f"[AUDIO] Output channels opened: {step.channels_out} "
+                      f"(device {step.out_device})", "SYS")
             self.telemetry.reset()
             self._log(f"[AUDIO] Trying {label} ... OK", "SUCCESS")
             self._log(f"[AUDIO] Running: {self.mode_name}", "SUCCESS")
@@ -598,12 +614,14 @@ class AudioEngine:
         cal = self._calib
         if cal is not None:          # calibration run: chirps only, no mix
             cal.process(indata, outdata, frames)
+            outdata[:, 2:].fill(0.0)     # front pair only, as in stereo
             self.telemetry.record(t_start, time.perf_counter(), frames,
                                   self.sample_rate, status)
             return
         ts = self._test
         if ts is not None:           # F12 test signal: tone/noise only, no mix
             pk = ts.process(outdata, frames)
+            outdata[:, 2:].fill(0.0)
             self.peak_l = self.peak_r = pk
             self.input_peak = float(np.max(np.abs(indata[:, 0]))) if indata.shape[1] > 0 and frames else 0.0
             self.telemetry.record(t_start, time.perf_counter(), frames,
@@ -712,6 +730,7 @@ class AudioEngine:
         outdata[:, 0] = out_l
         if outdata.shape[1] > 1:
             outdata[:, 1] = out_r
+        outdata[:, 2:].fill(0.0)         # quad: rear stays silent until Phase 2
 
         # Only counts numbers here; the GUI thread turns them into log lines.
         self.telemetry.record(t_start, time.perf_counter(), frames,

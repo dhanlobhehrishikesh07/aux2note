@@ -1,5 +1,11 @@
 # Change log (reconstructed from saved folders)
 
+## Q02
+
+Phase 1: four-channel output support
+
+[Details](versions/Q02.md)
+
 ## Q01
 
 Quad 4.0 tab: presets, placement guide, speaker test

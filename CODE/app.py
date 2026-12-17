@@ -19,6 +19,7 @@ Keyboard shortcuts (ignored while typing in a text field; work on every tab):
 """
 
 import os
+from dataclasses import replace
 import threading
 import tkinter as tk
 from tkinter import ttk, filedialog, messagebox
@@ -26,6 +27,7 @@ from tkinter import ttk, filedialog, messagebox
 from audio_engine import AudioEngine
 from audio_settings_panel import AudioSettingsPanel
 import settings_store
+from stream_config import wanted_channels_out
 from telemetry import format_status, rtt_text, short_mode, load_color, WARN_LOAD
 import latency_core
 from track import Track
@@ -680,7 +682,15 @@ class LiveLooperApp:
             if cfg.in_device is None or cfg.out_device is None:
                 self.log("Select both an input and output device first.", "ERROR")
                 return
-            self.engine.open_stream(cfg.in_device, cfg.out_device, cfg)
+            channels, reason = self.engine.quad_channels_out(cfg.out_device)
+            if reason:
+                self.log(f"[AUDIO] Quad output not used, opening stereo: {reason}.", "WARN")
+            elif channels == 4:
+                self.log(f"[AUDIO] Quad layout: asking for 4 outputs (device {cfg.out_device} "
+                         f"has {self.engine.out_max_channels}).", "SYS")
+            self._mounted_channels = self._noted_channels = channels
+            self.engine.open_stream(cfg.in_device, cfg.out_device,
+                                    replace(cfg, channels_out=channels))
             self._last_xruns = self._last_overruns = 0
             self.audio_panel.set_mounted(True)
             self._restore_calibration()
@@ -975,7 +985,22 @@ class LiveLooperApp:
         else:
             self._draw_meter(self.in_meter, 0.0)
             self._draw_meter(self.out_meter, 0.0)
+        self._check_output_channels()
         self._after("telemetry", 150, self.update_telemetry)
+
+    def _check_output_channels(self):
+        """Output Mode, layout or project changed while mounted: say so once."""
+        if not self.engine.is_active:
+            return
+        channels, _ = wanted_channels_out(self.engine.spatial_scene,
+                                          self.engine.out_max_channels)
+        if channels == self._noted_channels:
+            return
+        self._noted_channels = channels
+        if channels != self._mounted_channels:
+            self.log(f"[AUDIO] The speaker setup now needs {channels} output channels, but the "
+                     f"engine was mounted for {self._mounted_channels}. UNMOUNT, then MOUNT "
+                     "to apply it.", "WARN")
 
     def _log_new_dropouts(self, tel):
         """One log line per tick at most (never from the audio thread)."""

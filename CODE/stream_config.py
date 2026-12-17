@@ -21,6 +21,26 @@ DEFAULT_RATE = 48000
 DEFAULT_BLOCK = 64
 SUPPORTED_RATES = (44100, 48000)
 WASAPI_NAME = "Windows WASAPI"
+QUAD_IDS = ("FL", "FR", "RL", "RR")
+
+
+def wanted_channels_out(scene, max_outputs):
+    """(channels, reason). 4 only for a multi_speakers layout with exactly the
+    enabled speakers FL, FR, RL, RR on a device with 4+ outputs, else 2.
+    `reason` says why a multi_speakers setup stays stereo (otherwise None)."""
+    try:
+        if str(scene.params["output_mode"]) != "multi_speakers":
+            return 2, None
+        ids = sorted(str(s.id) for s in scene.speakers if s.enabled)
+    except Exception as e:
+        return 2, f"could not read the speaker layout ({e})"
+    if ids != sorted(QUAD_IDS):
+        return 2, ("the layout needs exactly the enabled speakers FL, FR, RL, RR "
+                   f"(found: {', '.join(ids) or 'none'})")
+    if max_outputs < 4:
+        return 2, (f"the output device has {max_outputs} output(s), 4 are needed "
+                   "(set Windows to Quadraphonic)")
+    return 4, None
 
 
 @dataclass(frozen=True)
@@ -47,7 +67,8 @@ class StreamConfig:
         mode = "exclusive" if self.exclusive else "shared"
         if self.exclusive and self.split:
             mode += "-split"
-        return f"{mode} {self.sample_rate}/{self.block_size}"
+        channels = f" {self.channels_out}ch" if self.channels_out != 2 else ""
+        return f"{mode} {self.sample_rate}/{self.block_size}{channels}"
 
 
 def other_rate(rate: int) -> int:
@@ -67,6 +88,10 @@ def build_ladder(cfg: StreamConfig, tracks_exist: bool,
         steps.append(replace(cfg, exclusive=False, split=False, sample_rate=shared_rate))
     else:
         steps.append(cfg)
+
+    # More than 2 outputs: after every such step has failed, try them all in stereo.
+    if cfg.channels_out > 2:
+        steps += [replace(s, channels_out=2) for s in steps]
 
     unique: List[StreamConfig] = []
     for s in steps:
