@@ -1,5 +1,11 @@
 # Change log (reconstructed from saved folders)
 
+## Q04a
+
+Phase 3: quad with the background lookahead renderer
+
+[Details](versions/Q04a.md)
+
 ## Q03
 
 Phase 2: live 3D panning on four speakers

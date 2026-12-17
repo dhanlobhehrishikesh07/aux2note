@@ -1,5 +1,10 @@
 # Changelog
 
+## Quad 4.0 Phase 3
+
+- Lookahead mixer renders FL, FR, RL, RR in quad mode (12+ tracks); layout edits invalidate it.
+- New tests: tests/test_quad40_phase3.py.
+
 ## v057: Laptop crosstalk-cancellation mode
 - New `xtc_mode` (default `laptop`; `classic` is the previous design).
 - New `xtc_speaker_spacing_cm` (default 28, an estimate) and `xtc_listen_distance_cm` (default 50).

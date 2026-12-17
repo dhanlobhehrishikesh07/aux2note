@@ -70,6 +70,8 @@ class AudioEngine:
         self._batch_cap = (0, 0)
         self._quad = QuadRouter()      # Quad 4.0: live 3D onto FL, FR, RL, RR
         self._quad_bus = None
+        self._quad_active = False      # set by the callback, read by the lookahead worker
+        self._quad_key = None          # layout the lookahead ring was rendered for
         # Multi-threaded DAW-style lookahead prefetcher for 12..200+ tracks
         self.lookahead_enabled = True
         self.lookahead_threshold = 12
@@ -669,24 +671,29 @@ class AudioEngine:
         # 1) Mix every already-existing, non-recording track first, so the
         #    "outline" loopback below can capture what's already playing.
         # Quad 4.0: 4 output channels + quad layout -> 3D tracks pan onto FL/FR/RL/RR.
-        # (Lookahead renders stereo only, so it stays off until Phase 3.)
         quad = (outdata.shape[1] >= 4 and self.spatial_scene.enabled
                 and self._quad.sync(self.spatial_scene))
         bus = self._quad_bus if quad else None
+        key = self._quad._key if quad else None
+        if quad != self._quad_active or key is not self._quad_key:
+            self._quad_active, self._quad_key = quad, key
+            self._lookahead.invalidate()       # quad on/off or layout edit
         if quad:
             bus.fill(0.0)
         use_lookahead = (
-            not quad
-            and self.is_active
+            self.is_active
             and self.lookahead_enabled
             and not stopped
             and self.is_playing
             and len(tracks) >= self.lookahead_threshold
         )
-        if use_lookahead and self._lookahead.read_block(pos, frames, mix_l, mix_r):
+        if use_lookahead and self._lookahead.read_block(pos, frames, mix_l, mix_r, bus):
             if not (_scalar_float(pg) and pg == 1.0):
                 mix_l *= pg
                 mix_r *= pg
+                if quad:
+                    bus[:, 2] *= pg
+                    bus[:, 3] *= pg
         else:
             self._mix_tracks_direct(
                 tracks, armed_recording, any_solo, pos, frames, pg, stopped,
@@ -787,7 +794,8 @@ class AudioEngine:
 
     def _mix_tracks_direct(self, tracks, armed_recording, any_solo, pos, frames, pg, stopped,
                            mix_l, mix_r, room_l, room_r,
-                           spatial_bank=None, spatial_room=None, batch_src=None, quad_bus=None):
+                           spatial_bank=None, spatial_room=None, batch_src=None, quad_bus=None,
+                           quad_router=None):
         """High-speed track mixer using zero-allocation reads + batched BLAS
         DelayBankSpatialMixer for all 3D tracks."""
         if stopped:
@@ -979,7 +987,7 @@ class AudioEngine:
             if quad_bus is not None:
                 # Quad 4.0: VBAP gains per source onto FL/FR/RL/RR. FL/FR join the
                 # normal front mix below; rear stays in the bus. Room send is mono.
-                self._quad.render(tk_list, src_mat, az_list, el_list, dist_list, gain_list, quad_bus)
+                (quad_router or self._quad).render(tk_list, src_mat, az_list, el_list, dist_list, gain_list, quad_bus)
                 tl, tr = quad_bus[:, 0], quad_bus[:, 1]
                 rl = np.asarray(rm_list, dtype=np.float32) * np.asarray(gain_list, dtype=np.float32)
                 rl = (rl @ src_mat[:k3d]).astype(np.float32)
@@ -1137,7 +1145,7 @@ def _track_mono_gain(t, active, frames, sample_rate, pg):
 class _LookaheadMixer:
     """DAW-style Anticipative Background Prefetch Mixer.
 
-    Renders large 1024-sample stereo chunks of all non-recording playback tracks
+    Renders large 1024-sample chunks (stereo, or FL/FR/RL/RR in quad mode) of all non-recording playback tracks
     on a dedicated background thread (using OpenBLAS GIL-free matrix ops inside
     DelayBankSpatialMixer) and feeds a lock-free ring buffer.
 
@@ -1158,6 +1166,10 @@ class _LookaheadMixer:
         self._tmp_r = np.zeros(self.CHUNK, dtype=np.float32)
         self._tmp_rl = np.zeros(self.CHUNK, dtype=np.float32)
         self._tmp_rr = np.zeros(self.CHUNK, dtype=np.float32)
+        self._ring_rear = np.zeros((self.RING_CAP, 2), dtype=np.float32)   # RL, RR
+        self._tmp_bus = np.zeros((self.CHUNK, 4), dtype=np.float32)
+        self._quad = QuadRouter()      # own panner and gain smoothers
+        self._ring_quad = False
         self._batch_src = np.zeros((32, self.CHUNK), dtype=np.float32)
         self._w = 0
         self._r = 0
@@ -1200,10 +1212,10 @@ class _LookaheadMixer:
     def worker_cpu_load(self):
         return float(self._avg_load) if self._running else 0.0
 
-    def read_block(self, expected_pos, frames, dst_l, dst_r):
+    def read_block(self, expected_pos, frames, dst_l, dst_r, bus=None):
         """Called from the audio callback (lock-free, zero allocation).
         Copies `frames` pre-rendered samples if aligned & available; returns True on hit."""
-        if self._seen_gen != self._gen:
+        if self._seen_gen != self._gen or self._ring_quad != (bus is not None):
             self._wake.set()
             return False
         avail = self._w - self._r
@@ -1220,6 +1232,10 @@ class _LookaheadMixer:
             rem = frames - first
             dst_l[first:frames] = self._ring_l[:rem]
             dst_r[first:frames] = self._ring_r[:rem]
+        if bus is not None:
+            bus[:first, 2:] = self._ring_rear[pos_mod:pos_mod + first]
+            if first < frames:
+                bus[first:frames, 2:] = self._ring_rear[:frames - first]
         self._r = r + frames
         if (self._w - self._r) < self.TARGET_FILL:
             self._wake.set()
@@ -1244,6 +1260,8 @@ class _LookaheadMixer:
                 self._render_pos = int(eng.playhead)
                 self._bank.reset()
                 self._room.reset()
+                self._quad.reset()
+                self._ring_quad = eng._quad_active
                 self._seen_gen = cur_gen
 
             fill = self._w - self._r
@@ -1262,6 +1280,13 @@ class _LookaheadMixer:
             self._tmp_r.fill(0.0)
             self._tmp_rl.fill(0.0)
             self._tmp_rr.fill(0.0)
+            bus = None
+            if self._ring_quad:
+                if not self._quad.sync(eng.spatial_scene):
+                    time.sleep(0.01)
+                    continue
+                bus = self._tmp_bus
+                bus.fill(0.0)
             try:
                 eng._mix_tracks_direct(
                     tracks, armed_rec, any_solo,
@@ -1269,6 +1294,7 @@ class _LookaheadMixer:
                     self._tmp_l, self._tmp_r, self._tmp_rl, self._tmp_rr,
                     spatial_bank=self._bank, spatial_room=self._room,
                     batch_src=self._batch_src,
+                    quad_bus=bus, quad_router=self._quad,
                 )
             except Exception:
                 time.sleep(0.01)
@@ -1286,6 +1312,10 @@ class _LookaheadMixer:
             first = min(chunk, cap - pos_mod)
             self._ring_l[pos_mod:pos_mod + first] = self._tmp_l[:first]
             self._ring_r[pos_mod:pos_mod + first] = self._tmp_r[:first]
+            if bus is not None:
+                self._ring_rear[pos_mod:pos_mod + first] = bus[:first, 2:]
+                if first < chunk:
+                    self._ring_rear[:chunk - first] = bus[first:, 2:]
             if first < chunk:
                 rem = chunk - first
                 self._ring_l[:rem] = self._tmp_l[first:chunk]
