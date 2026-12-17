@@ -1,5 +1,11 @@
 # Change log (reconstructed from saved folders)
 
+## Q04b
+
+Variant of Q04: same code, with differences in documents or data
+
+[Details](versions/Q04b.md)
+
 ## Q04a
 
 Phase 3: quad with the background lookahead renderer

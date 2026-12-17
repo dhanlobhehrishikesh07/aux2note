@@ -1,0 +1,58 @@
+23:14:57 DEBUG [BOOT] Scanning audio drivers in background...
+23:14:57 DEBUG [BOOT] ==============================================================================
+23:14:57 DEBUG [BOOT]            AUDIO DRIVER & DEVICE INVENTORY (FULL SYSTEM SCAN)
+23:14:57 DEBUG [BOOT] ==============================================================================
+23:14:57 DEBUG [PROBE] ID 00 | Driver: MME            | In: 2 Out: 0 | 44100 Hz |  - Input
+23:14:57 DEBUG [PROBE] ID 01 | Driver: MME            | In: 2 Out: 0 | 44100 Hz | Microphone (Realtek(R) Audio) [DEFAULT-IN]
+23:14:57 DEBUG [PROBE] ID 02 | Driver: MME            | In: 0 Out: 2 | 44100 Hz |  - Output
+23:14:57 DEBUG [PROBE] ID 03 | Driver: MME            | In: 0 Out: 8 | 44100 Hz | Speakers (Realtek(R) Audio) [DEFAULT-OUT]
+23:14:57 DEBUG [PROBE] ID 04 | Driver: Windows DirectSound | In: 2 Out: 0 | 44100 Hz | Primary Sound Capture Driver [DEFAULT-IN]
+23:14:57 DEBUG [PROBE] ID 05 | Driver: Windows DirectSound | In: 2 Out: 0 | 44100 Hz | Microphone (Realtek(R) Audio)
+23:14:57 DEBUG [PROBE] ID 06 | Driver: Windows DirectSound | In: 0 Out: 4 | 44100 Hz | Primary Sound Driver [DEFAULT-OUT]
+23:14:57 DEBUG [PROBE] ID 07 | Driver: Windows DirectSound | In: 0 Out: 8 | 44100 Hz | Speakers (Realtek(R) Audio)
+23:14:57 DEBUG [PROBE] ID 08 | Driver: ASIO           | In: 2 Out: 8 | 44100 Hz | ASIO4ALL v2 [DEFAULT-IN, DEFAULT-OUT]
+23:14:57 DEBUG [PROBE] ID 09 | Driver: ASIO           | In: 2 Out: 8 | 44100 Hz | Realtek ASIO
+23:14:57 DEBUG [PROBE] ID 10 | Driver: Windows WASAPI | In: 0 Out: 4 | 48000 Hz | Speakers (Realtek(R) Audio) [DEFAULT-OUT]
+23:14:57 DEBUG [PROBE] ID 11 | Driver: Windows WASAPI | In: 2 Out: 0 | 48000 Hz | Microphone (Realtek(R) Audio) [DEFAULT-IN]
+23:14:57 DEBUG [PROBE] ID 12 | Driver: Windows WDM-KS | In: 0 Out: 8 | 44100 Hz | Speakers (Realtek HD Audio output) [DEFAULT-OUT]
+23:14:57 DEBUG [PROBE] ID 13 | Driver: Windows WDM-KS | In: 2 Out: 0 | 44100 Hz | Stereo Mix (Realtek HD Audio Stereo input)
+23:14:57 DEBUG [PROBE] ID 14 | Driver: Windows WDM-KS | In: 2 Out: 0 | 44100 Hz | Line In (Realtek HD Audio Line input)
+23:14:57 DEBUG [PROBE] ID 15 | Driver: Windows WDM-KS | In: 2 Out: 0 | 44100 Hz | Microphone (Realtek HD Audio Mic input) [DEFAULT-IN]
+23:14:57 DEBUG [BOOT] ==============================================================================
+23:14:57 INFO  [SYS] 16 device(s) total | 10 usable input(s), 8 usable output(s). Select devices and MOUNT AUDIO ENGINE.
+23:15:03 INFO  [SYS] [AUDIO] Trying exclusive-split 48000/160 ...
+23:15:03 INFO  [SYS] [AUDIO] Output channels opened: 2 (device 10)
+23:15:03 INFO  [SUCCESS] [AUDIO] Trying exclusive-split 48000/160 ... OK
+23:15:03 INFO  [SUCCESS] [AUDIO] Running: WASAPI EXCLUSIVE SPLIT 48000 Hz / 160
+23:15:03 INFO  [SUCCESS] Audio engine mounted (WASAPI EXCLUSIVE SPLIT 48000 Hz / 160). Press PLAY to start the transport.
+23:15:03 WARN  [WARN] [AUDIO] Exclusive mode: other programs cannot use this sound card until you UNMOUNT.
+23:15:05 INFO  [SYS] [AUDIO] SPLIT STREAM: block 160, prefill 1, underflows 76, overflows 0, trims 64, input frames 137280, repeated input blocks 0 | trace: D:\PROJECT_v059_quad_phase3\aux2note\CODE\logs\split_timing_20261217_231505.csv
+23:15:05 INFO  [SYS] Audio engine unmounted.
+23:15:06 INFO  [SYS] [AUDIO] Trying shared 48000/160 ...
+23:15:06 INFO  [SYS] [AUDIO] Output channels opened: 2 (device 10)
+23:15:06 INFO  [SUCCESS] [AUDIO] Trying shared 48000/160 ... OK
+23:15:06 INFO  [SUCCESS] [AUDIO] Running: SHARED 48000 Hz / 160
+23:15:06 WARN  [WARN] [AUDIO] Shared mode: expect higher latency (about 37 ms round trip).
+23:15:06 INFO  [SUCCESS] Audio engine mounted (SHARED 48000 Hz / 160). Press PLAY to start the transport.
+23:15:10 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 1, worst 200%).
+23:15:21 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 2, worst 200%).
+23:15:32 INFO  [SUCCESS] [LAYOUT] Applied 'quad' preset (4 speakers).
+23:15:32 WARN  [WARN] [AUDIO] The speaker setup now needs 4 output channels, but the engine was mounted for 2. UNMOUNT, then MOUNT to apply it.
+23:15:32 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 3, worst 200%).
+23:15:41 INFO  [SUCCESS] [LAYOUT] Loaded layout from D:/layout_custom.json
+23:15:41 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 4, worst 200%).
+23:15:41 WARN  [WARN] [AUDIO] 5 block(s) took longer than the block time (total 9, worst 200%).
+23:15:46 INFO  [SUCCESS] [LAYOUT] Applied auto time/level alignment to all enabled speakers.
+23:17:24 INFO  [SUCCESS] Project loaded: D:/stae 3.llproj (51 track(s)).
+23:18:46 WARN  [WARN] [AUDIO] 2 block(s) took longer than the block time (total 11, worst 553%).
+23:18:46 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 12, worst 553%).
+23:19:06 WARN  [WARN] [AUDIO] 15 block(s) took longer than the block time (total 27, worst 553%).
+23:19:06 WARN  [WARN] [AUDIO] 13 block(s) took longer than the block time (total 40, worst 553%).
+23:19:10 INFO  [SYS] AUTO: WASAPI exclusive (split in/out) 48000 Hz / block 160, default devices.
+23:19:33 INFO  [SUCCESS] [LAYOUT] Loaded layout from D:/layout_custom.json
+23:19:33 WARN  [WARN] [AUDIO] 6 block(s) took longer than the block time (total 46, worst 553%).
+23:19:33 WARN  [WARN] [AUDIO] The speaker setup now needs 4 output channels, but the engine was mounted for 2. UNMOUNT, then MOUNT to apply it.
+23:19:33 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 47, worst 553%).
+23:19:38 WARN  [WARN] [AUDIO] 5 block(s) took longer than the block time (total 52, worst 553%).
+23:19:40 WARN  [WARN] [AUDIO] 9 block(s) took longer than the block time (total 61, worst 553%).
+23:19:45 WARN  [WARN] [AUDIO] 10 block(s) took longer than the block time (total 71, worst 553%).
