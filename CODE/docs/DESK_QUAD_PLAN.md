@@ -1,6 +1,6 @@
 # Desk Quad Plan: Altec VS4121 (front) + Casio CTK-2500 (rear)
 
-Aux2Note / Live Looper Pro. Written 18 Dec 2026, on top of v057. **Status: Phase A built (geometry, presets, settings, Layout tab controls); Phases B to F not built. Nothing has run on a real sound card.**
+Aux2Note / Live Looper Pro. Written 18 Dec 2026, on top of v057. **Status: Phases A (geometry, presets, settings, Layout tab controls) and B (speaker test generator) built; Phases C to F not built. Nothing has run on a real sound card.**
 **Rev 2 (18 Dec 2026):** (1) the Casio orientation question is now a pinned open item and a setting you can change at any time (section 12); (2) three level sliders, one for the Casio (CTK), one for the Altec, one common to both (section 13). Phases A, C, D, F, tests T4 / T10 and QA rows M41 - M42 were updated to match. The plan was also tidied: at-a-glance box, contents, a one-page checklist (section 14), and details from the separate written-up copy were merged in.
 Work board and start prompts: `HANDOFF_desk_quad_plan.md`. Fill-in sheet for your measurements: `DESK_QUAD_MEASUREMENTS.md`.
 
@@ -13,9 +13,9 @@ Work board and start prompts: `HANDOFF_desk_quad_plan.md`. Fill-in sheet for you
 | Layout | Casio first (fixed width), Altec fitted around it; recommended start = Rectangle, 66 cm wide, 70 cm ahead and behind (section 11) |
 | Level control | Three sliders: CTK only, Altec only, Common for both (section 13) |
 | Casio orientation | OPEN: keys or back panel toward you; a setting you can change any time (section 12) |
-| Code | Phases A to F, A and B need no sound card (section 7) |
-| Status | Phase A built and tested (38 new tests); Phases B to F not built; nothing run on a real sound card; Layout tab controls not yet seen on a real screen |
-| Next step | You: answer the orientation question, place the speakers (D0) and check the new Layout tab controls (QA M43). Then Phase B |
+| Code | Phases A to F, A and B need no sound card (section 7); `run_speaker_test.bat` plays the tests already |
+| Status | Phases A and B built and tested (38 + 62 new tests); Phases C to F not built; nothing run on a real sound card; Layout tab controls not yet seen on a real screen |
+| Next step | You: place the speakers (D0), try T1 with `run_speaker_test.bat T1` on a 4-channel device, check the Layout tab (QA M43). Then Phase C |
 
 ### Contents
 
@@ -143,11 +143,12 @@ Rules for every phase (from the Spatial v3 guide): everything is a registry sett
 - Tests: new `tests/test_desk_quad.py`.
 - Done when: azimuths match the formula to 0.1 degrees; an equal-distance rectangle gives zero delay and equal trims on all four speakers (the 1/r law still lowers all four by the same amount, for example -2.15 dB at 78 cm); JSON round-trips; `casio_column_map` and `quad_group_gains_db` match their analytic answers; all older tests and goldens still pass.
 
-### Phase B: speaker test generator
+### Phase B: speaker test generator - BUILT in v058 step 2
 
 - New `speaker_test.py` and `MultiChannelTestSignal` (writes a chosen output column); `AudioEngine.set_speaker_test()`.
 - Signals: band-limited pink noise 200 Hz - 8 kHz at -20 dBFS; beep-count identification (FL 1, FR 2, RR 3, RL 4).
 - Done when: only the target column is non-zero; levels within 0.1 dB of target.
+- Built as: all ten tests (T1 - T10) in `speaker_test.py`, `AudioEngine.set_speaker_test`, registry group `Speaker Test`, and `tools/speaker_test_cli.py` (plays a test on a 4-channel device before Phase C exists). Level is RMS dBFS (clicks peak 12 dB higher); pink noise has a crest factor of about 13 dB, so above about -13.5 dBFS RMS the peak cap (0.99) lowers the noise level; the effective level is reported.
 
 ### Phase C: 4-channel stream
 

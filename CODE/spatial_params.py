@@ -717,6 +717,31 @@ PARAM_REGISTRY = (
         description="Level trim of the rear (Casio CTK) pair only.",
         math_note="rear_db = common + ctk. At 0 dB the rear gain is exactly 1.0.",
     ),
+    # ---- Speaker Test (Desk Quad Phase B, plan section 8) ---- #
+    ParamSpec(
+        key="spk_test_level_dbfs", group="Speaker Test", label="Test Level (RMS)", unit="dBFS",
+        kind="float", default=-20.0, min=-60.0, max=-6.0,
+        description="RMS level of every speaker test signal (noise, beeps, tones). Clicks peak 12 dB above it. Start low: the Casio speakers are only 2 W.",
+        math_note="gain = 10^(level/20) on a unit-RMS signal; capped so the peak never exceeds 0.99 full scale.",
+    ),
+    ParamSpec(
+        key="spk_test_noise_lo_hz", group="Speaker Test", label="Test Noise Low Edge", unit="Hz",
+        kind="float", default=200.0, min=50.0, max=2000.0,
+        description="Lower band edge of the pink test noise (the Casio cannot reproduce bass).",
+        math_note="|X(f)| = f^-1/2 for lo <= f <= hi, else 0 (pink, 3 dB per octave down), random phase.",
+    ),
+    ParamSpec(
+        key="spk_test_noise_hi_hz", group="Speaker Test", label="Test Noise High Edge", unit="Hz",
+        kind="float", default=8000.0, min=2000.0, max=16000.0,
+        description="Upper band edge of the pink test noise.",
+        math_note="Same spectrum as the low edge; the band is cut exactly in the frequency domain.",
+    ),
+    ParamSpec(
+        key="spk_test_circle_period_s", group="Speaker Test", label="Circle Lap Time", unit="s",
+        kind="float", default=12.0, min=4.0, max=60.0,
+        description="Time for the moving test source (T7) to go once around the head.",
+        math_note="azimuth(t) = 360 deg * t / period, panned in pairs between neighbouring speakers with a constant-power law.",
+    ),
 )
 
 PARAM_BY_KEY = {spec.key: spec for spec in PARAM_REGISTRY}

@@ -98,6 +98,7 @@ Tick when done. Write what you saw if it differs.
 | M41 | Desk Quad: change `casio_orientation` while the T1 beeps play | The two Casio speakers swap on the next beep with no restart; with the right value, beep 3 comes from the Casio speaker on your right and beep 4 from the one on your left | | |
 | M42 | Desk Quad: three level sliders (CTK, Altec, Common) with pink noise on all four | Common raises and lowers both pairs together; phone SPL app front-minus-rear difference stays within +-0.5 dB over the Common range; CTK moves only the rear, Altec only the front; no clicks when dragging | | |
 | M43 | Desk Quad Phase A on the real screen: Layout tab > preset Desk Quad: Rectangle | Four speakers FL, FR, RL, RR; front at about +-25 deg, rear at about +-155 deg; Desk Quad fields, three sliders, Swap Casio L/R and Load measurements buttons appear; warnings list shows the Casio spacing estimate; changing Casio spacing rebuilds the layout; sliders move without freezing the tab | | |
+| M44 | Desk Quad Phase B on the real PC: `run_speaker_test.bat T1` (then T2, T4, T7, T8; add the device number from `python tools\speaker_test_cli.py --list-devices` if the default is not the 4-channel one) | Opens 4 channels; beeps 1/2/3/4 come from FL / FR / RR / RL (if the two Casio speakers are swapped, run again with `keys_to_listener`); level -20 dBFS is comfortable; start and stop do not thump; if it cannot open 4 channels it prints why | | |
 
 ## 5. Pass criteria for 2.0
 

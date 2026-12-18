@@ -22,6 +22,8 @@ from telemetry import Telemetry, short_mode
 import latency_core
 from split_stream import SplitStream
 from debug_log import TestSignal
+from speaker_test import MultiChannelTestSignal, TEST_INFO as SPEAKER_TEST_INFO
+from desk_quad import casio_column_map, ORIENT_BACK
 from spatial_audio import SpatialPanner, SpatialRoomFX, DelayBankSpatialMixer
 from spatial_scene import SpatialSceneV2 as SpatialScene
 from spatial_propagation import PropagationProcessor
@@ -118,6 +120,10 @@ class AudioEngine:
         # Phase 6: F12 test signal (None, or a TestSignal played INSTEAD of the mix)
         self._test = None
         self.test_signal_name = None
+        # Desk Quad Phase B: speaker test (None, or a MultiChannelTestSignal played
+        # INSTEAD of the mix, after calibration and the F12 signal in priority).
+        self._speaker_test = None
+        self.speaker_test_name = None
         self.debug_rt = None        # optional DebugLog: callback only counts events
 
         # Phase 10 (T020): raw capture tap. None, or a CaptureRecorder fed by
@@ -384,9 +390,48 @@ class AudioEngine:
             return
         if kind not in ("sine", "noise"):
             raise ValueError("kind must be 'sine' or 'noise'")
+        self._speaker_test = None              # one test signal at a time
+        self.speaker_test_name = None
         self._test = TestSignal(kind, self.sample_rate, level)
         self.test_signal_name = f"{kind} @ {self._test.level:.2f}"
         self._log(f"[TEST] Test signal {self.test_signal_name} on the output.", "SYS")
+
+    def set_speaker_test(self, test_id, casio_orientation=ORIENT_BACK, level_dbfs=None, **options):
+        """Desk Quad speaker test (T1 .. T10, see speaker_test.py). None stops it.
+
+        The test plays INSTEAD of the looper mix. Logical speakers FL, FR, RL, RR go to
+        output columns 0..3 through `casio_column_map(casio_orientation)`. A 2-channel
+        stream can only play FL and FR (rear columns need the 4-channel stream of
+        Phase C); this is logged. Safe to call from the GUI thread."""
+        cur = self._speaker_test
+        if test_id is None:
+            if cur is not None:
+                if self.is_active:
+                    cur.stop()                 # the callback fades it out, then drops it
+                else:
+                    self._speaker_test = None
+                    self.speaker_test_name = None
+                self._log("[SPKTEST] Speaker test off.", "SYS")
+            return None
+        sig = MultiChannelTestSignal(test_id, self.sample_rate, level_dbfs=level_dbfs,
+                                     column_map=casio_column_map(casio_orientation), **options)
+        self._test = None                      # one test signal at a time
+        self.test_signal_name = None
+        self.speaker_test_name = f"{test_id} {sig.title} @ {sig.effective_level_dbfs:.1f} dBFS"
+        self._speaker_test = sig
+        n_out = getattr(self.active_config, "channels_out", 2) if self.is_active else 2
+        lost = [s for s in sig.active_speakers if sig.column_map[("FL", "FR", "RL", "RR").index(s)] >= n_out]
+        self._log(f"[SPKTEST] {self.speaker_test_name} on {', '.join(sig.active_speakers)}.", "SYS")
+        if lost:
+            self._log(f"[SPKTEST] The output stream has {n_out} channel(s): {', '.join(lost)} cannot "
+                      "be heard until the 4-channel stream exists (Phase C).", "WARN")
+        return sig
+
+    def set_speaker_test_orientation(self, orientation):
+        """Change the Casio orientation of the running speaker test; applies from the next block."""
+        sig = self._speaker_test
+        if sig is not None:
+            sig.set_column_map(casio_column_map(orientation))
 
     # ---- Phase 10 (T020): raw capture tap (UI thread only) ------------- #
     def start_capture(self, max_seconds=120, capture_output=False,
@@ -606,6 +651,17 @@ class AudioEngine:
             pk = ts.process(outdata, frames)
             self.peak_l = self.peak_r = pk
             self.input_peak = float(np.max(np.abs(indata[:, 0]))) if indata.shape[1] > 0 and frames else 0.0
+            self.telemetry.record(t_start, time.perf_counter(), frames,
+                                  self.sample_rate, status)
+            return
+        st = self._speaker_test
+        if st is not None:           # Desk Quad speaker test: its own columns, no mix
+            pk = st.process(outdata, frames)
+            self.peak_l = self.peak_r = pk
+            self.input_peak = float(np.max(np.abs(indata[:, 0]))) if indata.shape[1] > 0 and frames else 0.0
+            if st.finished:          # faded out after set_speaker_test(None)
+                self._speaker_test = None
+                self.speaker_test_name = None
             self.telemetry.record(t_start, time.perf_counter(), frames,
                                   self.sample_rate, status)
             return

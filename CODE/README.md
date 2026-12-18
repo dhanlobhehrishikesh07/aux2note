@@ -134,7 +134,7 @@ tabs.py  tab_tracks.py  tab_mixer.py  tab_audio.py  tab_debug.py   the four tabs
 tab_lab.py  crackle_core.py  crackle_report.py  run_crackle_matrix.bat   Crackle Lab (fifth tab), analysis, matrix
 ui_theme.py  scroll_frame.py  timeline_view.py                theme, scrolling, zoom model
 track.py  effects.py  fx_dialog.py  waveform_widget.py  project_io.py
-tests/                  automated tests          tools/   golden.py, dsp_bench.py, soak_test.py
+tests/                  automated tests          tools/   golden.py, dsp_bench.py, soak_test.py, speaker_test_cli.py
 docs/QA_RESULTS.md      release checklist and results
 docs/DESK_QUAD_PLAN.md  plan for the 4-speaker desk setup (Altec front + Casio rear); presets/ holds the measurement template
 ```
@@ -181,6 +181,6 @@ python tools\soak_test.py --live --minutes 10 --block 128 --fx typical
 
 The app has a fifth tab, **Lab** (Ctrl+5), that records the exact sound card input and the block timing, then analyses clicks, dropouts, clipping, DC and hum. `run_crackle_matrix.bat --quick` repeats the test in several driver modes. Attach the resulting `analysis_pack.zip` (or `matrix_summary.md`) to a Claude chat. Nothing has run on a real sound card yet. Full guide: `docs/CRACKLE_LAB.md`.
 
-## 11. Desk Quad (planned)
+## 11. Desk Quad (Phases A and B built)
 
-Four-speaker desk setup: Altec Lansing VS4121 as the front pair on the green jack and the Casio CTK-2500's built-in speakers as the rear pair through the blue jack set as an output. Phase A (geometry, presets, settings, Layout tab controls) is built; Phases B to F are planned. Read `docs/DESK_QUAD_PLAN.md`; measure with `docs/DESK_QUAD_MEASUREMENTS.md`; work board and start prompts in `docs/HANDOFF_desk_quad_plan.md`. Rev 2 adds a changeable Casio orientation setting (keys or back panel toward you; still open) and three level sliders: CTK, Altec and Common (plan sections 12 and 13).
+Four-speaker desk setup: Altec Lansing VS4121 as the front pair on the green jack and the Casio CTK-2500's built-in speakers as the rear pair through the blue jack set as an output. Phase A (geometry, presets, settings, Layout tab controls) and Phase B (speaker tests T1 - T10) are built; Phases C to F are planned. To hear the speaker tests before the live 4-channel stream exists, double-click `run_speaker_test.bat` (or `run_speaker_test.bat T1 5 keys_to_listener` for test, device number and Casio orientation); `python tools\speaker_test_cli.py --list-devices` lists the devices. It has not been tried on a real sound card yet. Read `docs/DESK_QUAD_PLAN.md`; measure with `docs/DESK_QUAD_MEASUREMENTS.md`; work board and start prompts in `docs/HANDOFF_desk_quad_plan.md`. Rev 2 adds a changeable Casio orientation setting (keys or back panel toward you; still open) and three level sliders: CTK, Altec and Common (plan sections 12 and 13).

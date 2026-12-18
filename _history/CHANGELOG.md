@@ -1,5 +1,11 @@
 # Change log (reconstructed from saved folders)
 
+## M28
+
+Desk Quad phase B: speaker test signal generator.
+
+[Details](versions/M28.md)
+
 ## M27
 
 Desk Quad phase A: speaker geometry and four presets.
