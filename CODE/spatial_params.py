@@ -723,6 +723,12 @@ PARAM_REGISTRY = (
         description="Crossover of the desk quad bass fold: the Casio pair keeps what is above it, the bass below it is added to the Altec pair at -3 dB each. Plan range 150 - 180 Hz.",
         math_note="LR4 split of the small speakers at this frequency (separate from the 7.1.4 xover_hz; same 200 Hz ceiling, because render_quad_bed hands it to the bass processor through xover_hz).",
     ),
+    ParamSpec(
+        key="quad_rear_ambience_db", group="Desk Quad", label="Rear Ambience (plain tracks)", unit="dB",
+        kind="float", default=-24.0, min=-24.0, max=0.0,
+        description="Tracks that are not placed in 3D normally play on the front pair only. Raise this to send a copy of their left / right signal to the rear pair (RL / RR) at this level. -24 dB (the minimum) is OFF: the rear pair then gets nothing from plain tracks.",
+        math_note="rear gain = 10^(dB/20) on RL (from the track's left) and RR (from its right); off at -24 dB or lower, so the default output is identical to Phase D2a. Read once per block, the renderer smooths the change. Not part of the renderer signature (changing it never rebuilds the renderer).",
+    ),
     # ---- Speaker Test (Desk Quad Phase B, plan section 8) ---- #
     ParamSpec(
         key="spk_test_level_dbfs", group="Speaker Test", label="Test Level (RMS)", unit="dBFS",

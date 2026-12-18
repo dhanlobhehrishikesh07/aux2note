@@ -28,6 +28,10 @@ import numpy as np
 
 from spatial_quad_live import LiveSpeakerRenderer
 
+AMBIENCE_KEY = "quad_rear_ambience_db"
+AMBIENCE_OFF_DB = -24.0    # the bottom of the range means OFF (Phase D2b)
+LIMITER_KNEE = 0.8         # same knee as effects.soft_limit
+
 KIND_3D = 0
 KIND_L = 1
 KIND_R = 2
@@ -76,9 +80,75 @@ def quad_decision(scene, channels_out):
         tuple((s.x, s.y, s.z, s.delay_ms, s.gain_db, s.polarity, s.enabled, s.small, s.aim_vector)
               for s in scene.speakers),
         (lis.x, lis.y, lis.z, lis.orientation),
-        tuple(ps._values.values()),
+        # every registry value except the rear ambience: that one is read live each block
+        # (QuadMixer.set_ambience), so changing it never rebuilds the renderer or resets the delays
+        tuple(v for k, v in ps._values.items() if k != AMBIENCE_KEY),
     )
     return sig, None
+
+
+def ambience_gain(db):
+    """Linear gain of the rear ambience for a setting in dB; 0.0 when it is off (<= -24 dB)."""
+    db = float(db)
+    if db <= AMBIENCE_OFF_DB:
+        return 0.0
+    return float(10.0 ** (db / 20.0))
+
+
+class LinkedLimiter:
+    """Zero-latency soft limiter driven by the loudest of the four channels (Phase D2b).
+
+    One gain per sample, `soft(peak) / peak` with the same curve as `effects.soft_limit`
+    (pass below the knee, tanh above it, never past 1.0), applied to all four channels, so
+    the ratios between FL FR RL RR do not change and the image does not shift when one
+    channel is loud.  Every channel stays within +-1.0 because no channel is louder than the
+    peak.  Below the knee the block is returned untouched.  All buffers are preallocated.
+    """
+
+    def __init__(self, max_block, knee=LIMITER_KNEE):
+        self.knee = float(knee)
+        self.room = 1.0 - self.knee
+        mb = int(max_block)
+        self._abs = np.empty((mb, 4), dtype=np.float32)
+        self._pk = np.empty(mb, dtype=np.float32)
+        self._lim = np.empty(mb, dtype=np.float32)
+        self._g = np.empty(mb, dtype=np.float32)
+        self._over = np.empty(mb, dtype=bool)
+        self._col_pk = np.empty(4, dtype=np.float32)
+        self.last_reduction = 1.0       # smallest gain of the last block (1.0 = untouched)
+
+    def apply(self, q):
+        """Limit `q` (frames, 4) float32 in place. Returns True when the limiter acted."""
+        n = q.shape[0]
+        a = self._abs[:n]
+        np.abs(q, out=a)
+        pk = self._pk[:n]
+        np.max(a, axis=1, out=pk)
+        if n == 0 or pk.max() <= self.knee:
+            self.last_reduction = 1.0
+            return False
+        over = self._over[:n]
+        np.greater(pk, self.knee, out=over)
+        lim = self._lim[:n]
+        np.subtract(pk, self.knee, out=lim)
+        np.multiply(lim, 1.0 / self.room, out=lim)
+        np.tanh(lim, out=lim)
+        np.multiply(lim, self.room, out=lim)
+        np.add(lim, self.knee, out=lim)
+        g = self._g[:n]
+        g.fill(1.0)
+        np.divide(lim, pk, out=g, where=over)
+        self.last_reduction = float(g.min())
+        np.multiply(q, g[:, None], out=q)
+        return True
+
+    def column_peaks(self, q):
+        """Peak of each of the 4 columns of `q` (frames, 4); returns a reused (4,) array."""
+        n = q.shape[0]
+        a = self._abs[:n]
+        np.abs(q, out=a)
+        np.max(a, axis=0, out=self._col_pk)
+        return self._col_pk
 
 
 class QuadMixer:
@@ -103,6 +173,11 @@ class QuadMixer:
         self._cur_sd = np.zeros(ms, dtype=np.float64)
         self._have = np.zeros(ms, dtype=bool)
         self._chg = []
+        self._idx = np.empty(ms, dtype=np.intp)     # changed-slot list without allocating
+        self.limiter = LinkedLimiter(mb)
+        self.fxbuf = np.zeros((4, mb), dtype=np.float32)    # contiguous copy of one column for master FX
+        self.ambience_db = AMBIENCE_OFF_DB
+        self._amb = 0.0             # linear rear gain of plain tracks (0.0 = off)
         self._slots = {}            # key -> (slot, track); the track reference keeps id() unique
         self._hi = 0                # rows in use: highest allocated slot + 1
         self._live = ()
@@ -155,14 +230,32 @@ class QuadMixer:
         self._hi = max(s for s, _ in self._slots.values()) + 1
         self.renderer.reset_source(slot)            # a new or reused slot starts without a ramp
         if kind == KIND_L:
-            self._gains[:, slot] = (1.0, 0.0, 0.0, 0.0)
+            self._gains[:, slot] = (1.0, 0.0, self._amb, 0.0)
             self._have[slot] = True
         elif kind == KIND_R:
-            self._gains[:, slot] = (0.0, 1.0, 0.0, 0.0)
+            self._gains[:, slot] = (0.0, 1.0, 0.0, self._amb)
             self._have[slot] = True
         else:
             self._have[slot] = False
         return slot
+
+    def set_ambience(self, db):
+        """Rear ambience of plain (non-3D) tracks, in dB (<= -24 is off). Cheap when unchanged
+        (one float compare per block); on a change the fixed gains of every plain slot get the
+        new rear gain and the renderer's own smoothing ramps it, so there is no click."""
+        if db == self.ambience_db:
+            return
+        self.ambience_db = db
+        amb = ambience_gain(db)
+        if amb == self._amb:
+            return
+        self._amb = amb
+        for key, (slot, _) in self._slots.items():
+            kind = key & 3
+            if kind == KIND_L:
+                self._gains[2, slot] = amb
+            elif kind == KIND_R:
+                self._gains[3, slot] = amb
 
     def row(self, slot):
         return self._rows[slot]
@@ -186,14 +279,17 @@ class QuadMixer:
         """Gains for the changed sources, then the renderer. Returns `out[:frames]` (float32, 4 cols)."""
         chg = self._chg
         if chg:
-            idx = np.array(chg, dtype=np.intp)
+            nchg = len(chg)
+            idx = self._idx[:nchg]
+            for i in range(nchg):
+                idx[i] = chg[i]
             pos = self._cur_pos[idx]
             sd = self._cur_sd[idx]
             self._gains[:, idx] = self.renderer.compute_gains(pos, sd)
             self._last_pos[idx] = pos
             self._last_sd[idx] = sd
             self._have[idx] = True
-            self.gain_updates += len(chg)
+            self.gain_updates += nchg
         k = self._hi
         return self.renderer.process_with_gains(self._rows[:k], self._gains[:, :k], self.out)
 

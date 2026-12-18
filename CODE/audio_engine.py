@@ -25,7 +25,8 @@ from debug_log import TestSignal
 from speaker_test import MultiChannelTestSignal, TEST_INFO as SPEAKER_TEST_INFO
 from desk_quad import casio_column_map, ORIENT_BACK
 from output_router import OutputRouter
-from quad_mixer import QuadMixer, quad_decision, quad_reason, KIND_3D, KIND_L, KIND_R
+from quad_mixer import (QuadMixer, quad_decision, quad_reason, KIND_3D, KIND_L, KIND_R,
+                        AMBIENCE_KEY)
 from spatial_audio import SpatialPanner, SpatialRoomFX, DelayBankSpatialMixer
 from spatial_scene import SpatialSceneV2 as SpatialScene
 from spatial_propagation import PropagationProcessor
@@ -134,6 +135,17 @@ class AudioEngine:
         self._quad = None           # QuadMixer, or None
         self._quad_want = False     # quad mode wanted right now (also gates the look-ahead worker)
         self._quad_state = None     # last state that was logged
+        # Desk Quad Phase D2b: four master FX chains (FL FR RL RR), built on the UI thread by
+        # `_quad_fx_sync` (in `quad_sync`, and after every Master FX rack edit); the callback only
+        # reads the list.  Same parameters as master_fx_l, separate filter / delay / reverb state.
+        self._quad_fx = None
+        self._quad_fx_dict = None
+        self._quad_fx_flush = 0
+        # Mode-switch declick (D2b): the quad mixer of the previous block, the last logical
+        # output sample of every block on a 4-channel stream, and whether it is meaningful.
+        self._quad_prev = None
+        self._last_out = np.zeros(4, dtype=np.float32)
+        self._last_out_valid = False
         self.debug_rt = None        # optional DebugLog: callback only counts events
 
         # Phase 10 (T020): raw capture tap. None, or a CaptureRecorder fed by
@@ -210,6 +222,8 @@ class AudioEngine:
         self.master_fx_r = EffectsChain(rate)
         self.master_fx_l.from_dict(old)
         self.master_fx_r.from_dict(old)
+        self._quad_fx = None            # rebuilt by quad_sync at the new rate
+        self._quad_fx_dict = None
         self._spatial_room = SpatialRoomFX(rate)
         self._v3_room = VirtualRoomProcessor(rate)
         self.head_tracker = HeadTrackerSmoother()
@@ -344,6 +358,9 @@ class AudioEngine:
         self.is_active = False
         self._quad = None
         self._quad_want = False
+        self._quad_prev = None
+        self._last_out.fill(0.0)
+        self._last_out_valid = False
         self._test = None
         self.test_signal_name = None
         self.is_playing = False
@@ -612,6 +629,8 @@ class AudioEngine:
         same settings (state stays independent, parameters stay identical)."""
         with self.lock:
             self.master_fx_r.from_dict(self.master_fx_l.to_dict())
+        if self._quad_fx is not None:
+            self._quad_fx_sync()
 
     def set_loop_enabled(self, enabled):
         self.loop_enabled = enabled
@@ -848,6 +867,19 @@ class AudioEngine:
                 # columns the stereo mix does not use (RL, RR, ...) are cleared on every block.
                 outdata[:, 2:] = 0.0
 
+        # Desk Quad D2b: a switch between the stereo path and the quad path (or a new renderer)
+        # must not click. Only 4-channel streams get here; everything else is untouched.
+        if outdata.shape[1] >= 4 and frames:
+            prev = self._quad_prev
+            if quad is not prev:
+                if self._last_out_valid:
+                    self._declick(outdata, frames)
+                if quad is None or prev is None:
+                    self._lookahead.invalidate()        # the ring holds stereo of the other path
+                self._quad_prev = quad
+            np.copyto(self._last_out, outdata[frames - 1, :4])
+            self._last_out_valid = True
+
         # Only counts numbers here; the GUI thread turns them into log lines.
         self.telemetry.record(t_start, time.perf_counter(), frames,
                               self.sample_rate, status)
@@ -878,6 +910,7 @@ class AudioEngine:
                               "WARN")
             self._quad_state = reason
             return False
+        self._quad_fx_sync()
         cur = self._quad
         if cur is not None and cur.sig == sig and cur.block_size == int(self.block_size) \
                 and cur.renderer.sample_rate == float(self.sample_rate):
@@ -897,10 +930,38 @@ class AudioEngine:
         self._quad_want = True
         if self._quad_state != "on":
             self._log("[QUAD] 4-speaker mode on: live renderer for FL FR RL RR (crossover %.0f Hz). "
-                      "Look-ahead mixing is off in this mode; master FX are not applied yet (Phase D2b)."
+                      "Look-ahead mixing is off in this mode; master FX run on all four channels and one linked limiter protects them."
                       % mixer.renderer.xover_hz, "SUCCESS")
         self._quad_state = "on"
         return True
+
+    def _quad_fx_sync(self):
+        """UI thread: keep four master FX chains (one per quad channel) in step with the Master FX
+        rack (`master_fx_l`). Chains are created once (and again after a sample-rate change); a
+        parameter change is copied into the existing chains with `from_dict`, so the filter, delay
+        and reverb state of each channel stays its own and is not reset by an edit."""
+        d = self.master_fx_l.to_dict()
+        fx = self._quad_fx
+        if fx is None or fx[0].sample_rate != self.sample_rate:
+            new = [EffectsChain(self.sample_rate) for _ in range(4)]
+            for c in new:
+                c.from_dict(d)
+            self._quad_fx = new
+        elif d != self._quad_fx_dict:
+            for c in fx:
+                c.from_dict(d)
+        self._quad_fx_dict = d
+
+    def _declick(self, outdata, frames):
+        """Mode switch (stereo <-> quad, or a replaced renderer): the two paths pan, delay and fold
+        differently, so the first new sample would jump. Start from the last sample of the previous
+        block and let the difference die away linearly (about 5 ms). Only runs on a switch."""
+        n = min(int(frames), max(16, int(0.005 * self.sample_rate)))
+        off = self._last_out - outdata[0, :4]
+        ramp = 1.0 - np.arange(n, dtype=np.float32) / np.float32(n)
+        seg = outdata[:n, :4]
+        seg += off[None, :] * ramp[:, None]
+        np.clip(seg, -1.0, 1.0, out=seg)
 
     def _quad_for_block(self, frames):
         """Audio thread: the `QuadMixer` to use for this block, or None (stereo path). Cheap:
@@ -914,20 +975,43 @@ class AudioEngine:
         return q
 
     def _quad_output(self, quad, outdata, frames, mix_l, mix_r, mg):
-        """Quad output stage: input / record monitors onto FL and FR, master gain, one soft limit
-        per column, peaks, then columns 4 and above cleared."""
+        """Quad output stage (D2b): input / record monitors onto FL and FR, the four master FX
+        chains (one per channel, skipped while flat), master gain, ONE linked limiter driven by the
+        loudest channel (the channel ratios, so the image, are kept), peaks, then columns 4 and
+        above cleared. No allocation in the steady state."""
         q = quad.out[:frames]
         q[:, 0] += mix_l
         q[:, 1] += mix_r
-        pk = [0.0, 0.0, 0.0, 0.0]
-        for ch in range(4):
-            col = soft_limit(q[:, ch] * mg)
-            outdata[:, ch] = col
-            pk[ch] = _abs_peak(col) if frames else 0.0
+        fx = self._quad_fx
+        if fx is not None:
+            buf = quad.fxbuf
+            for ch in range(4):
+                chain = fx[ch]
+                if not chain.is_bypassed():
+                    b = buf[ch, :frames]
+                    np.copyto(b, q[:, ch])
+                    q[:, ch] = chain.process(b)
+            self._quad_fx_flush += 1
+            if self._quad_fx_flush >= 16:                # every ~40 ms, 1/8 of the sweep each time
+                self._quad_fx_flush = 0
+                for chain in fx:
+                    chain.flush_denormals()
+        if _scalar_float(mg):
+            if mg != 1.0:
+                np.multiply(q, mg, out=q)
+        else:
+            np.multiply(q, mg[:frames, None], out=q)
+        lim = quad.limiter
+        lim.apply(q)
+        np.copyto(outdata[:frames, :4], q)
         if outdata.shape[1] > 4:
             outdata[:, 4:] = 0.0
-        self.peak_l = max(pk[0], pk[2])
-        self.peak_r = max(pk[1], pk[3])
+        if frames:
+            pk = lim.column_peaks(q)
+            self.peak_l = float(max(pk[0], pk[2]))
+            self.peak_r = float(max(pk[1], pk[3]))
+        else:
+            self.peak_l = self.peak_r = 0.0
 
     def _mix_tracks_quad(self, quad, tracks, armed_recording, any_solo, pos, frames, pg, stopped):
         """Quad twin of `_mix_tracks_direct`: every track becomes one or two rows of the quad
@@ -948,6 +1032,7 @@ class AudioEngine:
             return
         quad.resume()
         scene = self.spatial_scene
+        quad.set_ambience(scene.params[AMBIENCE_KEY])     # plain tracks to RL / RR, off at -24 dB
         scene_on = bool(scene.enabled)
         sr = float(self.sample_rate)
         t_mid = (pos + 0.5 * frames) / sr

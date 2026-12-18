@@ -1,5 +1,11 @@
 # Change log (reconstructed from saved folders)
 
+## M33
+
+Desk Quad phase D2b: per-channel master effects, linked limiter, rear ambience and click removal.
+
+[Details](versions/M33.md)
+
 ## M32
 
 Desk Quad phase D2a: live renderer runs inside the audio engine.
