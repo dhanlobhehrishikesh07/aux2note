@@ -1,5 +1,11 @@
 # Change log (reconstructed from saved folders)
 
+## M29b
+
+Variant of M29: same code, with differences in documents or data
+
+[Details](versions/M29b.md)
+
 ## M29a
 
 Desk Quad phase C: four-channel output stream.
