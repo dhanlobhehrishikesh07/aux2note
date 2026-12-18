@@ -1,5 +1,11 @@
 # Change log (reconstructed from saved folders)
 
+## M34b
+
+Variant of M34: same code, with differences in documents or data
+
+[Details](versions/M34b.md)
+
 ## M34a
 
 Desk Quad phase D3: live level sliders.

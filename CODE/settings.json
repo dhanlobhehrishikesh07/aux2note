@@ -1,0 +1,14 @@
+{
+  "driver": "Windows WASAPI",
+  "exclusive": false,
+  "audio_defaults": 2,
+  "split": true,
+  "sample_rate": 48000,
+  "block_size": 160,
+  "out_channels": 4,
+  "record_offset_ms": 0.0,
+  "in_device": "Microphone (Realtek(R) Audio)",
+  "out_device": "Speakers (Realtek(R) Audio)",
+  "calibration": null,
+  "ui_scale": 1.0
+}
