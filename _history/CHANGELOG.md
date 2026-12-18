@@ -1,5 +1,11 @@
 # Change log (reconstructed from saved folders)
 
+## M31a
+
+Desk Quad phase D1b: core of the live four-speaker renderer.
+
+[Details](versions/M31a.md)
+
 ## M30
 
 Desk Quad phase D1a: offline reference renderer and bass fold into the front pair.

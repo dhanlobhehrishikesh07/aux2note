@@ -1,6 +1,6 @@
 # Desk Quad Plan: Altec VS4121 (front) + Casio CTK-2500 (rear)
 
-Aux2Note / Live Looper Pro. Written 18 Dec 2026, on top of v057. **Status: Phases A (geometry, presets, settings, Layout tab controls) and B (speaker test generator) built; Phase C built; Phase D1a (offline quad reference and bass fold) built; Phase D is split into D1a, D1b, D2, D3 (section 7; D1b, D2, D3 not built); Phases E and F not built. Nothing has run on a real sound card.**
+Aux2Note / Live Looper Pro. Written 18 Dec 2026, on top of v057. **Status: Phases A (geometry, presets, settings, Layout tab controls) and B (speaker test generator) built; Phase C built; Phases D1a (offline quad reference and bass fold) and D1b (live renderer core) built; Phase D is split into D1a, D1b, D2, D3 (section 7; D2, D3 not built); Phases E and F not built. Nothing has run on a real sound card.**
 **Rev 2 (18 Dec 2026):** (1) the Casio orientation question is now a pinned open item and a setting you can change at any time (section 12); (2) three level sliders, one for the Casio (CTK), one for the Altec, one common to both (section 13). Phases A, C, D, F, tests T4 / T10 and QA rows M41 - M42 were updated to match. The plan was also tidied: at-a-glance box, contents, a one-page checklist (section 14), and details from the separate written-up copy were merged in.
 Work board and start prompts: `HANDOFF_desk_quad_plan.md`. Fill-in sheet for your measurements: `DESK_QUAD_MEASUREMENTS.md`.
 
@@ -14,8 +14,8 @@ Work board and start prompts: `HANDOFF_desk_quad_plan.md`. Fill-in sheet for you
 | Level control | Three sliders: CTK only, Altec only, Common for both (section 13) |
 | Casio orientation | OPEN: keys or back panel toward you; a setting you can change any time (section 12) |
 | Code | Phases A to F, A and B need no sound card (section 7); `run_speaker_test.bat` plays the tests already |
-| Status | Phases A, B, C and D1a built and tested (38 + 62 + 42 + 32 new tests); Phase D split into D1a / D1b / D2 / D3, D1b, D2 and D3 not built, E and F not built; nothing run on a real sound card; Layout tab controls and the Output channels drop-down not yet seen on a real screen |
-| Next step | You: place the speakers (D0), try T1 with `run_speaker_test.bat T1` on a 4-channel device, check the Layout tab and the Output channels drop-down (QA M43, M45). Then Phase D1b (live renderer), D2 (engine), D3 (level sliders and Mixer strip), one session each (D1a is done: `HANDOFF_desk_quad_phaseD1a.md`) |
+| Status | Phases A, B, C, D1a and D1b built and tested (38 + 62 + 42 + 32 + 32 new tests); Phase D split into D1a / D1b / D2 / D3, D2 and D3 not built, E and F not built; nothing run on a real sound card; Layout tab controls and the Output channels drop-down not yet seen on a real screen |
+| Next step | You: place the speakers (D0), try T1 with `run_speaker_test.bat T1` on a 4-channel device, check the Layout tab and the Output channels drop-down (QA M43, M45). Then Phase D2 (engine), D3 (level sliders and Mixer strip), one session each (D1a and D1b are done: `HANDOFF_desk_quad_phaseD1a.md`, `HANDOFF_desk_quad_phaseD1b.md`) |
 
 ### Contents
 
@@ -179,7 +179,9 @@ Goal: build and prove the parity target first, so D1b has something trusted to m
 - Tests (`tests/test_quad_reference.py`): `render_quad_bed` equals `reference_quad` within 1e-5 for several scenes (static, moving, non-3D track, a track with spread) and lengths; a source at the FL azimuth lands mostly in FL (energy ratio threshold stated in the test); delays equal `delay_ms` to 0.05 sample on an impulse; bass fold: a 60 Hz tone on a Casio-only source comes out on FL and FR at -3 dB each and not on RL and RR, a 1 kHz tone is untouched; 7.1.4 bass management output unchanged; `render_surround_bed` unchanged (existing export tests and spatial goldens bit-exact); mutation check (remove the delay, the fold, the trim: each must fail a test).
 - Done when: the above pass and the failing set in this sandbox (no tkinter, h5py, soundfile) is identical to Phase C, compared test by test. End with `HANDOFF_desk_quad_phaseD1a.md` and a PROJECT zip.
 
-#### D1b: live renderer core (pure DSP, no engine edits, no tkinter; needs D1a)
+#### D1b: live renderer core (pure DSP, no engine edits, no tkinter; needs D1a) - BUILT 18 Dec 2026
+
+Result: `spatial_quad_live.py` (`LiveSpeakerRenderer`), `tests/test_quad_live_core.py` (32 tests, parity 9e-8 at blocks 64 / 256 / 1000 / 1024, renderer core about 2 % and 5 % with the batched panner at block 256 with 100 sources), new registry setting `quad_xover_hz` (default 160 Hz, 80 - 200 Hz) decides the open crossover question; `render_quad_bed` now defaults to it. See `HANDOFF_desk_quad_phaseD1b.md`. Open point for D2: each wide-spread track costs a Python panner call (about 0.25 ms).
 
 - New `spatial_quad_live.py` `LiveSpeakerRenderer(speakers, sample_rate, params, max_block, max_sources)`. `process(sources, positions, out)` takes `sources` (K x N, float32) and the per-source positions, fills a preallocated `out` (N x 4) in logical order FL FR RL RR.
 - Gains: `SpatialPannerEngine.compute_gain_matrix` once per block, smoothed across blocks with the existing `GainVectorSmoother` logic so there is no zipper noise. Spread comes from `vbap_spread_deg` and each track's spread, as in `render_surround_bed`.
@@ -377,7 +379,7 @@ Common changes both pairs by the same number of dB, so the balance between Altec
 | B | speaker test generator (T1 - T7, T9) | tests go through the router so T1 is literal |
 | C | 4-channel stream, fallback to 2 | output router applies `casio_orientation` live |
 | D1a | offline quad reference: bass fold into FL/FR, `render_quad_bed`, independent `tests/reference_quad.py`, reference tests (**built**) | none (DSP only) |
-| D1b | live renderer core: `LiveSpeakerRenderer` (panner gains, per-speaker delay and trim, bass fold), parity with D1a within 1e-5, no-allocation test, renderer benchmark | none (DSP only) |
+| D1b | live renderer core: `LiveSpeakerRenderer` (panner gains, per-speaker delay and trim, bass fold), parity with D1a within 1e-5, no-allocation test, renderer benchmark (**built**) | none (DSP only) |
 | D2 | engine integration: quad branch in the callback, master FX per channel, linked limiter, non-3D tracks to front, whole-callback benchmark | none |
 | D3 | smoothed CTK / Altec / Common gains, Mixer tab Quad levels strip mirrored in Layout tab, optional Speaker test panel | the three sliders go live |
 | E | phone-based delay probe and level mode | none |

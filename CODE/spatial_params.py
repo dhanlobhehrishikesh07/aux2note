@@ -717,6 +717,12 @@ PARAM_REGISTRY = (
         description="Level trim of the rear (Casio CTK) pair only.",
         math_note="rear_db = common + ctk. At 0 dB the rear gain is exactly 1.0.",
     ),
+    ParamSpec(
+        key="quad_xover_hz", group="Desk Quad", label="Casio Bass Fold Crossover", unit="Hz",
+        kind="float", default=160.0, min=80.0, max=200.0,
+        description="Crossover of the desk quad bass fold: the Casio pair keeps what is above it, the bass below it is added to the Altec pair at -3 dB each. Plan range 150 - 180 Hz.",
+        math_note="LR4 split of the small speakers at this frequency (separate from the 7.1.4 xover_hz; same 200 Hz ceiling, because render_quad_bed hands it to the bass processor through xover_hz).",
+    ),
     # ---- Speaker Test (Desk Quad Phase B, plan section 8) ---- #
     ParamSpec(
         key="spk_test_level_dbfs", group="Speaker Test", label="Test Level (RMS)", unit="dBFS",

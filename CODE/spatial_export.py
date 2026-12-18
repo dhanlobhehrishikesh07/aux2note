@@ -632,8 +632,8 @@ def render_quad_bed(
 
     sc = scene.clone() if scene is not None else SpatialSceneV2()
     ps = sc.params.clone()
-    if xover_hz is not None:
-        ps["xover_hz"] = float(xover_hz)
+    # crossover of the desk quad fold: argument, else the registry `quad_xover_hz` (default 160 Hz)
+    ps["xover_hz"] = float(xover_hz) if xover_hz is not None else float(ps["quad_xover_hz"])
     spks = [s.clone() for s in (speakers if speakers is not None else sc.speakers)]
     if len(spks) != 4:
         raise ValueError("render_quad_bed needs exactly 4 speakers in order FL FR RL RR, got %d" % len(spks))
