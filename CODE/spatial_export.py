@@ -538,6 +538,165 @@ def render_surround_bed(
     return out
 
 
+# --------------------------------------------------------------------------- #
+# Desk quad (FL FR RL RR) offline bed: the reference the live renderer must match
+# --------------------------------------------------------------------------- #
+def lagrange3_static_taps(delay_samples):
+    """Lagrange-3 taps for a constant fractional delay `D = delay_samples >= 0`.
+
+    Returns `(b, w)`: `y[n] = sum_k w[k] * x[n - b - k]` for `k = 0..3`.
+    The four nodes are `b .. b+3` with `b = max(floor(D) - 1, 0)` so the stencil is
+    causal and, for `D >= 2`, centred on `D`. `w` sums to 1 and reproduces every
+    polynomial up to degree 3, so the first moment of the impulse response is exactly `D`.
+    """
+    d = max(0.0, float(delay_samples))
+    b = max(int(math.floor(d)) - 1, 0)
+    t = d - b
+    w = np.ones(4, dtype=np.float64)
+    for k in range(4):
+        for j in range(4):
+            if j != k:
+                w[k] *= (t - j) / float(k - j)
+    return b, w
+
+
+class StaticFractionalDelay:
+    """Constant fractional delay (Lagrange-3) with history kept between blocks.
+    Block size does not change the result: any split of a signal gives the same output."""
+
+    def __init__(self, delay_samples):
+        self.delay_samples = max(0.0, float(delay_samples))
+        self.b, self.w = lagrange3_static_taps(self.delay_samples)
+        self._hist_len = self.b + 3
+        self._hist = np.zeros(self._hist_len, dtype=np.float64)
+
+    def reset(self):
+        self._hist.fill(0.0)
+
+    def process(self, x):
+        x = np.asarray(x, dtype=np.float64)
+        n = len(x)
+        if n == 0:
+            return x.copy()
+        ext = np.concatenate([self._hist, x])
+        y = np.zeros(n, dtype=np.float64)
+        for k in range(4):
+            wk = float(self.w[k])
+            if wk == 0.0:
+                continue
+            start = self._hist_len - (self.b + k)
+            y += wk * ext[start:start + n]
+        self._hist = ext[ext.shape[0] - self._hist_len:].copy()
+        return y
+
+
+def render_quad_bed(
+    tracks,
+    sample_rate,
+    scene=None,
+    speakers=None,
+    limiter=False,
+    loop_count=1,
+    master_gain=1.0,
+    extra_tail_sec=1.5,
+    progress_cb=None,
+    block_size=RENDER_BLOCK,
+    fold=True,
+    fold_gain_db=None,
+    xover_hz=None,
+):
+    """Offline 4-speaker desk quad render: float32 `(frames, 4)` in logical order FL FR RL RR.
+
+    This is the reference the live `LiveSpeakerRenderer` (Phase D1b) must match.
+    Per block of `block_size` frames, for every active track:
+      1. mono source -> 3D position at the block centre (`_track_3d_pos`),
+      2. speaker gains from `SpatialPannerEngine.compute_gains` (panner and spread
+         from the scene's parameters, distance law included), smoothed linearly across
+         blocks by `GainVectorSmoother` (a track that is silent in a block keeps its
+         previous gains, as in `render_surround_bed`),
+      3. sum into the 4 speaker feeds.
+    Then, on the summed feeds: per-speaker constant fractional delay
+    (`SpeakerSpec.delay_ms`, Lagrange-3, history kept across blocks), per-speaker trim
+    (`gain_db` and `polarity`), bass fold of the `small` speakers into the other
+    speakers at `fold_gain_db` (default -3 dB each; `BassManagementProcessor.process_fold_block`,
+    crossover `xover_hz` or the scene's `xover_hz`), then `master_gain`.
+    No channel swapping (the output router does that), no master FX, no group gains.
+    `limiter=False` returns the signal before any limiting; `limiter=True` applies the
+    per-channel `soft_limit` that `render_surround_bed` uses (the linked limiter is Phase D2).
+    Doppler, air absorption and the room bus are not part of the quad bed.
+    `render_surround_bed` is deliberately not used or changed.
+    """
+    from spatial_scene import ListenerSpec, SpatialSceneV2
+    from spatial_panner import SpatialPannerEngine, GainVectorSmoother
+    from spatial_calibration import BassManagementProcessor, FOLD_GAIN_DB
+
+    sc = scene.clone() if scene is not None else SpatialSceneV2()
+    ps = sc.params.clone()
+    if xover_hz is not None:
+        ps["xover_hz"] = float(xover_hz)
+    spks = [s.clone() for s in (speakers if speakers is not None else sc.speakers)]
+    if len(spks) != 4:
+        raise ValueError("render_quad_bed needs exactly 4 speakers in order FL FR RL RR, got %d" % len(spks))
+    block_size = int(block_size)
+    if block_size < 1:
+        raise ValueError("block_size must be >= 1")
+    fold_db = FOLD_GAIN_DB if fold_gain_db is None else float(fold_gain_db)
+
+    if not tracks:
+        return np.zeros((int(sample_rate), 4), dtype=np.float32)
+
+    listener = sc.listener if hasattr(sc, "listener") else ListenerSpec()
+    engine = SpatialPannerEngine(spks, listener, ps)
+    active = _active_tracks(tracks)
+    arr_len, loops, total_len = _arrangement_total(tracks, sample_rate, loop_count, extra_tail_sec)
+    chains = [t.effects.clone() for t in active]
+    smoothers = [GainVectorSmoother(4) for _ in active]
+
+    delays = [StaticFractionalDelay(float(sp.delay_ms) * float(sample_rate) / 1000.0) for sp in spks]
+    trims = np.array(
+        [float(sp.polarity) * 10.0 ** (float(sp.gain_db) / 20.0) for sp in spks], dtype=np.float64
+    )
+    bass = None
+    if fold and bool(ps["bass_mgmt_enabled"]) and any(sp.small and sp.enabled for sp in spks):
+        bass = BassManagementProcessor(spks, sample_rate, ps)
+
+    out = np.zeros((total_len, 4), dtype=np.float32)
+    pos = 0
+    while pos < total_len:
+        n = min(block_size, total_len - pos)
+        block = np.zeros((n, 4), dtype=np.float32)
+        t_mid = (pos + 0.5 * n) / float(sample_rate)
+        for loop_idx in range(loops):
+            timeline_pos = pos - loop_idx * arr_len
+            if arr_len > 0 and (timeline_pos + n <= 0 or timeline_pos >= arr_len):
+                continue
+            for idx, (t, chain) in enumerate(zip(active, chains)):
+                mono = _render_track_mono(t, chain, timeline_pos, n)
+                if not np.any(mono):
+                    continue
+                x, y, z, _, _, _ = _track_3d_pos(t, t_mid, sc)
+                sp = getattr(t, "spatial", None)
+                spread = sp.spread if sp is not None else 0.0
+                sp_deg = max(float(ps["vbap_spread_deg"]), float(spread) * 90.0)
+                g_new = engine.compute_gains((x, y, z), include_distance=True, spread_deg=sp_deg)
+                smoothers[idx].apply_add(mono, g_new, block)
+
+        feeds = np.empty((n, 4), dtype=np.float64)
+        for ch in range(4):
+            feeds[:, ch] = delays[ch].process(block[:, ch]) * trims[ch]
+        if bass is not None:
+            feeds = bass.process_fold_block(feeds, fold_gain_db=fold_db)
+        out[pos:pos + n, :] = (feeds * float(master_gain)).astype(np.float32)
+        pos += n
+        if progress_cb is not None:
+            progress_cb(min(1.0, pos / float(total_len)))
+
+    if limiter:
+        for ch in range(4):
+            out[:, ch] = soft_limit(out[:, ch])
+    return out
+
+
 def render_ambix(
     tracks, sample_rate, scene=None, order=1, loop_count=1,
     master_gain=1.0, extra_tail_sec=1.5, progress_cb=None, room_free=False,

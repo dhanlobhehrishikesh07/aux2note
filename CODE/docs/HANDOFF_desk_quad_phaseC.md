@@ -1,6 +1,6 @@
 # Handoff: Desk Quad Phase C (4-channel stream)
 
-Date: 18 Dec 2026. Based on: Phase B (`HANDOFF_desk_quad_phaseB.md`). Next: Phase D1 (renderer core). Phase D was split into D1, D2, D3 on 18 Dec 2026 (plan section 7).
+Date: 18 Dec 2026. Based on: Phase B (`HANDOFF_desk_quad_phaseB.md`). Next: Phase D1a (offline quad reference). Phase D was split into D1a, D1b, D2, D3 on 18 Dec 2026 (plan section 7).
 Plan: `DESK_QUAD_PLAN.md` (sections 7 and 12). Work board: `HANDOFF_desk_quad_plan.md`.
 
 ## What was built
@@ -46,9 +46,9 @@ Plan: `DESK_QUAD_PLAN.md` (sections 7 and 12). Work board: `HANDOFF_desk_quad_pl
 - **AUTO button** does not change the channel count (it is a property of your hardware setup, not a performance choice).
 - One existing test string changed: `test_two_channel_stream_logs_that_rear_speakers_cannot_be_heard` looked for `Phase C` in the warning; the warning now says to set Output channels to 4.
 
-## Notes for Phase D (D1 - D3)
+## Notes for Phase D (D1a - D3)
 
-- Music still plays on FL and FR only; RL and RR are silent outside the speaker tests. `LiveSpeakerRenderer` should write logical columns FL FR RL RR into `outdata` and do **no** swapping: the router does it afterwards.
+- Music still plays on FL and FR only; RL and RR are silent outside the speaker tests. `LiveSpeakerRenderer` (D1b) should write logical columns FL FR RL RR into `outdata` and do **no** swapping: the router does it afterwards.
 - The stereo path writes columns 0 and 1 and then clears `outdata[:, 2:]`. When the quad renderer is active it replaces that clearing (write all four columns).
 - `output_router.route` needs 4 columns; with fewer it does nothing, so legacy and headphone modes cannot be affected.
 - The Quad levels strip (plan section 13) acts only when `out_channels` is 4 and the layout is a desk quad; with a 2-channel stream the sliders stay "stored only".
@@ -61,6 +61,6 @@ Plan: `DESK_QUAD_PLAN.md` (sections 7 and 12). Work board: `HANDOFF_desk_quad_pl
 
 ## Start prompt for the next session (attach the latest project zip)
 
-Use the D1 prompt in `HANDOFF_desk_quad_plan.md` (then D2, D3 in later sessions):
+Use the D1a prompt in `HANDOFF_desk_quad_plan.md` (then D1b, D2, D3 in later sessions; the zip layout is plan section 15):
 
-`Start Desk Quad Phase D1 from CODE/docs/DESK_QUAD_PLAN.md section 7 (Phase D1) and HANDOFF_desk_quad_phaseC.md. Build spatial_quad_live.py LiveSpeakerRenderer (panner gains, per-speaker delay and trim, bass fold into FL and FR) plus the offline reference render_quad_bed and tests/reference_quad.py. Do not touch audio_engine.py. Live must match render_quad_bed within 1e-5 before the limiter; renderer under 25 percent of block time; legacy bit-exact.`
+`Start Desk Quad Phase D1a from CODE/docs/DESK_QUAD_PLAN.md section 7 (Phase D1a) and HANDOFF_desk_quad_phaseC.md. Add the bass fold into FL and FR as a new mode (leave 7.1.4 alone), the offline reference render_quad_bed in spatial_export.py (do not edit render_surround_bed), an independent tests/reference_quad.py and tests/test_quad_reference.py. No live renderer, no audio_engine.py. The two references must agree within 1e-5; legacy bit-exact.`

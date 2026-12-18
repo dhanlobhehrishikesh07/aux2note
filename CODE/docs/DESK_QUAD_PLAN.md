@@ -1,6 +1,6 @@
 # Desk Quad Plan: Altec VS4121 (front) + Casio CTK-2500 (rear)
 
-Aux2Note / Live Looper Pro. Written 18 Dec 2026, on top of v057. **Status: Phases A (geometry, presets, settings, Layout tab controls) and B (speaker test generator) built; Phase C built; Phase D is split into D1, D2, D3 (planned, section 7); Phases E and F not built. Nothing has run on a real sound card.**
+Aux2Note / Live Looper Pro. Written 18 Dec 2026, on top of v057. **Status: Phases A (geometry, presets, settings, Layout tab controls) and B (speaker test generator) built; Phase C built; Phase D1a (offline quad reference and bass fold) built; Phase D is split into D1a, D1b, D2, D3 (section 7; D1b, D2, D3 not built); Phases E and F not built. Nothing has run on a real sound card.**
 **Rev 2 (18 Dec 2026):** (1) the Casio orientation question is now a pinned open item and a setting you can change at any time (section 12); (2) three level sliders, one for the Casio (CTK), one for the Altec, one common to both (section 13). Phases A, C, D, F, tests T4 / T10 and QA rows M41 - M42 were updated to match. The plan was also tidied: at-a-glance box, contents, a one-page checklist (section 14), and details from the separate written-up copy were merged in.
 Work board and start prompts: `HANDOFF_desk_quad_plan.md`. Fill-in sheet for your measurements: `DESK_QUAD_MEASUREMENTS.md`.
 
@@ -14,12 +14,12 @@ Work board and start prompts: `HANDOFF_desk_quad_plan.md`. Fill-in sheet for you
 | Level control | Three sliders: CTK only, Altec only, Common for both (section 13) |
 | Casio orientation | OPEN: keys or back panel toward you; a setting you can change any time (section 12) |
 | Code | Phases A to F, A and B need no sound card (section 7); `run_speaker_test.bat` plays the tests already |
-| Status | Phases A, B and C built and tested (38 + 62 + 42 new tests); Phase D split into D1 / D2 / D3 and not built, E and F not built; nothing run on a real sound card; Layout tab controls and the Output channels drop-down not yet seen on a real screen |
-| Next step | You: place the speakers (D0), try T1 with `run_speaker_test.bat T1` on a 4-channel device, check the Layout tab and the Output channels drop-down (QA M43, M45). Then Phase D1 (renderer core), D2 (engine), D3 (level sliders and Mixer strip), one session each |
+| Status | Phases A, B, C and D1a built and tested (38 + 62 + 42 + 32 new tests); Phase D split into D1a / D1b / D2 / D3, D1b, D2 and D3 not built, E and F not built; nothing run on a real sound card; Layout tab controls and the Output channels drop-down not yet seen on a real screen |
+| Next step | You: place the speakers (D0), try T1 with `run_speaker_test.bat T1` on a 4-channel device, check the Layout tab and the Output channels drop-down (QA M43, M45). Then Phase D1b (live renderer), D2 (engine), D3 (level sliders and Mixer strip), one session each (D1a is done: `HANDOFF_desk_quad_phaseD1a.md`) |
 
 ### Contents
 
-1 Today and the two gaps · 2 Hardware facts · 3 Coordinates and measurements · 4 Placement · 5 Windows settings · 6 Casio-side settings · 7 Code plan (phases A to F) · 8 Speaker tests T1 to T10 · 9 Risks · 10 Open questions · 11 Calculated placement · 12 Casio orientation setting · 13 Three level sliders · 14 One-page checklist
+1 Today and the two gaps · 2 Hardware facts · 3 Coordinates and measurements · 4 Placement · 5 Windows settings · 6 Casio-side settings · 7 Code plan (phases A to F) · 8 Speaker tests T1 to T10 · 9 Risks · 10 Open questions · 11 Calculated placement · 12 Casio orientation setting · 13 Three level sliders · 14 One-page checklist · 15 Project zip structure
 
 ## 1. What the project does today, and the two gaps
 
@@ -31,7 +31,7 @@ Work board and start prompts: `HANDOFF_desk_quad_plan.md`. Fill-in sheet for you
 
 **Gap 2: the multi-speaker renderer is never used live.** The `quad` preset exists (FL -45, FR +45, RL -135, RR +135 degrees, radius 2 m) and `output_mode = multi_speakers` exists in the registry, but neither drives a live stream, and the preset assumes a perfect square that a desk cannot make.
 
-**Reusable parts:** `SpeakerSpec` (x, y, z, delay_ms, gain_db, polarity, `small`), `compute_speaker_metrics` and `apply_auto_alignment` (delay = (r_max - r_i)/c, level = (r_i/r_ref)^exp), the Layout tab, layout JSON save/load, Gerzon r_V / r_E diagnostics, LR4 bass management, and `spatial_pipeline.py` (a pipelined multi-track processor; read it before Phase D1). So the work is: a geometry preset, 4-channel plumbing, a live renderer, test tones, level sliders and a calibration tool.
+**Reusable parts:** `SpeakerSpec` (x, y, z, delay_ms, gain_db, polarity, `small`), `compute_speaker_metrics` and `apply_auto_alignment` (delay = (r_max - r_i)/c, level = (r_i/r_ref)^exp), the Layout tab, layout JSON save/load, Gerzon r_V / r_E diagnostics, LR4 bass management, and `spatial_pipeline.py` (a pipelined multi-track processor; read it before Phase D1b). So the work is: a geometry preset, 4-channel plumbing, a live renderer, test tones, level sliders and a calibration tool.
 
 ## 2. Hardware facts
 
@@ -158,24 +158,35 @@ Rules for every phase (from the Spatial v3 guide): everything is a registry sett
 - Done when: 2-channel behaviour unchanged (all existing tests pass); a fake 4-channel stream test gets four columns; F12 and speaker tests reach the right column.
 - Built as: `out_channels` in `settings_store.py` + Audio panel drop-down; `build_ladder` tries every 4-channel step before any 2-channel step (a 4-channel shared stream is preferred over a 2-channel exclusive one, because losing the rear pair is worse than a little latency); `check_out_channels` skips 4-channel steps on a device that has fewer; `output_router.py` (`OutputRouter.route`, called from `AudioEngine._callback` after every output path, so the capture tap also sees the routed output); columns 2 and above cleared on every non-test block; F12 and calibration on the front pair only. 42 tests in `tests/test_quad_stream.py`. The audio settings panel is Tk and was not run in the sandbox (no tkinter): QA M45.
 
-### Phase D: live quad renderer (split into D1, D2, D3 on 18 Dec 2026)
+### Phase D: live quad renderer (split into D1a, D1b, D2, D3 on 18 Dec 2026)
 
-Phase D as first written asked for eight things in one session (renderer, delay and gain, bass fold, master FX per channel, linked limiter, smoothed level gains, a Mixer tab strip, a benchmark) and a parity target that does not exist yet. It is now three sessions, each with its own zip, tests and handoff (`HANDOFF_desk_quad_phaseD1.md`, `_phaseD2.md`, `_phaseD3.md`). Order: D1, D2, D3. Start prompts are in `HANDOFF_desk_quad_plan.md`.
+Phase D as first written asked for eight things in one session (renderer, delay and gain, bass fold, master FX per channel, linked limiter, smoothed level gains, a Mixer tab strip, a benchmark) and a parity target that does not exist yet. It is now four sessions, each with its own zip, tests and handoff (`HANDOFF_desk_quad_phaseD1a.md`, `_phaseD1b.md`, `_phaseD2.md`, `_phaseD3.md`). D1 was first planned as one session and then split again (18 Dec 2026) because it still held a new bass-fold mode, a new offline renderer, a second independent reference, the live renderer with its delay lines, and a parity, no-allocation, benchmark and mutation test set, and the parity debugging alone can use a session. Order: D1a, D1b, D2, D3. Start prompts are in `HANDOFF_desk_quad_plan.md`.
 
-**Budget rule across D1 - D3:** the whole 4-channel callback must stay under 50 % of block time at block 256 with 100 tracks. The renderer alone (D1) must stay under 25 %, which leaves the other half for the rest of the callback (track FX, master FX, limiter, router).
+**Budget rule across D1b - D3:** the whole 4-channel callback must stay under 50 % of block time at block 256 with 100 tracks. The renderer alone (D1b) must stay under 25 %, which leaves the other half for the rest of the callback (track FX, master FX, limiter, router).
 
 **Signal path (all three parts together):** track FX -> mono sources -> `G (4 x K) @ sources` with smoothed gains -> per-speaker fractional delay and trim -> bass fold (Casio bass added to FL and FR at -3 dB each) -> group gains (section 13) -> master FX per channel -> linked limiter -> logical columns FL FR RL RR -> output router (swaps the Casio columns). The renderer never swaps channels.
 
-#### D1: renderer core and offline reference (pure DSP, no engine edits, no tkinter)
+#### D1a: offline quad reference and bass fold (pure DSP, no live renderer, no engine edits, no tkinter) - BUILT 18 Dec 2026
+
+Result: `process_fold_block` in `spatial_calibration.py`, `render_quad_bed` (+ `StaticFractionalDelay`, `lagrange3_static_taps`) in `spatial_export.py`, `tests/reference_quad.py`, `tests/test_quad_reference.py` (32 tests, parity 2.6e-7). Open point for D1b / D2: the Casio crossover frequency (plan 150 - 180 Hz, registry default 80 Hz). See `HANDOFF_desk_quad_phaseD1a.md`.
+
+Goal: build and prove the parity target first, so D1b has something trusted to match.
+
+- Bass fold: a fold-into-front mode for the bass split (new function or a `fold_targets` argument next to `BassManagementProcessor` in `spatial_calibration.py`). High-pass the `small` speakers (the Casio pair) at `xover_hz` (150 - 180 Hz) and add the removed low band to FL and FR at -3 dB each. The existing processor sums the low band into an LFE channel and a quad layout has none, so this is new; the 7.1.4 behaviour is left untouched.
+- Offline reference: new `render_quad_bed(tracks, sample_rate, scene, speakers, limiter=False, ...)` in `spatial_export.py`, built from the same helpers as `render_surround_bed` but for a 4-speaker desk layout: panner gains, per-speaker fractional delay (`SpeakerSpec.delay_ms`, Lagrange-3), per-speaker trim (`gain_db`, polarity), the bass fold. Output is logical columns FL FR RL RR, no swapping. `render_surround_bed` itself is **not edited** (legacy exports stay bit-exact).
+- Independent slow reference: `tests/reference_quad.py`, plain NumPy, written from the maths in `SPATIAL_MATH.md`, no shared code with `render_quad_bed`, so a bug copied into both sides cannot pass.
+- Not in D1a: `spatial_quad_live.py`, block processing, smoothing across blocks, the benchmark, master FX, limiter, group gains, `audio_engine.py`, any Tk code.
+- Tests (`tests/test_quad_reference.py`): `render_quad_bed` equals `reference_quad` within 1e-5 for several scenes (static, moving, non-3D track, a track with spread) and lengths; a source at the FL azimuth lands mostly in FL (energy ratio threshold stated in the test); delays equal `delay_ms` to 0.05 sample on an impulse; bass fold: a 60 Hz tone on a Casio-only source comes out on FL and FR at -3 dB each and not on RL and RR, a 1 kHz tone is untouched; 7.1.4 bass management output unchanged; `render_surround_bed` unchanged (existing export tests and spatial goldens bit-exact); mutation check (remove the delay, the fold, the trim: each must fail a test).
+- Done when: the above pass and the failing set in this sandbox (no tkinter, h5py, soundfile) is identical to Phase C, compared test by test. End with `HANDOFF_desk_quad_phaseD1a.md` and a PROJECT zip.
+
+#### D1b: live renderer core (pure DSP, no engine edits, no tkinter; needs D1a)
 
 - New `spatial_quad_live.py` `LiveSpeakerRenderer(speakers, sample_rate, params, max_block, max_sources)`. `process(sources, positions, out)` takes `sources` (K x N, float32) and the per-source positions, fills a preallocated `out` (N x 4) in logical order FL FR RL RR.
 - Gains: `SpatialPannerEngine.compute_gain_matrix` once per block, smoothed across blocks with the existing `GainVectorSmoother` logic so there is no zipper noise. Spread comes from `vbap_spread_deg` and each track's spread, as in `render_surround_bed`.
-- Per-speaker fractional delay (`SpeakerSpec.delay_ms`, Lagrange-3, reuse `spatial_native` when the C library is present, NumPy fallback) and per-speaker trim (`gain_db`, polarity). Delay lines are allocated in `__init__`.
-- Bass fold: high-pass the `small` speakers (the Casio pair) at `xover_hz` (150 - 180 Hz) and add the removed low band to FL and FR at -3 dB each. Note: the existing `BassManagementProcessor` sums the low band into an LFE channel, and a quad layout has none, so D1 adds a fold-into-front mode (new function or a `fold_targets` argument) and leaves the 7.1.4 behaviour untouched.
-- Offline reference: new `render_quad_bed(tracks, sample_rate, scene, speakers, limiter=False, ...)` in `spatial_export.py`, built from the same helpers as `render_surround_bed` but for a 4-speaker desk layout. `render_surround_bed` itself is **not edited** (it only knows 7.1.4 and 5.1, and the legacy exports must stay bit-exact). Also an independent slow reference in `tests/reference_quad.py` (plain NumPy, written from the maths in `SPATIAL_MATH.md`, no shared code with the renderer) so a bug copied into both sides cannot pass.
-- Not in D1: master FX, limiter, group gains, `audio_engine.py` changes, any Tk code.
-- Tests (`tests/test_quad_live_core.py`): live equals `render_quad_bed` within 1e-5 **before the limiter** for the same scene, at blocks 64, 256 and 1024 and with a block size that does not divide the length; a source at the FL azimuth lands mostly in FL (energy ratio threshold stated in the test); delays equal `delay_ms` to 0.05 sample on an impulse; bass fold: a 60 Hz tone on a Casio-only source comes out on FL and FR at -3 dB each and not on RL and RR, a 1 kHz tone is untouched; no allocation after `__init__` (tracemalloc over 1000 blocks); the benchmark (renderer alone under 25 % of block time at block 256, 100 sources; the test skips with a message on a machine too slow to be meaningful); mutation check (remove the delay, the fold, the smoothing: each must fail a test); `tests/test_golden.py` and the spatial goldens unchanged.
-- Done when: all of the above pass and the failing set in this sandbox (no tkinter, h5py, soundfile) is identical to Phase C, compared test by test.
+- Per-speaker fractional delay (Lagrange-3, reuse `spatial_native` when the C library is present, NumPy fallback) and per-speaker trim; delay lines allocated in `__init__`. Bass fold uses the D1a function with block state kept between blocks.
+- Not in D1b: master FX, limiter, group gains, `audio_engine.py` changes, any Tk code.
+- Tests (`tests/test_quad_live_core.py`): live equals `render_quad_bed` (D1a) within 1e-5 **before the limiter** for the same scene, at blocks 64, 256 and 1024 and with a block size that does not divide the length; no allocation after `__init__` (tracemalloc over 1000 blocks); the benchmark (renderer alone under 25 % of block time at block 256, 100 sources; the test skips with a message on a machine too slow to be meaningful); mutation check (remove the delay, the fold, the smoothing: each must fail a test); `tests/test_golden.py` and the spatial goldens unchanged.
+- Done when: all of the above pass and the failing set is identical to D1a's, compared test by test. End with `HANDOFF_desk_quad_phaseD1b.md` and a PROJECT zip.
 
 #### D2: engine integration (the risky part: `audio_engine.py`)
 
@@ -185,7 +196,7 @@ Phase D as first written asked for eight things in one session (renderer, delay 
 - Master FX: four clones of the master chain (one per channel), created at mount and on chain change, not in the callback. Linked limiter: one gain computed from the loudest of the four channels and applied to all four, so the image does not shift; zero added latency (a soft, peak-linked design like the existing `soft_limit`, not the offline look-ahead limiter).
 - The renderer replaces the stereo path's clearing of columns 2 and above; the router runs afterwards as before; the capture tap still sees the routed output.
 - Tests (`tests/test_quad_engine.py`, fake 4-channel stream): music reaches RL and RR; a source at the FL azimuth lands mostly in FL through the whole callback; a stereo stream and legacy and headphone modes are bit-exact against the Phase C output (golden error 0.000e+00); the engine output equals `render_quad_bed` within 1e-5 with the limiter and master FX disabled; linked limiter keeps the ratio between the four channels; 100 tracks stay under 50 % of block time at block 256 through the real callback (`tools/profile_callback.py` gets a quad option); no allocation in the callback after warm-up; switching modes while playing does not click or crash; mutation checks on the branch condition, the fold and the limiter link.
-- Done when: the above pass, golden unchanged, the failing set identical to D1's.
+- Done when: the above pass, golden unchanged, the failing set identical to D1b's.
 
 #### D3: level sliders, Quad levels strip, speaker test panel
 
@@ -196,7 +207,7 @@ Phase D as first written asked for eight things in one session (renderer, delay 
 - The strip is Tk and is not run in the sandbox: QA M42 (sliders with pink noise on all four) and M45 are checked on your PC.
 - Done when: the logic tests pass, the UI code follows the existing tab pattern and is listed in the handoff as "not seen on a real screen", golden unchanged.
 
-**Overall Phase D done when** (the original list, now spread over D1 - D3): live output equals the offline quad render within 1e-5 for the same scene (D1, D2); a source at the FL azimuth lands mostly in FL (D1, D2); 100 tracks under 50 % of block time at block 256 (D1 renderer under 25 %, D2 whole callback under 50 %); legacy projects bit-exact (every part); moving Common changes both pairs by the same number of dB and leaves the front-to-rear difference unchanged (D3); with Common 0 and CTK 0 the rear pair is bit-identical to the unscaled signal (D3).
+**Overall Phase D done when** (the original list, now spread over D1a - D3): live output equals the offline quad render within 1e-5 for the same scene (D1a, D1b, D2); a source at the FL azimuth lands mostly in FL (D1a, D1b, D2); 100 tracks under 50 % of block time at block 256 (D1b renderer under 25 %, D2 whole callback under 50 %); legacy projects bit-exact (every part); moving Common changes both pairs by the same number of dB and leaves the front-to-rear difference unchanged (D3); with Common 0 and CTK 0 the rear pair is bit-identical to the unscaled signal (D3).
 
 ### Phase E: calibration tool
 
@@ -207,7 +218,7 @@ Phase D as first written asked for eight things in one session (renderer, delay 
 
 - CHANGELOG v058, HANDOFF file, QA rows M34 - M42, README section, `version.py` bump (it still says 2.0), full `python -m unittest discover -s tests -t .` run.
 
-**Order:** A, B, C, D1, D2, D3, E, F. A and B need no sound card.
+**Order:** A, B, C, D1a, D1b, D2, D3, E, F. A and B need no sound card.
 
 ## 8. Speaker test suite
 
@@ -236,7 +247,7 @@ Calibration rule: match everything to the weakest speaker (the Casio). Never boo
 - Casio AUDIO IN internals are unknown; it may add a small delay. The probe tool measures it.
 - Narrow rear pair means weak side images; the r_E map and T7 show how weak.
 - Windows enhancements and the generic Microsoft driver can break the plan (steps 1 and 5).
-- Real-time budget: four channels plus per-speaker delays must stay under 50 % of block time; D1 benchmarks the renderer alone (under 25 %) and D2 the whole callback (under 50 %).
+- Real-time budget: four channels plus per-speaker delays must stay under 50 % of block time; D1b benchmarks the renderer alone (under 25 %) and D2 the whole callback (under 50 %).
 - Casio orientation is still unanswered (section 12); until T1 is done by ear the default `back_panel_to_listener` is only a guess.
 - The Altec starting offset of -4.8 dB (section 13) is an estimate from the power ratio, not a measurement; T4 and T10 replace it.
 - None of the new audio code has been run on a real sound card.
@@ -365,10 +376,55 @@ Common changes both pairs by the same number of dB, so the balance between Altec
 | A | geometry, 4 presets, registry group, Layout tab fields | `casio_orientation`, 3 level settings, `casio_column_map`, `quad_group_gains_db`, orientation drop-down and sliders (store only) |
 | B | speaker test generator (T1 - T7, T9) | tests go through the router so T1 is literal |
 | C | 4-channel stream, fallback to 2 | output router applies `casio_orientation` live |
-| D1 | renderer core: panner gains, per-speaker delay and trim, bass fold, quad offline reference `render_quad_bed`, parity test, renderer benchmark | none (DSP only) |
+| D1a | offline quad reference: bass fold into FL/FR, `render_quad_bed`, independent `tests/reference_quad.py`, reference tests (**built**) | none (DSP only) |
+| D1b | live renderer core: `LiveSpeakerRenderer` (panner gains, per-speaker delay and trim, bass fold), parity with D1a within 1e-5, no-allocation test, renderer benchmark | none (DSP only) |
 | D2 | engine integration: quad branch in the callback, master FX per channel, linked limiter, non-3D tracks to front, whole-callback benchmark | none |
 | D3 | smoothed CTK / Altec / Common gains, Mixer tab Quad levels strip mirrored in Layout tab, optional Speaker test panel | the three sliders go live |
 | E | phone-based delay probe and level mode | none |
 | F | CHANGELOG v058, HANDOFF, README, version bump, QA M34 - M42, full test run | rows M41 - M42 |
 
 **Real-PC checks:** T1 (identify, decides orientation) then T4 and T10 (levels and sliders), T5 with the probe, T7 circle, T8 bass fold, T9 clip; QA rows M34 - M42 in `QA_RESULTS.md`.
+
+## 15. Project zip structure (added 18 Dec 2026)
+
+Every session starts from the latest project zip and ends with a new one, so the layout has to stay the same.
+
+**File name:** `PROJECT_v<snapshot>_desk_quad_phase<X>[_note].zip`, for example `PROJECT_v060_desk_quad_phaseC_D1split.zip`. The snapshot number is the project number in the file name; the CHANGELOG release heading for this work is v058. Next zips: `..._phaseD1a.zip`, `..._phaseD1b.zip`, `..._phaseD2.zip`, `..._phaseD3.zip`, `..._phaseE.zip`, `..._phaseF.zip`.
+
+**Layout (one root folder, `aux2note/`):**
+
+```
+aux2note/
+  README.md                     project overview
+  CODE/                         the app; this is what runs on your PC
+    *.py                        app and engine modules (audio_engine.py, spatial_*.py, tab_*.py, desk_quad.py ...)
+    CHANGELOG.md                newest entry on top (v058 Desk Quad)
+    README.md                   how to run; section 11 is Desk Quad
+    version.py
+    *.bat                       run_speaker_test.bat, run_experiments.bat ...
+    presets/                    desk_quad_measurements.template.json
+    native/                     spatial_accel.c, build_native.py, libspatial_accel.so
+    tools/                      speaker_test_cli.py, profile_callback.py, golden*.py ...
+    tests/                      test_*.py, reference_*.py, golden/*.npz
+    docs/                       DESK_QUAD_PLAN.md, HANDOFF_desk_quad_plan.md (work board),
+                                HANDOFF_desk_quad_phase<X>.md (one per finished phase),
+                                DESK_QUAD_MEASUREMENTS.md, QA_RESULTS.md, MANUAL_TEST_GUIDE.md
+  DELIVERABLES/                 per-task evidence (screenshots, usage notes); INDEX.md lists them
+  RESEARCH/                     study S001 (low latency without crackle): protocol, notes, evidence
+  figures/                      report figures and app screenshots
+  src/                          make_figures.py
+  docs/                         LINKEDIN_POST.md, BLOG_DRAFT.md, PHOTO_CHECKLIST.md
+```
+
+**Where each phase puts its files:**
+
+| Phase | New code | New tests | New handoff (all in `CODE/docs/`) |
+|---|---|---|---|
+| D1a | bass fold in `spatial_calibration.py`; `render_quad_bed` in `spatial_export.py` | `tests/reference_quad.py`, `tests/test_quad_reference.py` | `HANDOFF_desk_quad_phaseD1a.md` |
+| D1b | `spatial_quad_live.py` | `tests/test_quad_live_core.py` | `HANDOFF_desk_quad_phaseD1b.md` |
+| D2 | quad branch in `audio_engine.py`; `quad_rear_ambience_db` in `spatial_params.py`; quad option in `tools/profile_callback.py` | `tests/test_quad_engine.py` | `HANDOFF_desk_quad_phaseD2.md` |
+| D3 | `QuadGroupGains`; Quad levels strip in `tab_mixer.py` and `tab_layout.py`; optional Speaker test panel | `tests/test_quad_levels.py` | `HANDOFF_desk_quad_phaseD3.md` |
+| E | `tools/speaker_probe.py` | its tests | `HANDOFF_desk_quad_phaseE.md` |
+| F | `version.py`, README, CHANGELOG | full run | `HANDOFF_desk_quad_phaseF.md` |
+
+**End of every session, in this order:** (1) new tests pass and the failing set matches the previous phase test by test; (2) golden tests bit-exact; (3) `CHANGELOG.md` entry on top; (4) the status line and table row in `DESK_QUAD_PLAN.md` and `HANDOFF_desk_quad_plan.md`; (5) the handoff file with a start prompt for the next phase; (6) `DELIVERABLES/INDEX.md` row if there is evidence; (7) the new PROJECT zip, with the same layout as above and no stray folders.

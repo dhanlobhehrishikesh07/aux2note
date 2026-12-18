@@ -464,6 +464,9 @@ def design_lr4_crossover(xover_hz=80.0, sample_rate=48000):
     return np.vstack([lp2, lp2]), np.vstack([hp2, hp2])
 
 
+FOLD_GAIN_DB = -3.0   # fold-into-front level of the small speakers' bass, per target (desk quad)
+
+
 class BassManagementProcessor:
     """Real-time-safe LR4 bass management for multi-speaker arrays.
 
@@ -532,6 +535,55 @@ class BassManagementProcessor:
             sub_sum += lp
 
         out[:, lfe_idx] = (out[:, lfe_idx].astype(np.float64) + sub_sum).astype(np.float32)
+        return out
+
+    def process_fold_block(self, multi_in, fold_targets=None, fold_gain_db=FOLD_GAIN_DB, params=None):
+        """Fold-into-front bass management for layouts WITHOUT an LFE channel (desk quad).
+
+        Same LR4 split as `process_block`, but the low band of every enabled
+        `small` speaker is added to each of the `fold_targets` channels at
+        `fold_gain_db` (default -3 dB each) instead of to an LFE channel:
+          * small speaker keeps only its high-passed band `H_HP_LR4`,
+          * `bass = sum over small speakers of H_LP_LR4 * x`,
+          * every target channel gets `+ 10^(fold_gain_db/20) * bass`.
+        `fold_targets` defaults to every enabled, non-small, non-LFE speaker (FL and FR).
+        Input and output keep the dtype of `multi_in` (float32 or float64); filtering
+        runs in float64 with filter state kept between calls, like `process_block`.
+        With bass management disabled, no small speaker or no target the block is
+        returned unchanged (a copy), so no bass is ever removed without being added
+        somewhere else. `process_block` (7.1.4 / LFE behaviour) is not touched.
+        """
+        if params is not None:
+            self.sync_params(params)
+        arr = np.asarray(multi_in)
+        if arr.dtype not in (np.float32, np.float64):
+            arr = arr.astype(np.float32)
+        if arr.ndim != 2 or arr.shape[0] == 0 or not self.params["bass_mgmt_enabled"]:
+            return arr.copy()
+        if fold_targets is None:
+            fold_targets = [
+                i for i, sp in enumerate(self.speakers)
+                if sp.enabled and not getattr(sp, "small", False) and i != self.lfe_idx
+            ]
+        targets = [int(t) for t in fold_targets]
+        small = [
+            ch for ch, sp in enumerate(self.speakers)
+            if ch != self.lfe_idx and sp.enabled and getattr(sp, "small", False)
+        ]
+        if not targets or not small:
+            return arr.copy()
+
+        out = arr.copy()
+        bass = np.zeros(arr.shape[0], dtype=np.float64)
+        for ch in small:
+            sig = arr[:, ch].astype(np.float64)
+            hp, self._zi_hp[ch] = sosfilt(self._sos_hp, sig, zi=self._zi_hp[ch])
+            lp, self._zi_lp[ch] = sosfilt(self._sos_lp, sig, zi=self._zi_lp[ch])
+            out[:, ch] = hp.astype(arr.dtype)
+            bass += lp
+        g = float(10.0 ** (float(fold_gain_db) / 20.0))
+        for t in targets:
+            out[:, t] = (out[:, t].astype(np.float64) + g * bass).astype(arr.dtype)
         return out
 
 

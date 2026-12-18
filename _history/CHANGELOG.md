@@ -1,5 +1,11 @@
 # Change log (reconstructed from saved folders)
 
+## M30
+
+Desk Quad phase D1a: offline reference renderer and bass fold into the front pair.
+
+[Details](versions/M30.md)
+
 ## M29b
 
 Variant of M29: same code, with differences in documents or data
