@@ -1,5 +1,11 @@
 # Change log (reconstructed from saved folders)
 
+## M35b
+
+Variant of M35: same code, with differences in documents or data
+
+[Details](versions/M35b.md)
+
 ## M35a
 
 Desk Quad phase E: phone-based speaker calibration tool.
