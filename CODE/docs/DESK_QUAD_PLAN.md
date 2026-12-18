@@ -1,6 +1,6 @@
 # Desk Quad Plan: Altec VS4121 (front) + Casio CTK-2500 (rear)
 
-Aux2Note / Live Looper Pro. Written 18 Dec 2026, on top of v057. **Status: Phases A (geometry, presets, settings, Layout tab controls) and B (speaker test generator) built; Phase C built; Phases D1a (offline quad reference and bass fold), D1b (live renderer core), D2a and D2b (engine integration) and D3 (level sliders, Quad levels strip) built; Phase D is split into D1a, D1b, D2a, D2b, D3 (section 7); Phases E and F not built. Nothing has run on a real sound card.**
+Aux2Note / Live Looper Pro. Written 18 Dec 2026, on top of v057. **Status: Phases A (geometry, presets, settings, Layout tab controls) and B (speaker test generator) built; Phase C built; Phases D1a (offline quad reference and bass fold), D1b (live renderer core), D2a and D2b (engine integration), D3 (level sliders, Quad levels strip) and E (phone calibration tool) built; Phase D is split into D1a, D1b, D2a, D2b, D3 (section 7); Phase F not built. On the real PC so far: Windows quad set up, T1 beeps heard from the right speakers.**
 **Rev 2 (18 Dec 2026):** (1) the Casio orientation question is now a pinned open item and a setting you can change at any time (section 12); (2) three level sliders, one for the Casio (CTK), one for the Altec, one common to both (section 13). Phases A, C, D, F, tests T4 / T10 and QA rows M41 - M42 were updated to match. The plan was also tidied: at-a-glance box, contents, a one-page checklist (section 14), and details from the separate written-up copy were merged in.
 Work board and start prompts: `HANDOFF_desk_quad_plan.md`. Fill-in sheet for your measurements: `DESK_QUAD_MEASUREMENTS.md`.
 
@@ -12,10 +12,10 @@ Work board and start prompts: `HANDOFF_desk_quad_plan.md`. Fill-in sheet for you
 | Hardware | Altec on the green jack (2.1, stereo into the sub unit), Casio AUDIO IN on the blue jack set as Rear speakers; Windows Quadraphonic, 48000 Hz, WASAPI shared |
 | Layout | Casio first (fixed width), Altec fitted around it; recommended start = Rectangle, 66 cm wide, 70 cm ahead and behind (section 11) |
 | Level control | Three sliders: CTK only, Altec only, Common for both (section 13) |
-| Casio orientation | OPEN: keys or back panel toward you; a setting you can change any time (section 12) |
+| Casio orientation | `back_panel_to_listener` confirmed by T1 on 18 Dec 2026 (still a setting you can change any time, section 12) |
 | Code | Phases A to F, A and B need no sound card (section 7); `run_speaker_test.bat` plays the tests already |
-| Status | Phases A, B, C, D1a, D1b, D2a, D2b and D3 built and tested (38 + 62 + 42 + 32 + 32 + 50 + 45 + 32 new tests); Phase D split into D1a / D1b / D2a / D2b / D3, all built, E and F not built; nothing run on a real sound card; Layout tab controls and the Output channels drop-down not yet seen on a real screen |
-| Next step | You: place the speakers (D0), try T1 with `run_speaker_test.bat T1` on a 4-channel device, check the Layout tab and the Output channels drop-down (QA M43, M45). Then Phase E (calibration tool), one session (D1a, D1b, D2a, D2b and D3 are done: `HANDOFF_desk_quad_phaseD1a.md`, `_phaseD1b.md`, `_phaseD2a.md`, `_phaseD2b.md`, `_phaseD3.md`; try quad mode and the sliders on the real PC: QA M46, M47 and M48) |
+| Status | Phases A, B, C, D1a, D1b, D2a, D2b, D3 and E built and tested (38 + 62 + 42 + 32 + 32 + 50 + 45 + 32 + 54 new tests); Phase D split into D1a / D1b / D2a / D2b / D3, all built, F not built; real PC so far: Windows quad, Casio power, T1 beep order (all correct); Layout tab controls and the Output channels drop-down not yet seen on a real screen |
+| Next step | You: run the quad playback checks (QA M46 - M48), then record the phone probes (QA M49 delay, M50 level; `HANDOFF_desk_quad_phaseE.md` has the steps), check the Layout tab and the Output channels drop-down on a real screen (M43, M45). Then Phase F (docs and release), one session. |
 
 ### Contents
 
@@ -228,10 +228,11 @@ D2 was planned as one session. `audio_engine.py` is 1373 lines, the callback and
 
 **Overall Phase D done when** (the original list, now spread over D1a - D3): live output equals the offline quad render within 1e-5 for the same scene (D1a, D1b, D2); a source at the FL azimuth lands mostly in FL (D1a, D1b, D2); 100 tracks under 50 % of block time at block 256 (D1b renderer under 25 %, D2 whole callback under 50 %); legacy projects bit-exact (every part); moving Common changes both pairs by the same number of dB and leaves the front-to-rear difference unchanged (D3); with Common 0 and CTK 0 the rear pair is bit-identical to the unscaled signal (D3).
 
-### Phase E: calibration tool
+### Phase E: calibration tool - BUILT 18 Dec 2026
 
 - New `tools/speaker_probe.py`: plays a click train one speaker at a time, 1.000 s apart; you record it with a phone at the listening spot; it finds each click, compares the gaps with 1.000 s to get per-speaker extra delay (phone clock cancels because only differences matter) and writes `delay_ms` trims to the layout JSON. Second mode: pink noise per speaker for level matching.
 - Done when: injected delays of 0.5, 1 and 3 ms are recovered within 0.1 ms on synthetic recordings.
+- **Result (18 Dec 2026, built; plan change 4):** `tools/speaker_probe.py`, `run_speaker_probe.bat`, registry group `Speaker Probe` (8 settings), `tests/test_speaker_probe.py` (54 tests). Two changes to the text above, both for the same reason (the phone clock): the clicks are not played one speaker after another in blocks but round-robin (FL FR RL RR FL FR ...), because with speaker blocks a phone clock that runs 100 ppm fast looks exactly like a delay between speakers, while with round-robin a least-squares fit separates the two; and each click is a 20 ms sweep 600 Hz - 8 kHz found by a matched filter (same timing precision as a pulse, much better against room noise and a quiet Casio). A start marker (the sweep twice, 0.4 s apart, all four speakers) tells the analysis which sweep is which. Injected 0.5 / 1 / 3 ms are recovered to better than 0.02 ms (asked: 0.1 ms), also with a phone at 44.1 kHz, +-300 ppm clock drift, 0 dB SNR and reflections 3 dB louder than the direct sound. The written `delay_ms` are `max(tau) - tau_k`: they replace the geometry delays (the probe plays with no delay, so they contain the distance differences and the Casio's own latency). `play --apply-layout` verifies them with a second recording. Level mode suggests the Altec and CTK sliders (weaker pair stays at 0 dB). Not tried with a real phone: QA M49, M50.
 
 ### Phase F: docs and release
 

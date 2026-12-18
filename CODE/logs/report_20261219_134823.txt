@@ -1,0 +1,64 @@
+LIVE LOOPER PRO 2.0 DEBUG REPORT  2026-12-19 13:48:23
+
+== VERSIONS ==
+OS: Linux-6.18.44-fc-v3140-x86_64-with-glibc2.39
+Python: 3.12.3 (64bit)
+numpy: 2.5.4
+scipy: 1.18.1
+sounddevice: installed
+soundfile: 0.14.0
+lameenc: not installed
+Power plan: n/a (not Windows or could not be read)
+
+== SETTINGS ==
+block_size: 160
+calibration: None
+driver: Windows WASAPI
+exclusive: True
+in_device: 
+out_channels: 2
+out_device: 
+record_offset_ms: 0.0
+sample_rate: 48000
+split: True
+
+== ENGINE ==
+state: IDLE
+transport: STOPPED
+mode: IDLE
+config: -
+sample rate / block: 48000 Hz / 160
+reported latency (ms): 0.0
+measured RTT (ms): -
+record offset (samples): 0
+CPU (ours): 0.0 % (peak 0.0 %)
+CPU (PortAudio): -
+xruns / overruns: 0 / 0
+split stream: -
+blocks processed: 0
+tracks: 0
+playhead (s): 0.00
+peak L / R / in: 0.00 / 0.00 / 0.00
+test signal: off
+log queue (GUI): -
+
+== TELEMETRY ==
+blocks: 0
+cpu_avg_pct: 0.0
+cpu_peak_pct: 0.0
+last_ms: 0.0
+avg_ms: 0.0
+max_ms: 0.0
+block_ms: 0.0
+xruns: 0
+overruns: 0
+input_underflow: 0
+input_overflow: 0
+output_underflow: 0
+output_overflow: 0
+
+== CALIBRATION ==
+none
+
+== LAST 100 LOG LINES ==
+13:48:23 INFO  [SYS] marker for report

@@ -754,6 +754,55 @@ PARAM_REGISTRY = (
         description="Time for the moving test source (T7) to go once around the head.",
         math_note="azimuth(t) = 360 deg * t / period, panned in pairs between neighbouring speakers with a constant-power law.",
     ),
+    # ---- Speaker Probe (Desk Quad Phase E, tools/speaker_probe.py, plan section 7) ---- #
+    ParamSpec(
+        key="spk_probe_level_dbfs", group="Speaker Probe", label="Probe Level (RMS)", unit="dBFS",
+        kind="float", default=-20.0, min=-60.0, max=-6.0,
+        description="RMS level of the probe sweeps and of the probe noise. Start low: the Casio speakers are only 2 W. Raise it if the phone recording is noisy.",
+        math_note="gain = 10^(level/20) on a unit-RMS signal; capped so the peak never exceeds 0.99 full scale.",
+    ),
+    ParamSpec(
+        key="spk_probe_rounds", group="Speaker Probe", label="Probe Rounds", unit="",
+        kind="int", default=8, min=3, max=20,
+        description="How many times the sweep visits FL, FR, RL, RR in turn (delay probe). More rounds average out room noise and let the tool remove the phone's clock drift.",
+        math_note="Train length = 4 * rounds sweeps; the error of a speaker's delay falls about as 1 / sqrt(rounds).",
+    ),
+    ParamSpec(
+        key="spk_probe_period_s", group="Speaker Probe", label="Probe Click Gap", unit="s",
+        kind="float", default=1.0, min=0.5, max=2.0,
+        description="Time between two sweeps in the delay probe (different speakers, one after the other). The analysis must use the same value.",
+        math_note="Sweep n of the train is played at 1.4 s + n * period on speaker (n mod 4); phone clock offset cancels because only differences between speakers are used.",
+    ),
+    ParamSpec(
+        key="spk_probe_sweep_lo_hz", group="Speaker Probe", label="Probe Sweep Start", unit="Hz",
+        kind="float", default=600.0, min=200.0, max=2000.0,
+        description="Start frequency of the probe sweep (the Casio cannot reproduce bass).",
+        math_note="Linear chirp f(t) = lo + (hi - lo) * t / T, Hann window, matched filter in the analysis.",
+    ),
+    ParamSpec(
+        key="spk_probe_sweep_hi_hz", group="Speaker Probe", label="Probe Sweep End", unit="Hz",
+        kind="float", default=8000.0, min=2000.0, max=16000.0,
+        description="End frequency of the probe sweep.",
+        math_note="Time resolution of the matched filter is about 1 / (hi - lo) = 0.14 ms at the defaults; the peak is interpolated to a small fraction of a sample.",
+    ),
+    ParamSpec(
+        key="spk_probe_sweep_ms", group="Speaker Probe", label="Probe Sweep Length", unit="ms",
+        kind="float", default=20.0, min=5.0, max=100.0,
+        description="Length of one probe sweep. Longer sweeps carry more energy and survive a noisy room better.",
+        math_note="Matched-filter gain = 10 log10(T * (hi - lo)) dB over a single click of the same peak level.",
+    ),
+    ParamSpec(
+        key="spk_probe_level_hold_s", group="Speaker Probe", label="Probe Noise Hold", unit="s",
+        kind="float", default=4.0, min=2.0, max=10.0,
+        description="Seconds of pink noise per speaker in the level probe. The first and last 0.4 s of each are not measured.",
+        math_note="Level = 10 log10(mean(x^2)) of the band-passed recording inside the held part, noise floor subtracted in power.",
+    ),
+    ParamSpec(
+        key="spk_probe_level_passes", group="Speaker Probe", label="Probe Noise Passes", unit="",
+        kind="int", default=2, min=1, max=5,
+        description="How many times the level probe visits FL, FR, RL, RR in turn; the levels are averaged.",
+        math_note="Mean of the per-pass levels in dB.",
+    ),
 )
 
 PARAM_BY_KEY = {spec.key: spec for spec in PARAM_REGISTRY}
