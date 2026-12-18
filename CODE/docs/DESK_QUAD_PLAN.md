@@ -14,8 +14,8 @@ Work board and start prompts: `HANDOFF_desk_quad_plan.md`. Fill-in sheet for you
 | Level control | Three sliders: CTK only, Altec only, Common for both (section 13) |
 | Casio orientation | OPEN: keys or back panel toward you; a setting you can change any time (section 12) |
 | Code | Phases A to F, A and B need no sound card (section 7); `run_speaker_test.bat` plays the tests already |
-| Status | Phases A, B, C, D1a and D1b built and tested (38 + 62 + 42 + 32 + 32 new tests); Phase D split into D1a / D1b / D2a / D2b / D3, D2a, D2b and D3 not built, E and F not built; nothing run on a real sound card; Layout tab controls and the Output channels drop-down not yet seen on a real screen |
-| Next step | You: place the speakers (D0), try T1 with `run_speaker_test.bat T1` on a 4-channel device, check the Layout tab and the Output channels drop-down (QA M43, M45). Then Phase D2a (renderer in the engine callback), D2b (master FX per channel, linked limiter, ambience, benchmark), D3 (level sliders and Mixer strip), one session each (D1a and D1b are done: `HANDOFF_desk_quad_phaseD1a.md`, `HANDOFF_desk_quad_phaseD1b.md`) |
+| Status | Phases A, B, C, D1a, D1b and D2a built and tested (38 + 62 + 42 + 32 + 32 + 50 new tests); Phase D split into D1a / D1b / D2a / D2b / D3, D2b and D3 not built, E and F not built; nothing run on a real sound card; Layout tab controls and the Output channels drop-down not yet seen on a real screen |
+| Next step | You: place the speakers (D0), try T1 with `run_speaker_test.bat T1` on a 4-channel device, check the Layout tab and the Output channels drop-down (QA M43, M45). Then Phase D2b (master FX per channel, linked limiter, ambience, benchmark), D3 (level sliders and Mixer strip), one session each (D1a, D1b and D2a are done: `HANDOFF_desk_quad_phaseD1a.md`, `_phaseD1b.md`, `_phaseD2a.md`; try quad mode on the real PC: QA M46) |
 
 ### Contents
 
@@ -205,6 +205,7 @@ D2 was planned as one session. `audio_engine.py` is 1373 lines, the callback and
 - Tests (`tests/test_quad_engine.py`, fake 4-channel stream): music reaches RL and RR; a source at the FL azimuth lands mostly in FL through the whole callback; a stereo stream and legacy and headphone modes are bit-exact against the Phase C output (golden error 0.000e+00); the engine output equals `render_quad_bed` within 1e-5 with master FX flat and the signal below the soft limiter; a track that did not move reuses its gains (the panner is not called); mode fallback logs one line; mutation checks on the branch condition and on the renderer's fold.
 - Not in D2a: master FX per channel, the linked limiter, `quad_rear_ambience_db`, the 100-track benchmark, the no-allocation test, the mode-switch click test, any Tk code.
 - Done when: the above pass, golden unchanged, the failing set identical to D1b's (29 names). End with `HANDOFF_desk_quad_phaseD2a.md` and a PROJECT zip.
+- **Result (18 Dec 2026, built):** `quad_mixer.py` (`quad_reason`, `QuadMixer`: slots, gain reuse, renderer glue) and `AudioEngine.quad_sync` / `_mix_tracks_quad` / `_quad_output`; a separate method instead of a branch inside `_mix_tracks_direct`, so the stereo mixer is untouched. `tests/test_quad_engine.py` (50 tests): other modes equal the D1b engine exactly (`tests/golden/engine_modes_D1b.npz`), engine equals `render_quad_bed` (measured 8e-8 vbap, 2e-7 legacy), gain reuse, one log line, mutation checks. Decisions: look-ahead is off in quad mode (it carries a stereo mix); the renderer is built on the UI thread (`quad_sync` at mount and from `housekeeping`); non-3D tracks use two fixed-gain slots so they keep the speaker delay and trim. Master FX are NOT applied in quad mode until D2b. See `HANDOFF_desk_quad_phaseD2a.md`.
 
 #### D2b: master FX per channel, linked limiter, ambience, benchmark (needs D2a; edits `audio_engine.py`)
 
@@ -394,7 +395,7 @@ Common changes both pairs by the same number of dB, so the balance between Altec
 | C | 4-channel stream, fallback to 2 | output router applies `casio_orientation` live |
 | D1a | offline quad reference: bass fold into FL/FR, `render_quad_bed`, independent `tests/reference_quad.py`, reference tests (**built**) | none (DSP only) |
 | D1b | live renderer core: `LiveSpeakerRenderer` (panner gains, per-speaker delay and trim, bass fold), parity with D1a within 1e-5, no-allocation test, renderer benchmark (**built**) | none (DSP only) |
-| D2a | engine integration part 1: quad branch in the callback, renderer lifecycle, gain reuse, non-3D tracks to FL/FR, per-channel soft limit | none |
+| D2a | engine integration part 1: quad branch in the callback, renderer lifecycle, gain reuse, non-3D tracks to FL/FR, per-channel soft limit (**built**) | none |
 | D2b | engine integration part 2: master FX per channel, linked limiter, rear ambience setting, whole-callback benchmark, no-allocation and click tests | none |
 | D3 | smoothed CTK / Altec / Common gains, Mixer tab Quad levels strip mirrored in Layout tab, optional Speaker test panel | the three sliders go live |
 | E | phone-based delay probe and level mode | none |
@@ -439,7 +440,7 @@ aux2note/
 |---|---|---|---|
 | D1a | bass fold in `spatial_calibration.py`; `render_quad_bed` in `spatial_export.py` | `tests/reference_quad.py`, `tests/test_quad_reference.py` | `HANDOFF_desk_quad_phaseD1a.md` |
 | D1b | `spatial_quad_live.py` | `tests/test_quad_live_core.py` | `HANDOFF_desk_quad_phaseD1b.md` |
-| D2a | quad branch in `audio_engine.py` (renderer lifecycle, gain reuse) | `tests/test_quad_engine.py` | `HANDOFF_desk_quad_phaseD2a.md` |
+| D2a | quad branch in `audio_engine.py` (renderer lifecycle, gain reuse), `quad_mixer.py` | `tests/test_quad_engine.py`, `tests/engine_mode_cases.py`, `tests/golden/engine_modes_D1b.npz` | `HANDOFF_desk_quad_phaseD2a.md` |
 | D2b | master FX per channel, linked limiter in `audio_engine.py`; `quad_rear_ambience_db` in `spatial_params.py`; quad option in `tools/profile_callback.py` | `tests/test_quad_engine.py` (extended) | `HANDOFF_desk_quad_phaseD2b.md` |
 | D3 | `QuadGroupGains`; Quad levels strip in `tab_mixer.py` and `tab_layout.py`; optional Speaker test panel | `tests/test_quad_levels.py` | `HANDOFF_desk_quad_phaseD3.md` |
 | E | `tools/speaker_probe.py` | its tests | `HANDOFF_desk_quad_phaseE.md` |

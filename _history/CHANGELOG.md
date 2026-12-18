@@ -1,5 +1,11 @@
 # Change log (reconstructed from saved folders)
 
+## M32
+
+Desk Quad phase D2a: live renderer runs inside the audio engine.
+
+[Details](versions/M32.md)
+
 ## M31b
 
 Variant of M31: same code, with differences in documents or data
