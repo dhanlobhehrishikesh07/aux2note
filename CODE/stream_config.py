@@ -11,6 +11,12 @@ The ladder (each step is tried in order until one opens):
        already exist, because tracks cache the sample rate)
     4. Fail with a clear message
 
+Desk Quad (Phase C): when more than 2 output channels are asked for (4 = FL FR RL RR),
+steps 1 - 3 are tried with all channels first and then the same steps again with 2 channels
+(stereo, the rear speakers stay silent). Losing the rear pair is worse than a little latency,
+so a 4-channel shared stream is preferred over a 2-channel exclusive one. The engine logs
+the step-down. With 2 channels the ladder is exactly the old one.
+
 Rate-change rule: the engine rate may only change while NO tracks exist.
 """
 
@@ -20,6 +26,8 @@ from typing import List, Optional
 DEFAULT_RATE = 48000
 DEFAULT_BLOCK = 64
 SUPPORTED_RATES = (44100, 48000)
+SUPPORTED_OUT_CHANNELS = (2, 4)          # 2 = stereo, 4 = quad (FL FR RL RR)
+DEFAULT_OUT_CHANNELS = 2
 WASAPI_NAME = "Windows WASAPI"
 
 
@@ -36,18 +44,22 @@ class StreamConfig:
     channels_out: int = 2
     split: bool = False             # exclusive: separate input + output streams (see split_stream.py)
 
+    def _channels_suffix(self) -> str:
+        """Empty for stereo so every old label and log line stays exactly as it was."""
+        return "" if self.channels_out == DEFAULT_OUT_CHANNELS else f" {self.channels_out}ch"
+
     def mode_label(self) -> str:
         mode = "WASAPI EXCLUSIVE" if self.exclusive else "SHARED"
         if self.exclusive and self.split:
             mode += " SPLIT"
-        return f"{mode} {self.sample_rate} Hz / {self.block_size}"
+        return f"{mode} {self.sample_rate} Hz / {self.block_size}{self._channels_suffix()}"
 
     def short_label(self) -> str:
         """Used in the 'Trying ...' log line, e.g. 'exclusive 48000/64'."""
         mode = "exclusive" if self.exclusive else "shared"
         if self.exclusive and self.split:
             mode += "-split"
-        return f"{mode} {self.sample_rate}/{self.block_size}"
+        return f"{mode} {self.sample_rate}/{self.block_size}{self._channels_suffix()}"
 
 
 def other_rate(rate: int) -> int:
@@ -68,11 +80,29 @@ def build_ladder(cfg: StreamConfig, tracks_exist: bool,
     else:
         steps.append(cfg)
 
+    # Desk Quad: after every multi-channel step, the same steps with 2 channels.
+    if cfg.channels_out > DEFAULT_OUT_CHANNELS:
+        steps = steps + [replace(s, channels_out=DEFAULT_OUT_CHANNELS) for s in steps]
+
     unique: List[StreamConfig] = []
     for s in steps:
         if s not in unique:
             unique.append(s)
     return unique
+
+
+def check_out_channels(cfg: StreamConfig, devices) -> Optional[str]:
+    """None if the output device can open `cfg.channels_out` channels (or if we cannot tell,
+    in which case PortAudio decides), otherwise a human-readable reason.
+    `devices` is the list from sd.query_devices()."""
+    try:
+        have = int(devices[cfg.out_device]["max_output_channels"])
+    except Exception:
+        return None
+    if cfg.channels_out > have:
+        return (f"the output device offers {have} channel(s), but {cfg.channels_out} were asked for "
+                "(Windows: Sound > Speakers > Configure > Quadraphonic, and the blue jack as Rear speakers)")
+    return None
 
 
 def check_same_hostapi(cfg: StreamConfig, devices, hostapis) -> Optional[str]:

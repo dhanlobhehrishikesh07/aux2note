@@ -1,5 +1,11 @@
 # Change log (reconstructed from saved folders)
 
+## M29a
+
+Desk Quad phase C: four-channel output stream.
+
+[Details](versions/M29a.md)
+
 ## M28
 
 Desk Quad phase B: speaker test signal generator.

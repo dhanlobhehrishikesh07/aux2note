@@ -16,8 +16,10 @@ to Quadraphonic in Windows first (plan section 5).  Output column order is
 Start with a low `--level` (default -20 dBFS RMS); the Casio speakers are only 2 W.
 Stop with Ctrl+C (the sound fades out first).
 
-This tool opens its own stream; the live engine joins in Phase C.  It has been
-tested only with a fake stream, never on a real sound card.
+This tool opens its own stream (no project needed).  Since Phase C the signal writes
+logical columns FL FR RL RR and `output_router.OutputRouter` applies the Casio orientation,
+the same code the live engine uses.  It has been tested only with a fake stream, never on
+a real sound card.
 """
 import argparse
 import os
@@ -32,6 +34,7 @@ import numpy as np  # noqa: E402
 
 import speaker_test as st  # noqa: E402
 from desk_quad import casio_column_map, CASIO_ORIENTATIONS, ORIENT_BACK  # noqa: E402
+from output_router import OutputRouter  # noqa: E402
 
 
 def parse_targets(text):
@@ -47,17 +50,20 @@ def build_signal(args):
         opts["targets"] = t
     if args.hold is not None:
         opts["hold_s"] = args.hold
+    # Logical columns (FL FR RL RR = 0..3); the router applies the Casio orientation.
     return st.MultiChannelTestSignal(args.test.upper(), args.rate, level_dbfs=args.level,
-                                     column_map=casio_column_map(args.orientation), **opts)
+                                     column_map=(0, 1, 2, 3), **opts)
 
 
-def run_offline(sig, seconds, channels, block):
-    """Feed the signal to a fake stream; prints which columns carried sound."""
+def run_offline(sig, seconds, channels, block, orientation=ORIENT_BACK):
+    """Feed the signal through the router to a fake stream; returns the peak per column."""
+    router = OutputRouter(block)
     n = int(seconds * sig.sr) // block
     peak = np.zeros(channels)
     for _ in range(n):
         out = np.zeros((block, channels), dtype=np.float32)
         sig.process(out, block)
+        router.route(out, block, orientation)
         peak = np.maximum(peak, np.abs(out).max(axis=0))
     return peak
 
@@ -93,10 +99,10 @@ def main(argv=None):
         return 2
     print(f"{sig.test_id} {sig.title}: {sig.hint}")
     print(f"speakers {', '.join(sig.active_speakers)}; level {sig.effective_level_dbfs:.1f} dBFS RMS; "
-          f"Casio {args.orientation}; output columns {sig.column_map}")
+          f"Casio {args.orientation}; output columns {casio_column_map(args.orientation)}")
 
     if args.offline:
-        peak = run_offline(sig, min(args.seconds, 30.0), args.channels, args.block)
+        peak = run_offline(sig, min(args.seconds, 30.0), args.channels, args.block, args.orientation)
         for c, p in enumerate(peak):
             print(f"  column {c} ({('FL', 'FR', 'RL', 'RR')[c] if c < 4 else '-'}): peak {p:.4f}")
         return 0
@@ -106,10 +112,13 @@ def main(argv=None):
     if device is not None and device.isdigit():
         device = int(device)
 
+    router = OutputRouter(args.block)
+
     def callback(outdata, frames, time_info, status):
         if status:
             print(f"  [{status}]")
         sig.process(outdata, frames)
+        router.route(outdata, frames, args.orientation)
 
     try:
         with sd.OutputStream(samplerate=args.rate, blocksize=args.block, device=device,

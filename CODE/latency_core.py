@@ -121,7 +121,9 @@ class Calibrator:
         pos = self.pos
         n = min(frames, max(0, self.total - pos))
         if n > 0:
-            outdata[:n, :] = self.sig[pos:pos + n, None]
+            # Front pair only (columns 0 and 1). With a 4-channel stream the rear speakers
+            # stay silent during calibration (outdata was zeroed above).
+            outdata[:n, :2] = self.sig[pos:pos + n, None]
         room = max(0, min(frames, len(self.rec) - pos))
         if room > 0 and indata.shape[1] > 0:
             self.rec[pos:pos + room] = indata[:room, 0]

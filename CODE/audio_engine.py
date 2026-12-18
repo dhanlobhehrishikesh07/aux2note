@@ -16,7 +16,7 @@ import sounddevice as sd
 from dataclasses import replace
 
 from effects import EffectsChain, InputCleanup, ParamSmoother, soft_limit
-from stream_config import StreamConfig, build_ladder, check_same_hostapi
+from stream_config import StreamConfig, build_ladder, check_same_hostapi, check_out_channels
 from settings_store import default_device_ids
 from telemetry import Telemetry, short_mode
 import latency_core
@@ -24,6 +24,7 @@ from split_stream import SplitStream
 from debug_log import TestSignal
 from speaker_test import MultiChannelTestSignal, TEST_INFO as SPEAKER_TEST_INFO
 from desk_quad import casio_column_map, ORIENT_BACK
+from output_router import OutputRouter
 from spatial_audio import SpatialPanner, SpatialRoomFX, DelayBankSpatialMixer
 from spatial_scene import SpatialSceneV2 as SpatialScene
 from spatial_propagation import PropagationProcessor
@@ -124,6 +125,9 @@ class AudioEngine:
         # INSTEAD of the mix, after calibration and the F12 signal in priority).
         self._speaker_test = None
         self.speaker_test_name = None
+        # Desk Quad Phase C: the one place that maps logical speakers FL FR RL RR to output
+        # columns (applies `casio_orientation`). Everything writes logical columns.
+        self.router = OutputRouter()
         self.debug_rt = None        # optional DebugLog: callback only counts events
 
         # Phase 10 (T020): raw capture tap. None, or a CaptureRecorder fed by
@@ -235,14 +239,29 @@ class AudioEngine:
                 exclusive_blocked = None  # let PortAudio decide
                 self._log(f"[AUDIO] Host API check skipped ({e})", "WARN")
 
+        # Desk Quad: a device with fewer output channels than asked for skips the 4-channel steps.
+        try:
+            all_devices = sd.query_devices()
+        except Exception:
+            all_devices = None
+
         orig_rate = self.sample_rate
         last_error = "no attempt was made"
+        quad_error = None            # why the multi-channel steps did not work (for the step-down log)
         for step in ladder:
             label = step.short_label()
             if step.exclusive and exclusive_blocked:
                 self._log(f"[AUDIO] Skipping {label}: {exclusive_blocked}", "WARN")
                 last_error = exclusive_blocked
+                if step.channels_out > 2:
+                    quad_error = quad_error or exclusive_blocked
                 continue
+            if step.channels_out > 2 and all_devices is not None:
+                too_few = check_out_channels(step, all_devices)
+                if too_few:
+                    self._log(f"[AUDIO] Skipping {label}: {too_few}", "WARN")
+                    last_error = quad_error = too_few
+                    continue
 
             self._log(f"[AUDIO] Trying {label} ...", "SYS")
             stream = None
@@ -258,6 +277,8 @@ class AudioEngine:
                 stream.start()
             except Exception as e:
                 last_error = f"{type(e).__name__}: {e}"
+                if step.channels_out > 2:
+                    quad_error = quad_error or last_error
                 self._log(f"[AUDIO] Trying {label} ... FAILED ({last_error})", "WARN")
                 if stream is not None:
                     try:
@@ -275,6 +296,12 @@ class AudioEngine:
             self.telemetry.reset()
             self._log(f"[AUDIO] Trying {label} ... OK", "SUCCESS")
             self._log(f"[AUDIO] Running: {self.mode_name}", "SUCCESS")
+            if step.channels_out < cfg.channels_out:
+                self._log(f"[AUDIO] {cfg.channels_out}-channel output was not possible "
+                          f"({quad_error or 'no reason given'}); running {step.channels_out} channels. "
+                          "The rear speakers stay silent.", "WARN")
+            elif step.channels_out > 2:
+                self._log(f"[AUDIO] {step.channels_out}-channel output: FL FR RL RR on columns 0 - 3.", "SUCCESS")
             if not step.exclusive:
                 self._log("[AUDIO] Shared mode: expect higher latency (about 37 ms round trip).", "WARN")
             # NOTE: mounting only starts the audio *stream* (I/O and
@@ -396,13 +423,28 @@ class AudioEngine:
         self.test_signal_name = f"{kind} @ {self._test.level:.2f}"
         self._log(f"[TEST] Test signal {self.test_signal_name} on the output.", "SYS")
 
-    def set_speaker_test(self, test_id, casio_orientation=ORIENT_BACK, level_dbfs=None, **options):
+    def _casio_orientation(self):
+        """Current `casio_orientation` (the registry setting of the open scene)."""
+        params = getattr(self.spatial_scene, "params", None)
+        try:
+            return params["casio_orientation"] if params is not None else ORIENT_BACK
+        except Exception:
+            return ORIENT_BACK
+
+    def set_casio_orientation(self, orientation):
+        """Set the registry setting `casio_orientation` (validated). Applies from the next block."""
+        params = getattr(self.spatial_scene, "params", None)
+        if params is not None:
+            params.set("casio_orientation", orientation, strict=False)
+
+    def set_speaker_test(self, test_id, casio_orientation=None, level_dbfs=None, **options):
         """Desk Quad speaker test (T1 .. T10, see speaker_test.py). None stops it.
 
-        The test plays INSTEAD of the looper mix. Logical speakers FL, FR, RL, RR go to
-        output columns 0..3 through `casio_column_map(casio_orientation)`. A 2-channel
-        stream can only play FL and FR (rear columns need the 4-channel stream of
-        Phase C); this is logged. Safe to call from the GUI thread."""
+        The test plays INSTEAD of the looper mix. The signal writes logical columns FL, FR,
+        RL, RR = 0..3 and the output router maps them to the real columns with the project's
+        `casio_orientation`. Passing `casio_orientation` sets that setting first (so T1 can
+        decide it); None leaves it alone. A 2-channel stream can only play FL and FR; this
+        is logged. Safe to call from the GUI thread."""
         cur = self._speaker_test
         if test_id is None:
             if cur is not None:
@@ -413,25 +455,29 @@ class AudioEngine:
                     self.speaker_test_name = None
                 self._log("[SPKTEST] Speaker test off.", "SYS")
             return None
+        if casio_orientation is not None:
+            casio_column_map(casio_orientation)          # raises ValueError for a bad value
+            self.set_casio_orientation(casio_orientation)
         sig = MultiChannelTestSignal(test_id, self.sample_rate, level_dbfs=level_dbfs,
-                                     column_map=casio_column_map(casio_orientation), **options)
+                                     column_map=(0, 1, 2, 3), **options)
         self._test = None                      # one test signal at a time
         self.test_signal_name = None
         self.speaker_test_name = f"{test_id} {sig.title} @ {sig.effective_level_dbfs:.1f} dBFS"
         self._speaker_test = sig
         n_out = getattr(self.active_config, "channels_out", 2) if self.is_active else 2
-        lost = [s for s in sig.active_speakers if sig.column_map[("FL", "FR", "RL", "RR").index(s)] >= n_out]
+        cmap = self.router.column_map(self._casio_orientation())
+        lost = [s for s in sig.active_speakers if cmap[("FL", "FR", "RL", "RR").index(s)] >= n_out]
         self._log(f"[SPKTEST] {self.speaker_test_name} on {', '.join(sig.active_speakers)}.", "SYS")
         if lost:
             self._log(f"[SPKTEST] The output stream has {n_out} channel(s): {', '.join(lost)} cannot "
-                      "be heard until the 4-channel stream exists (Phase C).", "WARN")
+                      "be heard. Set Output channels to 4 in the Audio panel and mount again.", "WARN")
         return sig
 
     def set_speaker_test_orientation(self, orientation):
-        """Change the Casio orientation of the running speaker test; applies from the next block."""
-        sig = self._speaker_test
-        if sig is not None:
-            sig.set_column_map(casio_column_map(orientation))
+        """Change the Casio orientation (the project setting); applies from the next block,
+        also while a speaker test plays."""
+        casio_column_map(orientation)                    # raises ValueError for a bad value
+        self.set_casio_orientation(orientation)
 
     # ---- Phase 10 (T020): raw capture tap (UI thread only) ------------- #
     def start_capture(self, max_seconds=120, capture_output=False,
@@ -633,6 +679,8 @@ class AudioEngine:
         body never modifies `indata`, so the tap sees the raw sound card data."""
         t_start = time.perf_counter()
         self._callback_body(indata, outdata, frames, time_info, status)
+        if outdata.shape[1] > 3:     # 4-channel stream: logical FL FR RL RR -> real columns
+            self.router.route(outdata, frames, self._casio_orientation())
         cap = self.capture
         if cap is not None:
             cap.feed(indata, outdata, frames, time_info, status,
@@ -768,6 +816,10 @@ class AudioEngine:
         outdata[:, 0] = out_l
         if outdata.shape[1] > 1:
             outdata[:, 1] = out_r
+        if outdata.shape[1] > 2:
+            # Desk Quad: PortAudio output buffers are not guaranteed to be zero, so the
+            # columns the stereo mix does not use (RL, RR, ...) are cleared on every block.
+            outdata[:, 2:] = 0.0
 
         # Only counts numbers here; the GUI thread turns them into log lines.
         self.telemetry.record(t_start, time.perf_counter(), frames,

@@ -12,6 +12,11 @@ from tkinter import ttk
 import settings_store as ss
 
 
+# Desk Quad (Phase C): the Output channels drop-down. Label <-> number.
+OUT_CHANNEL_LABELS = {2: "2 (stereo)", 4: "4 (quad)"}
+_LABEL_TO_CHANNELS = {v: k for k, v in OUT_CHANNEL_LABELS.items()}
+
+
 class AudioSettingsPanel(ttk.LabelFrame):
     def __init__(self, master, on_mount, on_change=None, log=None, on_calibrate=None):
         super().__init__(master, text=" AUDIO DEVICES & CALIBRATION ", padding=12)
@@ -27,6 +32,7 @@ class AudioSettingsPanel(ttk.LabelFrame):
         self.split_var = tk.BooleanVar(value=ss.DEFAULT_SETTINGS["split"])
         self.rate_var = tk.StringVar(value="48000")
         self.block_var = tk.StringVar(value=str(ss.DEFAULT_SETTINGS["block_size"]))
+        self.channels_var = tk.StringVar(value=OUT_CHANNEL_LABELS[ss.DEFAULT_SETTINGS["out_channels"]])
         self.in_var = tk.StringVar()
         self.out_var = tk.StringVar()
         self.offset_var = tk.StringVar(value="0")
@@ -82,9 +88,16 @@ class AudioSettingsPanel(ttk.LabelFrame):
         self.out_combo = ttk.Combobox(d, textvariable=self.out_var, state="readonly")
         self.out_combo.grid(row=4, column=2, columnspan=3, sticky="ew", padx=(6, 0))
 
+        ttk.Label(d, text="Output channels:").grid(row=5, column=0, sticky="w", pady=(8, 0))
+        self.channels_combo = ttk.Combobox(d, textvariable=self.channels_var, state="readonly",
+                                           values=[OUT_CHANNEL_LABELS[c] for c in (2, 4)], width=12)
+        self.channels_combo.grid(row=6, column=0, sticky="ew", padx=(0, 6))
+        ttk.Label(d, text="4 = FL FR RL RR for the desk quad (falls back to 2 if the driver refuses)",
+                  style="Muted.TLabel").grid(row=6, column=1, columnspan=4, sticky="w")
+
         self.mount_btn = ttk.Button(d, text="MOUNT AUDIO ENGINE", style="Action.TButton",
                                     command=on_mount)
-        self.mount_btn.grid(row=5, column=0, columnspan=5, sticky="ew", pady=(10, 0))
+        self.mount_btn.grid(row=7, column=0, columnspan=5, sticky="ew", pady=(10, 0))
 
         c.columnconfigure(1, weight=1)
         ttk.Label(c, text="CALIBRATION", style="Muted.TLabel").grid(
@@ -106,7 +119,8 @@ class AudioSettingsPanel(ttk.LabelFrame):
         self.offset_entry.bind("<Return>", lambda e: self._offset_changed())
 
         self.driver_combo.bind("<<ComboboxSelected>>", lambda e: self._driver_changed())
-        for cb in (self.rate_combo, self.block_combo, self.in_combo, self.out_combo):
+        for cb in (self.rate_combo, self.block_combo, self.in_combo, self.out_combo,
+                   self.channels_combo):
             cb.bind("<<ComboboxSelected>>", lambda e: self._changed())
 
     # ---------------- devices ---------------- #
@@ -127,6 +141,8 @@ class AudioSettingsPanel(ttk.LabelFrame):
             self.split_var.set(bool(saved.get("split", ss.DEFAULT_SETTINGS["split"])))
             self.rate_var.set(str(saved["sample_rate"]))
             self.block_var.set(str(saved["block_size"]))
+            self.channels_var.set(OUT_CHANNEL_LABELS.get(saved.get("out_channels"),
+                                                         OUT_CHANNEL_LABELS[2]))
             self.offset_var.set(f"{saved['record_offset_ms']:g}")
             self.set_calibration(saved.get("calibration"))
             self._fill_devices(saved.get("in_device", ""), saved.get("out_device", ""))
@@ -248,16 +264,21 @@ class AudioSettingsPanel(ttk.LabelFrame):
         except Exception:
             return None, None
 
+    def out_channels(self):
+        """2 or 4 from the Output channels drop-down."""
+        return _LABEL_TO_CHANNELS.get(self.channels_var.get(), 2)
+
     def get_config(self):
         i, o = self.device_ids()
         return ss.build_config(self.driver_var.get(), self.exclusive_var.get(),
                                self.rate_var.get(), self.block_var.get(), i, o,
-                               split=self.split_var.get())
+                               split=self.split_var.get(), out_channels=self.out_channels())
 
     def get_settings(self):
         cfg = self.get_config()
         return dict(driver=cfg.api, exclusive=cfg.exclusive, split=cfg.split, sample_rate=cfg.sample_rate,
-                    block_size=cfg.block_size, record_offset_ms=self.record_offset_ms(),
+                    block_size=cfg.block_size, out_channels=cfg.channels_out,
+                    record_offset_ms=self.record_offset_ms(),
                     in_device=ss.name_of(self.in_var.get()) if self.in_var.get() else "",
                     out_device=ss.name_of(self.out_var.get()) if self.out_var.get() else "",
                     calibration=self.calibration)

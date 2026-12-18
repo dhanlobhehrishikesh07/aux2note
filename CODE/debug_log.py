@@ -303,4 +303,6 @@ class TestSignal:
         outdata[:, 0] = x
         if outdata.shape[1] > 1:
             outdata[:, 1] = x
+        if outdata.shape[1] > 2:
+            outdata[:, 2:] = 0.0        # Desk Quad: F12 signal on the front pair only; rear columns cleared
         return float(np.max(np.abs(x))) if frames else 0.0

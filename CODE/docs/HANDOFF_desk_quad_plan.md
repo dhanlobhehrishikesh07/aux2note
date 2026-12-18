@@ -1,6 +1,6 @@
 # Handoff: Desk Quad plan (Altec VS4121 front + Casio CTK-2500 rear)
 
-Date: 18 Dec 2026 (Rev 2). Based on: v057 (laptop XTC). Status: **Phases A and B built (see `HANDOFF_desk_quad_phaseA.md`, `HANDOFF_desk_quad_phaseB.md`); Phases C to F open.**
+Date: 18 Dec 2026 (Rev 2). Based on: v057 (laptop XTC). Status: **Phases A, B and C built (see `HANDOFF_desk_quad_phaseA.md`, `_phaseB.md`, `_phaseC.md`); Phases D to F open.**
 Rev 2 adds: Casio orientation as an open question and a changeable setting (plan section 12), and three level sliders CTK / Altec / Common (plan section 13).
 Full plan: `DESK_QUAD_PLAN.md`. Your numbers: `DESK_QUAD_MEASUREMENTS.md` and `../presets/desk_quad_measurements.template.json`.
 
@@ -13,7 +13,7 @@ Full plan: `DESK_QUAD_PLAN.md`. Your numbers: `DESK_QUAD_MEASUREMENTS.md` and `.
 | D0c | Casio: AC adapter, cancel auto power off | yes | open |
 | A | Geometry + four presets + registry group incl. `casio_orientation` and the three level settings, `casio_column_map`, `quad_group_gains_db`, Layout tab orientation drop-down and sliders (`desk_quad.py`, `spatial_layout.py`, `spatial_params.py`, `tab_layout.py`, `tests/test_desk_quad.py`) | no | **DONE** 18 Dec 2026 (UI not yet seen on a real screen: QA M43) |
 | B | Speaker test generator (`speaker_test.py`, `set_speaker_test`, registry group `Speaker Test`, `tools/speaker_test_cli.py`) | no | **DONE** 18 Dec 2026 (not yet heard on a real sound card: QA M44) |
-| C | 4-channel stream (`out_channels` setting, ladder, callback columns 0 - 3, output router that applies `casio_orientation`) | no (real driver check later) | open |
+| C | 4-channel stream (`out_channels` setting, ladder, callback columns 0 - 3, output router that applies `casio_orientation`) (`output_router.py`, `stream_config.py`, `settings_store.py`, `audio_settings_panel.py`, `audio_engine.py`, `tests/test_quad_stream.py`) | no (real driver check later) | **DONE** 18 Dec 2026 (Output channels drop-down not yet seen on a real screen: QA M45; 4 channels not yet opened on the real driver: QA M40) |
 | D | Live quad renderer (`spatial_quad_live.py`, bass fold, per-speaker delay/gain, master FX per channel, smoothed CTK / Altec / Common level gains, Mixer tab Quad levels strip) | no (benchmark later) | open |
 | E | Calibration tool (`tools/speaker_probe.py`, phone recording) | yes (to record) | open |
 | F | Docs, CHANGELOG v058, QA M34 - M42, version bump, full test run | no | open |
@@ -37,8 +37,9 @@ One phase per session; each ends with a zip `PROJECT_v###`, passing tests and a 
 
 - The live engine writes two channels only; the multi-speaker renderer is offline only (see plan section 1). The sliders and the orientation setting are stored but do nothing audible until Phases C and D.
 - Phase A is built: `desk_quad.py`, four presets, `Desk Quad` registry group, Layout tab controls, `tests/test_desk_quad.py` (38 tests).
-- Phase B is built: `speaker_test.py` (T1 - T10), `AudioEngine.set_speaker_test`, registry group `Speaker Test`, `tools/speaker_test_cli.py` + `run_speaker_test.bat`, `tests/test_speaker_test.py` (62 tests). The speaker test applies the Casio column swap itself for now; in Phase C move that into the shared output router and keep one place.
-- For Phase C: the engine callback writes only columns 0 and 1 today. With a 4-channel stream it must also zero columns 2 and above on every non-test block (PortAudio output buffers are not guaranteed to be zero).
+- Phase B is built: `speaker_test.py` (T1 - T10), `AudioEngine.set_speaker_test`, registry group `Speaker Test`, `tools/speaker_test_cli.py` + `run_speaker_test.bat`, `tests/test_speaker_test.py` (62 tests).
+- Phase C is built: `out_channels` (2 or 4), 4 -> 2 ladder with a log line, `output_router.py` is the one place that applies `casio_orientation`, columns 2 and above are cleared on every non-test block. `tests/test_quad_stream.py` (42 tests). There is still no Speaker test panel in the app: tests T1 - T10 are played with `run_speaker_test.bat` (it opens its own stream, so unmount the engine first).
+- For Phase D: the music still goes to FL and FR only; the rear pair is silent outside the speaker tests until `LiveSpeakerRenderer` exists. The router is already in the callback, so the renderer writes logical columns FL FR RL RR and does no swapping.
 - Casio spacing, Altec cable length and the Casio frequency range are not measured.
 - Channel order assumed: 0 FL, 1 FR, 2 RL, 3 RR (Windows quad). Confirm by ear with T1.
 - **OPEN: Casio orientation.** Keys toward you or back panel toward you? Decides whether the Casio's left and right speakers are swapped. Default `back_panel_to_listener` until you answer; changeable any time (plan section 12).

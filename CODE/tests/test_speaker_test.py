@@ -488,7 +488,7 @@ class EngineHookTests(unittest.TestCase):
         e = make_engine(SR, BLK)
         e._log = lambda msg, level="INFO": lines.append((level, msg))
         e.set_speaker_test("T8")
-        self.assertTrue(any(lv == "WARN" and "RL" in m and "Phase C" in m for lv, m in lines), lines)
+        self.assertTrue(any(lv == "WARN" and "RL" in m and "Output channels" in m for lv, m in lines), lines)
         out = self.blocks(e, 10, channels=2)
         self.assertEqual(nonzero_columns(out), ())
 

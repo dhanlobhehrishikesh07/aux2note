@@ -13,7 +13,8 @@ import json
 import os
 from dataclasses import replace
 
-from stream_config import StreamConfig, WASAPI_NAME, SUPPORTED_RATES
+from stream_config import (StreamConfig, WASAPI_NAME, SUPPORTED_RATES,
+                           SUPPORTED_OUT_CHANNELS, DEFAULT_OUT_CHANNELS)
 
 BLOCK_SIZES = (32, 64, 128, 160, 256, 512)
 MAX_OFFSET_MS = 500.0
@@ -34,6 +35,7 @@ DEFAULT_SETTINGS = {
     "split": True,        # exclusive with separate input/output streams (a single exclusive duplex stream crackles on the test PC)
     "sample_rate": 48000,
     "block_size": AUTO_BLOCK,
+    "out_channels": DEFAULT_OUT_CHANNELS,   # 2 = stereo, 4 = quad FL FR RL RR (Desk Quad, Phase C)
     "record_offset_ms": 0.0,
     "in_device": "",     # device NAME (ids change between boots)
     "out_device": "",
@@ -68,6 +70,10 @@ def sanitize(data):
     if (d.get("block_size") in BLOCK_SIZES and not isinstance(d.get("block_size"), bool)
             and not (legacy and d.get("block_size") == 128)):
         out["block_size"] = d["block_size"]
+    # Older settings.json files have no out_channels: they stay stereo. Anything but 2 or 4 -> 2.
+    oc = d.get("out_channels")
+    if oc in SUPPORTED_OUT_CHANNELS and not isinstance(oc, bool) and isinstance(oc, int):
+        out["out_channels"] = oc
     off = d.get("record_offset_ms")
     if isinstance(off, (int, float)) and not isinstance(off, bool) and 0.0 <= off <= MAX_OFFSET_MS:
         out["record_offset_ms"] = float(off)
@@ -204,11 +210,19 @@ def is_wasapi(driver):
     return driver == WASAPI_NAME
 
 
-def build_config(driver, exclusive, rate, block, in_id, out_id, split=False):
-    """Exclusive only exists on WASAPI; on any other driver it is forced off."""
+def build_config(driver, exclusive, rate, block, in_id, out_id, split=False,
+                 out_channels=DEFAULT_OUT_CHANNELS):
+    """Exclusive only exists on WASAPI; on any other driver it is forced off.
+    `out_channels` is 2 (stereo) or 4 (quad); anything else becomes 2."""
+    try:
+        oc = int(out_channels)
+    except (TypeError, ValueError):
+        oc = DEFAULT_OUT_CHANNELS
+    if oc not in SUPPORTED_OUT_CHANNELS:
+        oc = DEFAULT_OUT_CHANNELS
     return StreamConfig(api=driver, exclusive=bool(exclusive) and is_wasapi(driver),
                         sample_rate=int(rate), block_size=int(block),
-                        in_device=in_id, out_device=out_id,
+                        in_device=in_id, out_device=out_id, channels_out=oc,
                         split=bool(split) and bool(exclusive) and is_wasapi(driver))
 
 

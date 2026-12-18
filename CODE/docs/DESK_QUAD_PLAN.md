@@ -14,8 +14,8 @@ Work board and start prompts: `HANDOFF_desk_quad_plan.md`. Fill-in sheet for you
 | Level control | Three sliders: CTK only, Altec only, Common for both (section 13) |
 | Casio orientation | OPEN: keys or back panel toward you; a setting you can change any time (section 12) |
 | Code | Phases A to F, A and B need no sound card (section 7); `run_speaker_test.bat` plays the tests already |
-| Status | Phases A and B built and tested (38 + 62 new tests); Phases C to F not built; nothing run on a real sound card; Layout tab controls not yet seen on a real screen |
-| Next step | You: place the speakers (D0), try T1 with `run_speaker_test.bat T1` on a 4-channel device, check the Layout tab (QA M43). Then Phase C |
+| Status | Phases A, B and C built and tested (38 + 62 + 42 new tests); Phases D to F not built; nothing run on a real sound card; Layout tab controls and the Output channels drop-down not yet seen on a real screen |
+| Next step | You: place the speakers (D0), try T1 with `run_speaker_test.bat T1` on a 4-channel device, check the Layout tab and the Output channels drop-down (QA M43, M45). Then Phase D |
 
 ### Contents
 
@@ -150,12 +150,13 @@ Rules for every phase (from the Spatial v3 guide): everything is a registry sett
 - Done when: only the target column is non-zero; levels within 0.1 dB of target.
 - Built as: all ten tests (T1 - T10) in `speaker_test.py`, `AudioEngine.set_speaker_test`, registry group `Speaker Test`, and `tools/speaker_test_cli.py` (plays a test on a 4-channel device before Phase C exists). Level is RMS dBFS (clicks peak 12 dB higher); pink noise has a crest factor of about 13 dB, so above about -13.5 dBFS RMS the peak cap (0.99) lowers the noise level; the effective level is reported.
 
-### Phase C: 4-channel stream
+### Phase C: 4-channel stream - BUILT in v058 step 3
 
 - `stream_config.py` / `settings_store.py` (`out_channels` 2 or 4, sanitize + migration) / `audio_settings_panel.py` / `tab_audio.py` / `audio_engine.py`.
 - Ladder tries 4 channels, falls back to 2 and logs why. Callback writes columns 0 - 3.
 - Output router: the single place where `casio_orientation` is applied (columns 2 and 3 swapped when the keys face you). It reads the setting once per block as a plain integer (no lock, no allocation), so changing it while audio plays takes effect on the next block. Speaker tests, music and the probe tool all pass through it.
 - Done when: 2-channel behaviour unchanged (all existing tests pass); a fake 4-channel stream test gets four columns; F12 and speaker tests reach the right column.
+- Built as: `out_channels` in `settings_store.py` + Audio panel drop-down; `build_ladder` tries every 4-channel step before any 2-channel step (a 4-channel shared stream is preferred over a 2-channel exclusive one, because losing the rear pair is worse than a little latency); `check_out_channels` skips 4-channel steps on a device that has fewer; `output_router.py` (`OutputRouter.route`, called from `AudioEngine._callback` after every output path, so the capture tap also sees the routed output); columns 2 and above cleared on every non-test block; F12 and calibration on the front pair only. 42 tests in `tests/test_quad_stream.py`. The audio settings panel is Tk and was not run in the sandbox (no tkinter): QA M45.
 
 ### Phase D: live quad renderer
 
