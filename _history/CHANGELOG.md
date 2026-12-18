@@ -1,5 +1,11 @@
 # Change log (reconstructed from saved folders)
 
+## M31b
+
+Variant of M31: same code, with differences in documents or data
+
+[Details](versions/M31b.md)
+
 ## M31a
 
 Desk Quad phase D1b: core of the live four-speaker renderer.
