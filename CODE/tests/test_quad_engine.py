@@ -45,6 +45,9 @@ def make_quad_engine(tracks, panner="vbap", block=BLK, mode="multi_speakers", ch
     e.lookahead_enabled = lookahead
     sc = _scene(panner)
     sc.params["output_mode"] = mode
+    # D3: the level sliders are live. These tests (D2a / D2b) compare with the unscaled offline
+    # render, so the Altec trim (default -4.8 dB) is set to 0 dB here; test_quad_levels.py covers the sliders.
+    sc.params["quad_level_altec_db"] = 0.0
     sc.layout_preset = preset
     sc.speakers = _speakers(sc.params, trims)
     e.spatial_scene = sc

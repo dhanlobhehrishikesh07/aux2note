@@ -26,10 +26,13 @@ longer in the engine's track tuple and reused after `reset_source`.
 
 import numpy as np
 
-from spatial_quad_live import LiveSpeakerRenderer
+import desk_quad as dq
+from spatial_quad_live import LiveSpeakerRenderer, QuadGroupGains
 
 AMBIENCE_KEY = "quad_rear_ambience_db"
 AMBIENCE_OFF_DB = -24.0    # the bottom of the range means OFF (Phase D2b)
+LEVEL_KEYS = dq.LEVEL_KEYS  # quad_level_common_db / altec_db / ctk_db (Phase D3)
+LIVE_KEYS = frozenset((AMBIENCE_KEY,) + tuple(LEVEL_KEYS))   # read every block, not in the signature
 LIMITER_KNEE = 0.8         # same knee as effects.soft_limit
 
 KIND_3D = 0
@@ -67,6 +70,12 @@ def quad_reason(scene, channels_out):
     return None
 
 
+def levels_active(scene, channels_out, stream_active=True):
+    """True when the three level sliders act on the sound right now: the stream is running and
+    quad mode is wanted. Otherwise the sliders are 'stored only' (the UI says so)."""
+    return bool(stream_active) and quad_reason(scene, channels_out) is None
+
+
 def quad_decision(scene, channels_out):
     """`(signature, None)` if quad mode is wanted, else `(None, reason)`. The signature is a plain
     tuple of everything the renderer is built from (speakers, listener, every registry value);
@@ -80,9 +89,10 @@ def quad_decision(scene, channels_out):
         tuple((s.x, s.y, s.z, s.delay_ms, s.gain_db, s.polarity, s.enabled, s.small, s.aim_vector)
               for s in scene.speakers),
         (lis.x, lis.y, lis.z, lis.orientation),
-        # every registry value except the rear ambience: that one is read live each block
-        # (QuadMixer.set_ambience), so changing it never rebuilds the renderer or resets the delays
-        tuple(v for k, v in ps._values.items() if k != AMBIENCE_KEY),
+        # every registry value except the ones read live each block: the rear ambience
+        # (QuadMixer.set_ambience) and the three level sliders (QuadMixer.set_levels), so moving
+        # one never rebuilds the renderer or resets the delay lines
+        tuple(v for k, v in ps._values.items() if k not in LIVE_KEYS),
     )
     return sig, None
 
@@ -176,6 +186,10 @@ class QuadMixer:
         self._idx = np.empty(ms, dtype=np.intp)     # changed-slot list without allocating
         self.limiter = LinkedLimiter(mb)
         self.fxbuf = np.zeros((4, mb), dtype=np.float32)    # contiguous copy of one column for master FX
+        self.groups = QuadGroupGains(renderer.sample_rate, mb)   # D3: front / rear level gains
+        self._lv = None             # last (common, altec, ctk) seen, raw floats
+        self.front_db = 0.0         # effective values after clamping, for the UI readout and tests
+        self.rear_db = 0.0
         self.ambience_db = AMBIENCE_OFF_DB
         self._amb = 0.0             # linear rear gain of plain tracks (0.0 = off)
         self._slots = {}            # key -> (slot, track); the track reference keeps id() unique
@@ -256,6 +270,25 @@ class QuadMixer:
                 self._gains[2, slot] = amb
             elif kind == KIND_R:
                 self._gains[3, slot] = amb
+
+    def set_levels(self, common_db, altec_db, ctk_db):
+        """Level sliders (Phase D3): `front = common + altec`, `rear = common + ctk` in dB, each
+        clamped to its registry range. Read once per block; one tuple compare when nothing moved.
+        The first call after a build sets the gains without a ramp; later changes glide over about
+        30 ms inside `QuadGroupGains`, so dragging never clicks and never rebuilds the renderer."""
+        lv = self._lv
+        if lv is not None and lv[0] == common_db and lv[1] == altec_db and lv[2] == ctk_db:
+            return
+        self._lv = (common_db, altec_db, ctk_db)
+        f_db, r_db = dq.quad_group_gains_db(common_db, altec_db, ctk_db)
+        self.front_db = f_db
+        self.rear_db = r_db
+        self.groups.set_gains(dq.db_to_gain(f_db), dq.db_to_gain(r_db))
+
+    def apply_levels(self, q, frames):
+        """Scale FL FR by the front gain and RL RR by the rear gain, in place (after the bass
+        fold, before the master FX)."""
+        self.groups.apply(q, frames)
 
     def row(self, slot):
         return self._rows[slot]

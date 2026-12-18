@@ -26,6 +26,9 @@ import math
 import tkinter as tk
 from tkinter import ttk
 
+import desk_quad as dq
+import quad_mixer
+import spatial_params as sp_reg
 import ui_theme as theme
 from scroll_frame import ScrollableFrame
 from tabs import BaseTab
@@ -299,6 +302,99 @@ class MasterStrip(tk.Frame):
         self.meter.update([float(e.peak_l), float(e.peak_r)] if live else [0.0, 0.0])
 
 
+class QuadLevelsStrip(tk.Frame):
+    """Quad levels (Desk Quad, Phase D3): the three level sliders CTK / Altec / Common, a Reset
+    button per slider and the readout `Front -4.8 dB | Rear +0.0 dB | Front minus rear -4.8 dB`.
+
+    The sliders write the registry settings `quad_level_ctk_db`, `quad_level_altec_db` and
+    `quad_level_common_db` of the engine's spatial scene, the same three keys the Layout tab
+    sliders write; the audio callback reads them once per block. Each tab calls the other's
+    `sync_levels()` after a change, so the two stay equal (like the master fader and the top-bar
+    slider). With a 2-channel stream, or any mode other than 4-speaker quad, the values are only
+    stored and the strip says so.
+    """
+
+    def __init__(self, parent, tab):
+        p = theme.PALETTE
+        super().__init__(parent, bg=p["surface1"], highlightbackground=p["border"],
+                         highlightthickness=1)
+        self.tab = tab
+        self._syncing = False
+        self.vars = {}
+        head = tk.Frame(self, bg=p["surface1"])
+        head.grid(row=0, column=0, columnspan=3, sticky="ew", padx=8, pady=(2, 0))
+        tk.Label(head, text="QUAD LEVELS", bg=p["surface1"], fg=p["accent"],
+                 font=theme.font("UI_BOLD")).pack(side="left")
+        self.readout_lbl = tk.Label(head, text="", bg=p["surface1"], fg=p["accent"],
+                                    font=theme.font("MONO"), anchor="w")
+        self.readout_lbl.pack(side="left", padx=(12, 0))
+        self.status_lbl = tk.Label(head, text="", bg=p["surface1"], fg=p["muted"],
+                                   font=theme.font("SMALL"), anchor="w")
+        self.status_lbl.pack(side="left", padx=(12, 0))
+        for i, (key, name) in enumerate(dq.LEVEL_SLIDERS):
+            spec = sp_reg.PARAM_BY_KEY[key]
+            cell = tk.Frame(self, bg=p["surface1"])
+            cell.grid(row=1, column=i, sticky="ew", padx=(8, 4), pady=(0, 2))
+            self.columnconfigure(i, weight=1)
+            tk.Label(cell, text=f"{name} dB", bg=p["surface1"], fg=p["muted"],
+                     font=theme.font("SMALL")).pack(side="left")
+            var = tk.DoubleVar(value=float(spec.default))
+            self.vars[key] = var
+            scale = tk.Scale(cell, from_=spec.min, to=spec.max, resolution=0.1, orient="horizontal",
+                             variable=var, showvalue=True, length=theme.scaled(140),
+                             bg=p["surface1"], troughcolor=p["surface2"], fg=p["accent"],
+                             highlightthickness=0, bd=0, sliderlength=theme.scaled(16),
+                             command=lambda _v, k=key: self._on_slider(k))
+            scale.pack(side="left", fill="x", expand=True, padx=4)
+            scale.bind("<Double-Button-1>", lambda e, k=key: (self._reset(k), "break")[1])
+            tk.Button(cell, text="Reset", command=lambda k=key: self._reset(k), bg=p["surface2"],
+                      fg=p["text"], relief="flat", font=theme.font("SMALL"),
+                      padx=6, pady=0).pack(side="left")
+        self.sync()
+
+    @property
+    def params(self):
+        return self.tab.engine.spatial_scene.params
+
+    # ---- widgets -> settings ----------------------------------------------------------- #
+    def _on_slider(self, key):
+        if self._syncing:
+            return
+        self.params.set(key, self.vars[key].get(), strict=False)
+        self._update_readout()
+        self.tab.mirror_levels_to_layout()
+
+    def _reset(self, key):
+        self.params.set(key, sp_reg.PARAM_BY_KEY[key].default, strict=False)
+        self.sync()
+        self.tab.mirror_levels_to_layout()
+
+    # ---- settings -> widgets ----------------------------------------------------------- #
+    def sync(self):
+        self._syncing = True
+        try:
+            for key, var in self.vars.items():
+                val = float(self.params[key])
+                if abs(float(var.get()) - val) > 1e-9:
+                    var.set(val)
+        finally:
+            self._syncing = False
+        self._update_readout()
+        self.update_status()
+
+    def _update_readout(self):
+        self.readout_lbl.configure(text=dq.levels_readout(self.params))
+
+    def update_status(self):
+        e = self.tab.engine
+        on = quad_mixer.levels_active(e.spatial_scene, e._stream_channels_out(),
+                                      bool(getattr(e, "is_active", False)))
+        self.status_lbl.configure(
+            text="active: all four speakers" if on else
+            "stored only (needs the 4-speaker quad mode on a running 4-channel stream)",
+            fg=theme.PALETTE["accent"] if on else theme.PALETTE["muted"])
+
+
 class Tab(BaseTab):
     title = "Mixer"
 
@@ -319,6 +415,8 @@ class Tab(BaseTab):
                  "Each track gets a channel strip here.")
         self.master_strip = MasterStrip(self, self)
         self.master_strip.grid(row=0, column=1, sticky="ns", padx=(4, 8), pady=8)
+        self.levels_strip = QuadLevelsStrip(self, self)
+        self.levels_strip.grid(row=1, column=0, columnspan=2, sticky="ew", padx=8, pady=(0, 8))
         self._rebuild_tracks()
         theme.add_scale_listener(self._on_scale)
 
@@ -334,6 +432,9 @@ class Tab(BaseTab):
             self.master_strip.destroy()
             self.master_strip = MasterStrip(self, self)
             self.master_strip.grid(row=0, column=1, sticky="ns", padx=(4, 8), pady=8)
+            self.levels_strip.destroy()
+            self.levels_strip = QuadLevelsStrip(self, self)
+            self.levels_strip.grid(row=1, column=0, columnspan=2, sticky="ew", padx=8, pady=(0, 8))
             self._rebuild_tracks()
             self.sync_states()
         except tk.TclError:
@@ -365,6 +466,18 @@ class Tab(BaseTab):
         for strip in self.strips.values():
             strip.sync()
         self.master_strip.sync()
+        self.levels_strip.sync()
+
+    # ---- Quad levels: mirrored with the Layout tab (same three settings) -------------- #
+    def sync_levels(self):
+        """Layout tab -> Mixer tab: re-read the three sliders from the settings."""
+        self.levels_strip.sync()
+
+    def mirror_levels_to_layout(self):
+        layout = getattr(self.app, "tab_widgets", {}).get("layout")
+        sync = getattr(layout, "sync_levels", None)
+        if sync is not None:
+            sync()
 
     def sync_tracks_tab_strip(self, track):
         """Light update of the matching Tracks tab header (volume / pan sliders, readouts);
@@ -385,3 +498,4 @@ class Tab(BaseTab):
         for strip in self.strips.values():
             strip.update_meter(live)
         self.master_strip.update_meter(live)
+        self.levels_strip.update_status()

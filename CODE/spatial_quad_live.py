@@ -380,3 +380,103 @@ class LiveSpeakerRenderer:
             np.add(y0[ch], y1[ch], out=y0[ch])
         np.logical_or(has, act, out=has)
         np.copyto(prev, g1, where=act[:, None])                  # silent sources keep their gains
+
+
+# --------------------------------------------------------------------------- #
+# Desk Quad Phase D3: the three level sliders as two smoothed group gains
+# --------------------------------------------------------------------------- #
+GROUP_RAMP_SEC = 0.030     # a slider move reaches its new gain in about 30 ms (plan section 13)
+
+
+class _GainRamp:
+    """One linear gain that glides to a new target over `n_ramp` samples, block after block.
+
+    A new target starts a fresh straight ramp from wherever the gain is now (so a drag that
+    changes the target on every block never jumps); the step per sample is
+    `(target - current) / n_ramp`. All buffers are preallocated; `fill` writes the gain curve of
+    the next `n` samples into `out`.
+    """
+
+    def __init__(self, value, n_ramp, max_block):
+        self.n_ramp = max(1, int(n_ramp))
+        self.cur = float(value)
+        self.tgt = float(value)
+        self.step = 0.0
+        self.left = 0
+        self._idx = np.arange(1, max(int(max_block), self.n_ramp) + 1, dtype=np.float32)
+
+    def snap(self, value):
+        """Jump to `value` at once (first block, no fade-in)."""
+        self.cur = self.tgt = float(value)
+        self.step = 0.0
+        self.left = 0
+
+    def set_target(self, value):
+        value = float(value)
+        if value == self.tgt:
+            return
+        self.tgt = value
+        self.step = (value - self.cur) / self.n_ramp
+        self.left = self.n_ramp
+
+    @property
+    def ramping(self):
+        return self.left > 0
+
+    def fill(self, out, n):
+        """Gain of the next `n` samples into `out[:n]` (float32). Call only while `ramping`."""
+        m = min(int(n), self.left)
+        head = out[:m]
+        np.multiply(self._idx[:m], self.step, out=head)
+        head += self.cur
+        if m < n:
+            out[m:n] = self.tgt
+        self.left -= m
+        if self.left <= 0:
+            self.left = 0
+            self.cur = self.tgt
+        else:
+            self.cur += self.step * m
+
+
+class QuadGroupGains:
+    """Front (FL FR) and rear (RL RR) group gains, each smoothed over about 30 ms.
+
+    `set_gains(front, rear)` takes linear gains (from `desk_quad.quad_group_gains_db`) and may be
+    called every block: an unchanged value costs two float compares. `apply(q, frames)` scales
+    the columns of `q` in place. A gain that is exactly 1.0 and not moving leaves its columns
+    untouched, so with Common 0 dB and CTK 0 dB the rear pair is bit-identical to the unscaled
+    signal. No allocation after `__init__` (apart from the small view objects of the slices).
+    """
+
+    def __init__(self, sample_rate, max_block, front=1.0, rear=1.0):
+        n = int(round(GROUP_RAMP_SEC * float(sample_rate)))
+        self.front = _GainRamp(front, n, max_block)
+        self.rear = _GainRamp(rear, n, max_block)
+        self._g = np.empty(int(max_block), dtype=np.float32)
+        self._started = False
+
+    def snap(self, front, rear):
+        self.front.snap(front)
+        self.rear.snap(rear)
+        self._started = True
+
+    def set_gains(self, front, rear):
+        if not self._started:
+            self.snap(front, rear)          # the first value after a (re)build has no ramp
+            return
+        self.front.set_target(front)
+        self.rear.set_target(rear)
+
+    def apply(self, q, frames):
+        n = int(frames)
+        if n <= 0:
+            return
+        for ramp, c0 in ((self.front, 0), (self.rear, 2)):
+            cols = q[:n, c0:c0 + 2]
+            if ramp.ramping:
+                g = self._g
+                ramp.fill(g, n)
+                np.multiply(cols, g[:n, None], out=cols)
+            elif ramp.cur != 1.0:
+                np.multiply(cols, ramp.cur, out=cols)

@@ -113,6 +113,23 @@ def db_to_gain(db: float) -> float:
     return 10.0 ** (float(db) / 20.0)
 
 
+# The three sliders as the Mixer tab strip and the Layout tab show them: (registry key, label),
+# CTK first (rear), then Altec (front), then Common (both). Both tabs read this table, so they
+# are bound to the same three settings (Phase D3, plan section 13).
+LEVEL_SLIDERS = (
+    ("quad_level_ctk_db", "CTK (rear)"),
+    ("quad_level_altec_db", "Altec (front)"),
+    ("quad_level_common_db", "Common (both)"),
+)
+
+
+def levels_readout(params: ParameterSet) -> str:
+    """'Front -4.8 dB | Rear +0.0 dB | Front minus rear -4.8 dB' from the three settings."""
+    f_db, r_db = quad_group_gains_db(
+        params["quad_level_common_db"], params["quad_level_altec_db"], params["quad_level_ctk_db"])
+    return f"Front {f_db:+.1f} dB | Rear {r_db:+.1f} dB | Front minus rear {f_db - r_db:+.1f} dB"
+
+
 def quad_level_gains(params: ParameterSet) -> Tuple[float, float]:
     """Linear (front_gain, rear_gain) from a ParameterSet."""
     f_db, r_db = quad_group_gains_db(

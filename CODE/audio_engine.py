@@ -26,7 +26,7 @@ from speaker_test import MultiChannelTestSignal, TEST_INFO as SPEAKER_TEST_INFO
 from desk_quad import casio_column_map, ORIENT_BACK
 from output_router import OutputRouter
 from quad_mixer import (QuadMixer, quad_decision, quad_reason, KIND_3D, KIND_L, KIND_R,
-                        AMBIENCE_KEY)
+                        AMBIENCE_KEY, LEVEL_KEYS)
 from spatial_audio import SpatialPanner, SpatialRoomFX, DelayBankSpatialMixer
 from spatial_scene import SpatialSceneV2 as SpatialScene
 from spatial_propagation import PropagationProcessor
@@ -975,13 +975,20 @@ class AudioEngine:
         return q
 
     def _quad_output(self, quad, outdata, frames, mix_l, mix_r, mg):
-        """Quad output stage (D2b): input / record monitors onto FL and FR, the four master FX
+        """Quad output stage (D2b, D3): input / record monitors onto FL and FR, the Common / Altec /
+        CTK level gains (front FL FR, rear RL RR), the four master FX
         chains (one per channel, skipped while flat), master gain, ONE linked limiter driven by the
         loudest channel (the channel ratios, so the image, are kept), peaks, then columns 4 and
         above cleared. No allocation in the steady state."""
         q = quad.out[:frames]
         q[:, 0] += mix_l
         q[:, 1] += mix_r
+        # D3: the three level sliders, read once per block (not in the renderer signature, so a
+        # slider move never rebuilds the renderer); front / rear group gains glide over ~30 ms and
+        # sit after the bass fold and before the master FX.
+        ps = self.spatial_scene.params
+        quad.set_levels(ps[LEVEL_KEYS[0]], ps[LEVEL_KEYS[1]], ps[LEVEL_KEYS[2]])
+        quad.apply_levels(q, frames)
         fx = self._quad_fx
         if fx is not None:
             buf = quad.fxbuf

@@ -1,5 +1,11 @@
 # Change log (reconstructed from saved folders)
 
+## M34a
+
+Desk Quad phase D3: live level sliders.
+
+[Details](versions/M34a.md)
+
 ## M33
 
 Desk Quad phase D2b: per-channel master effects, linked limiter, rear ambience and click removal.

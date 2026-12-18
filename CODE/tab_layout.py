@@ -539,12 +539,15 @@ class Tab(BaseTab):
                  font=theme.font("UI_BOLD")).grid(row=r, column=0, columnspan=2, sticky="w", padx=6, pady=(2, 2))
         r += 1
         self.level_vars = {}
-        for key, name in (("quad_level_ctk_db", "CTK (rear)"),
-                          ("quad_level_altec_db", "Altec (front)"),
-                          ("quad_level_common_db", "Common (both)")):
+        for key, name in dq.LEVEL_SLIDERS:
             spec = sp_reg.PARAM_BY_KEY[key]
-            tk.Label(insp, text=f"{name} (dB)", bg=p["bg"], fg=p["muted"],
-                     font=theme.font("SMALL")).grid(row=r, column=0, sticky="w", padx=6, pady=2)
+            name_cell = tk.Frame(insp, bg=p["bg"])
+            name_cell.grid(row=r, column=0, sticky="w", padx=6, pady=2)
+            tk.Label(name_cell, text=f"{name} (dB)", bg=p["bg"], fg=p["muted"],
+                     font=theme.font("SMALL")).pack(side="left")
+            tk.Button(name_cell, text="Reset", command=lambda k=key: self._reset_level(k),
+                      bg=p["surface2"], fg=p["text"], relief="flat", font=theme.font("SMALL"),
+                      padx=4, pady=0).pack(side="left", padx=(6, 0))
             var = tk.DoubleVar(value=float(self.scene.params[key]))
             self.level_vars[key] = var
             tk.Scale(insp, from_=spec.min, to=spec.max, resolution=0.1, orient="horizontal",
@@ -1291,18 +1294,39 @@ class Tab(BaseTab):
             return
         self.scene.params.set(key, self.level_vars[key].get(), strict=False)
         self._update_level_label()
+        self._mirror_levels_to_mixer()
+
+    def _mirror_levels_to_mixer(self):
+        """Keep the Mixer tab's Quad levels strip in step (same three settings)."""
+        mixer = getattr(self.app, "tab_widgets", {}).get("mixer")
+        sync = getattr(mixer, "sync_levels", None)
+        if sync is not None:
+            sync()
+
+    def sync_levels(self):
+        """Mixer tab -> Layout tab: re-read the three sliders from the settings."""
+        self._syncing_ui = True
+        try:
+            for k, var in self.level_vars.items():
+                var.set(float(self.scene.params[k]))
+            self._update_level_label()
+        finally:
+            self._syncing_ui = False
 
     def _update_level_label(self):
-        ps = self.scene.params
-        f_db, r_db = dq.quad_group_gains_db(
-            ps["quad_level_common_db"], ps["quad_level_altec_db"], ps["quad_level_ctk_db"])
-        self.level_lbl.config(
-            text=f"Front {f_db:+.1f} dB | Rear {r_db:+.1f} dB | Front-Rear {f_db - r_db:+.1f} dB")
+        self.level_lbl.config(text=dq.levels_readout(self.scene.params))
+
+    def _reset_level(self, key):
+        """Reset one slider to its default (Reset per slider, as in the Mixer tab strip)."""
+        self.scene.params.set(key, sp_reg.PARAM_BY_KEY[key].default, strict=False)
+        self.sync_levels()
+        self._mirror_levels_to_mixer()
 
     def _reset_levels(self):
         for key in dq.LEVEL_KEYS:
             self.scene.params.set(key, sp_reg.PARAM_BY_KEY[key].default, strict=False)
         self.refresh_all(run_diagnostics=False)
+        self._mirror_levels_to_mixer()
 
     def _swap_casio(self):
         cur = self.scene.params["casio_orientation"]
