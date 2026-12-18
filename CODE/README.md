@@ -183,4 +183,4 @@ The app has a fifth tab, **Lab** (Ctrl+5), that records the exact sound card inp
 
 ## 11. Desk Quad (planned)
 
-Four-speaker desk setup: Altec Lansing VS4121 as the front pair on the green jack and the Casio CTK-2500's built-in speakers as the rear pair through the blue jack set as an output. Plan only, not built yet. Read `docs/DESK_QUAD_PLAN.md`; measure with `docs/DESK_QUAD_MEASUREMENTS.md`; work board and start prompts in `docs/HANDOFF_desk_quad_plan.md`.
+Four-speaker desk setup: Altec Lansing VS4121 as the front pair on the green jack and the Casio CTK-2500's built-in speakers as the rear pair through the blue jack set as an output. Phase A (geometry, presets, settings, Layout tab controls) is built; Phases B to F are planned. Read `docs/DESK_QUAD_PLAN.md`; measure with `docs/DESK_QUAD_MEASUREMENTS.md`; work board and start prompts in `docs/HANDOFF_desk_quad_plan.md`. Rev 2 adds a changeable Casio orientation setting (keys or back panel toward you; still open) and three level sliders: CTK, Altec and Common (plan sections 12 and 13).

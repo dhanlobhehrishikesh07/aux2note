@@ -95,6 +95,9 @@ Tick when done. Write what you saw if it differs.
 | M38 | Desk Quad: speaker test T5 + `tools/speaker_probe.py` | One click point at the head; measured delays within 0.3 ms of the layout | | |
 | M39 | Desk Quad: speaker tests T7 (circle) and T8 (bass fold) | Smooth circle (note where the sides are weak); 60 Hz to RL heard from the Altec sub | | |
 | M40 | Desk Quad: 4-channel output in WASAPI shared and exclusive | Opens 4 channels, or falls back to 2 with a log line saying why | | |
+| M41 | Desk Quad: change `casio_orientation` while the T1 beeps play | The two Casio speakers swap on the next beep with no restart; with the right value, beep 3 comes from the Casio speaker on your right and beep 4 from the one on your left | | |
+| M42 | Desk Quad: three level sliders (CTK, Altec, Common) with pink noise on all four | Common raises and lowers both pairs together; phone SPL app front-minus-rear difference stays within +-0.5 dB over the Common range; CTK moves only the rear, Altec only the front; no clicks when dragging | | |
+| M43 | Desk Quad Phase A on the real screen: Layout tab > preset Desk Quad: Rectangle | Four speakers FL, FR, RL, RR; front at about +-25 deg, rear at about +-155 deg; Desk Quad fields, three sliders, Swap Casio L/R and Load measurements buttons appear; warnings list shows the Casio spacing estimate; changing Casio spacing rebuilds the layout; sliders move without freezing the tab | | |
 
 ## 5. Pass criteria for 2.0
 

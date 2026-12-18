@@ -14,11 +14,12 @@ Origin = midpoint between your ears, seated normally. Forward (Y) = toward the s
 | M4 | Casio speaker spacing, grille centre to grille centre (cm) | | |
 | M5 | Casio distance behind your head to the line joining its two grilles (cm) | | |
 | M6 | Casio grille height above floor (cm) | | |
-| M7 | Casio orientation (circle one): KEYS toward you / BACK PANEL toward you | | |
+| M7 | Casio orientation (circle one): KEYS toward you / BACK PANEL toward you (still open; can be changed later in the app) | | |
 | M8 | Room temperature (deg C) | | |
 | M9 | Distance of each speaker to the nearest wall (cm): FL / FR / RL / RR | | |
 | M10 | Subwoofer position (note) | | |
 | M11 | Altec cable length, satellite to sub (cm) | | |
+| M12 | Level sliders you settled on after T4 / T10 (dB): Common / Altec / CTK. Start: 0 / -4.8 / 0 | | |
 
 ## How to measure
 

@@ -1,17 +1,50 @@
 {
-  "_comment": "Template for Phase A (desk_quad.py). Centimetres, degrees, deg C. null = not measured yet. Origin = midpoint between the ears; +Y ahead, +X to the right, +Z up. See docs/DESK_QUAD_MEASUREMENTS.md.",
+  "_comment": "Template for Phase A (desk_quad.py). Centimetres, degrees, deg C. null = not measured yet. Origin = midpoint between the ears; +Y ahead, +X to the right, +Z up. See docs/DESK_QUAD_MEASUREMENTS.md. Rev 2: casio_orientation is OPEN (keys_to_listener swaps the Casio L/R) and can be changed any time; levels_db are the three slider values (all at most 0 dB; Altec -4.8 is only a power-ratio estimate).",
   "preset": "desk_quad_rect",
   "ear_height_cm": null,
-  "altec_left":  {"forward_cm": null, "sideways_cm": null, "height_cm": null},
-  "altec_right": {"forward_cm": null, "sideways_cm": null, "height_cm": null},
+  "altec_left": {
+    "forward_cm": null,
+    "sideways_cm": null,
+    "height_cm": null
+  },
+  "altec_right": {
+    "forward_cm": null,
+    "sideways_cm": null,
+    "height_cm": null
+  },
   "altec_cable_length_cm": null,
   "casio_spacing_cm": null,
   "casio_spacing_measured": false,
   "casio_distance_behind_cm": null,
   "casio_grille_height_cm": null,
   "casio_orientation": "back_panel_to_listener",
+  "casio_orientation_options": [
+    "back_panel_to_listener",
+    "keys_to_listener"
+  ],
+  "casio_orientation_confirmed": false,
+  "levels_db": {
+    "common": 0.0,
+    "altec": -4.8,
+    "ctk": 0.0
+  },
   "temperature_c": 20.0,
-  "wall_distance_cm": {"FL": null, "FR": null, "RL": null, "RR": null},
+  "wall_distance_cm": {
+    "FL": null,
+    "FR": null,
+    "RL": null,
+    "RR": null
+  },
   "sub_position_note": "",
-  "device": {"output_channels": 4, "order": ["FL", "FR", "RL", "RR"], "mode": "wasapi_shared", "sample_rate": 48000}
+  "device": {
+    "output_channels": 4,
+    "order": [
+      "FL",
+      "FR",
+      "RL",
+      "RR"
+    ],
+    "mode": "wasapi_shared",
+    "sample_rate": 48000
+  }
 }

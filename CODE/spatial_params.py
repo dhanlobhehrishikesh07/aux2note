@@ -637,6 +637,86 @@ PARAM_REGISTRY = (
         description="Reference listening distance d_ref for 2.5D Wave Field Synthesis amplitude weighting.",
         math_note="w_i = sqrt(d_ref / (d_ref + r_i)) * cos(phi_i) / sqrt(r_i).",
     ),
+    # ---- Desk Quad (Altec VS4121 front + Casio CTK-2500 rear), plan sections 3, 12, 13 ---- #
+    ParamSpec(
+        key="dq_front_spacing_cm", group="Desk Quad", label="Altec Spacing", unit="cm",
+        kind="float", default=66.0, min=20.0, max=300.0,
+        description="Distance between the two Altec satellites, centre to centre (preset Custom; Rectangle and Wide Front derive it).",
+        math_note="S_f = 2 * d_f * tan(theta_f); Rectangle sets S_f = S_c.",
+    ),
+    ParamSpec(
+        key="dq_front_distance_cm", group="Desk Quad", label="Altec Distance Ahead", unit="cm",
+        kind="float", default=70.0, min=20.0, max=300.0,
+        description="Distance from the head to the line joining the Altec satellites (preset Custom).",
+        math_note="Front speakers at y = +d_f; front azimuth = atan((S_f / 2) / d_f).",
+    ),
+    ParamSpec(
+        key="dq_front_height_cm", group="Desk Quad", label="Altec Driver Height", unit="cm",
+        kind="float", default=105.0, min=30.0, max=200.0,
+        description="Height of the Altec satellite drivers above the floor.",
+        math_note="z_front = height - ear_height (relative to the ears).",
+    ),
+    ParamSpec(
+        key="dq_rear_spacing_cm", group="Desk Quad", label="Casio Speaker Spacing", unit="cm",
+        kind="float", default=66.0, min=20.0, max=200.0,
+        description="Casio CTK-2500 speaker grille centre to grille centre (estimated from the 94.6 cm body; measure it).",
+        math_note="Rear speakers at x = +-S_c / 2.",
+    ),
+    ParamSpec(
+        key="dq_rear_distance_cm", group="Desk Quad", label="Casio Distance Behind", unit="cm",
+        kind="float", default=70.0, min=20.0, max=300.0,
+        description="Distance from the head back to the line joining the two Casio grilles.",
+        math_note="Rear speakers at y = -d_r; rear azimuth = 180 - atan((S_c / 2) / d_r).",
+    ),
+    ParamSpec(
+        key="dq_rear_height_cm", group="Desk Quad", label="Casio Grille Height", unit="cm",
+        kind="float", default=90.0, min=30.0, max=200.0,
+        description="Height of the Casio speaker grilles above the floor.",
+        math_note="z_rear = height - ear_height (relative to the ears).",
+    ),
+    ParamSpec(
+        key="dq_ear_height_cm", group="Desk Quad", label="Ear Height", unit="cm",
+        kind="float", default=115.0, min=80.0, max=200.0,
+        description="Seated ear height above the floor (origin of the layout frame).",
+        math_note="All speaker z values are speaker height minus ear height.",
+    ),
+    ParamSpec(
+        key="dq_altec_cable_cm", group="Desk Quad", label="Altec Cable Length", unit="cm",
+        kind="float", default=0.0, min=0.0, max=1000.0,
+        description="Altec satellite cable length (0 = unknown). Used only for a spacing warning.",
+        math_note="Warn if S_f > cable length.",
+    ),
+    ParamSpec(
+        key="casio_orientation", group="Desk Quad", label="Casio Orientation", unit="",
+        kind="enum", default="back_panel_to_listener",
+        choices=("back_panel_to_listener", "keys_to_listener"),
+        description="Which side of the Casio faces you. Keys toward you puts its left speaker on your right, so the rear channels are swapped by the output router.",
+        math_note="back_panel_to_listener: columns (0,1,2,3); keys_to_listener: (0,1,3,2).",
+    ),
+    ParamSpec(
+        key="casio_spacing_measured", group="Desk Quad", label="Casio Spacing Measured", unit="",
+        kind="bool", default=False,
+        description="Tick once the Casio speaker spacing has been measured with a tape; clears the estimate warning.",
+        math_note="Warning casio_spacing_unmeasured shows while false.",
+    ),
+    ParamSpec(
+        key="quad_level_common_db", group="Desk Quad", label="Level: Common", unit="dB",
+        kind="float", default=0.0, min=-60.0, max=0.0,
+        description="Level slider that moves both pairs (Altec and Casio) together.",
+        math_note="front_db = common + altec; rear_db = common + ctk; gain = 10^(dB/20).",
+    ),
+    ParamSpec(
+        key="quad_level_altec_db", group="Desk Quad", label="Level: Altec only", unit="dB",
+        kind="float", default=-4.8, min=-40.0, max=0.0,
+        description="Level trim of the front (Altec) pair and its bass only. Start -4.8 dB = 10*log10(6 W / 2 W), an estimate; set by ear and an SPL app.",
+        math_note="front_db = common + altec. Never above 0 dB: lower the stronger pair instead of boosting the Casio.",
+    ),
+    ParamSpec(
+        key="quad_level_ctk_db", group="Desk Quad", label="Level: CTK (Casio) only", unit="dB",
+        kind="float", default=0.0, min=-40.0, max=0.0,
+        description="Level trim of the rear (Casio CTK) pair only.",
+        math_note="rear_db = common + ctk. At 0 dB the rear gain is exactly 1.0.",
+    ),
 )
 
 PARAM_BY_KEY = {spec.key: spec for spec in PARAM_REGISTRY}

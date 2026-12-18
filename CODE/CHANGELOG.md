@@ -1,9 +1,11 @@
 # Changelog
 
-## Planned: v058 Desk Quad (NOT BUILT YET)
-- Plan only: four-speaker desk layout (Altec VS4121 front pair + Casio CTK-2500 rear pair), 4-channel live output, test tones and a phone-based delay probe.
+## v058 Desk Quad (IN PROGRESS: Phase A built, B to F planned)
+- **Phase A built (18 Dec 2026):** new `desk_quad.py` (geometry, four presets, `casio_column_map`, `quad_group_gains_db`, warnings, measurement sheet loader); four presets in `spatial_layout.py` (`desk_quad_rect`, `desk_quad_wide`, `desk_quad_close`, `desk_quad_custom`); registry group `Desk Quad` (13 settings incl. `casio_orientation`, `quad_level_common_db`, `quad_level_altec_db`, `quad_level_ctk_db`); Layout tab: Desk Quad fields, three level sliders, Swap Casio L/R, Load measurements, desk quad warnings; layout JSON carries the new settings; tests `tests/test_desk_quad.py` (38). Old projects and goldens unchanged. The sliders and orientation are stored only; they act live in Phases C and D.
+- Plan: four-speaker desk layout (Altec VS4121 front pair + Casio CTK-2500 rear pair), 4-channel live output, test tones and a phone-based delay probe.
 - Full plan `docs/DESK_QUAD_PLAN.md`, work board and start prompts `docs/HANDOFF_desk_quad_plan.md`, measurement sheet `docs/DESK_QUAD_MEASUREMENTS.md`, template `presets/desk_quad_measurements.template.json`.
 - Phases: A geometry and presets, B speaker test generator, C 4-channel stream, D live quad renderer, E calibration tool, F docs and release.
+- Rev 2 (plan only): `casio_orientation` is a setting you can change at any time (output router swaps Casio columns 2 and 3; question still open), and three level sliders CTK / Altec / Common (`quad_level_ctk_db`, `quad_level_altec_db`, `quad_level_common_db`; Common moves both pairs together). See plan sections 12 and 13; QA rows M41 - M42; speaker test T10.
 
 ## v057: Laptop crosstalk-cancellation mode
 - New `xtc_mode` (default `laptop`; `classic` is the previous design).

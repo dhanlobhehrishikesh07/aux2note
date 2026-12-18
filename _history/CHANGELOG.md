@@ -1,5 +1,11 @@
 # Change log (reconstructed from saved folders)
 
+## M27
+
+Desk Quad phase A: speaker geometry and four presets.
+
+[Details](versions/M27.md)
+
 ## M26d
 
 Variant of M26: same code, with differences in documents or data

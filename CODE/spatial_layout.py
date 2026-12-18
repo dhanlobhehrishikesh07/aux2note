@@ -40,6 +40,11 @@ LAYOUT_PRESETS = (
     ("quad", "Quadraphonic (4.0)"),
     ("cube", "3D Cube (8-Speaker)"),
     ("custom", "Custom Layout"),
+    # Desk Quad (Altec front + Casio rear); built by desk_quad.py from registry values
+    ("desk_quad_rect", "Desk Quad: Rectangle"),
+    ("desk_quad_wide", "Desk Quad: Wide Front"),
+    ("desk_quad_close", "Desk Quad: Close Rear"),
+    ("desk_quad_custom", "Desk Quad: Custom"),
 )
 PRESET_KEYS = tuple(k for k, _ in LAYOUT_PRESETS)
 PRESET_LABEL_MAP = dict(LAYOUT_PRESETS)
@@ -87,6 +92,8 @@ def make_preset_layout(preset_name, params=None, radius_m=2.0, listener_pos=(0.0
       * "quad"   : FL (-45), FR (+45), RL (-135), RR (+135)
       * "cube"   : 8 vertices (+/-s, +/-s, +/-s) with s = radius_m / sqrt(3) enclosing the listener in 3D
       * "custom" : falls back to stereo starting pair.
+      * "desk_quad_rect" / "desk_quad_wide" / "desk_quad_close" / "desk_quad_custom" :
+        Altec front pair + Casio rear pair from the "Desk Quad" registry group (see desk_quad.py).
     """
     ps = params if isinstance(params, ParameterSet) else ParameterSet()
     r = max(0.5, float(radius_m))
@@ -99,6 +106,10 @@ def make_preset_layout(preset_name, params=None, radius_m=2.0, listener_pos=(0.0
         return s
 
     name = str(preset_name).strip().lower()
+    if name.startswith("desk_quad_"):
+        import desk_quad as dq   # local import: desk_quad imports this module lazily
+        return dq.make_desk_quad_preset(name, ps, listener_pos)
+
     if name == "5.1":
         spks = [
             _spk_sph("L", -30.0, 0.0),
@@ -630,6 +641,12 @@ def layout_to_dict(scene):
                 "min_distance_m",
                 "distance_law_exp",
                 "speaker_span_deg",
+                # Desk Quad group (absent in old layout files; defaults apply)
+                "dq_front_spacing_cm", "dq_front_distance_cm", "dq_front_height_cm",
+                "dq_rear_spacing_cm", "dq_rear_distance_cm", "dq_rear_height_cm",
+                "dq_ear_height_cm", "dq_altec_cable_cm", "casio_orientation",
+                "casio_spacing_measured",
+                "quad_level_common_db", "quad_level_altec_db", "quad_level_ctk_db",
             )
             if k in ps
         },

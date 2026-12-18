@@ -24,6 +24,7 @@ from tkinter import filedialog, messagebox, ttk
 
 import numpy as np
 
+import desk_quad as dq
 import spatial_layout as sl
 import spatial_math as sm
 import spatial_params as sp_reg
@@ -491,6 +492,17 @@ class Tab(BaseTab):
             "listener_control_hz",
             "hoa_internal_enabled",
             "wfs_enabled",
+            # Desk Quad (Altec front + Casio rear); the three level keys have sliders below
+            "dq_front_spacing_cm",
+            "dq_front_distance_cm",
+            "dq_front_height_cm",
+            "dq_rear_spacing_cm",
+            "dq_rear_distance_cm",
+            "dq_rear_height_cm",
+            "dq_ear_height_cm",
+            "dq_altec_cable_cm",
+            "casio_orientation",
+            "casio_spacing_measured",
         )
         for key in reg_keys:
             spec = sp_reg.PARAM_BY_KEY[key]
@@ -519,6 +531,41 @@ class Tab(BaseTab):
                 w.bind("<FocusOut>", lambda e, k=key: self._apply_registry_param(k))
             w.grid(row=r, column=1, sticky="ew", padx=6, pady=2)
             r += 1
+
+        # ---- Quad levels: CTK only, Altec only, Common (plan section 13) ---- #
+        ttk.Separator(insp, orient="horizontal").grid(row=r, column=0, columnspan=2, sticky="ew", padx=6, pady=6)
+        r += 1
+        tk.Label(insp, text="QUAD LEVELS (DESK QUAD)", bg=p["bg"], fg=p["accent"],
+                 font=theme.font("UI_BOLD")).grid(row=r, column=0, columnspan=2, sticky="w", padx=6, pady=(2, 2))
+        r += 1
+        self.level_vars = {}
+        for key, name in (("quad_level_ctk_db", "CTK (rear)"),
+                          ("quad_level_altec_db", "Altec (front)"),
+                          ("quad_level_common_db", "Common (both)")):
+            spec = sp_reg.PARAM_BY_KEY[key]
+            tk.Label(insp, text=f"{name} (dB)", bg=p["bg"], fg=p["muted"],
+                     font=theme.font("SMALL")).grid(row=r, column=0, sticky="w", padx=6, pady=2)
+            var = tk.DoubleVar(value=float(self.scene.params[key]))
+            self.level_vars[key] = var
+            tk.Scale(insp, from_=spec.min, to=spec.max, resolution=0.1, orient="horizontal",
+                     variable=var, showvalue=True, length=theme.scaled(140),
+                     bg=p["bg"], fg=p["accent"], troughcolor=p["surface2"], highlightthickness=0, bd=0,
+                     command=lambda _v, k=key: self._on_level_slider(k)).grid(row=r, column=1, sticky="ew", padx=6)
+            r += 1
+        lv_row = tk.Frame(insp, bg=p["bg"])
+        lv_row.grid(row=r, column=0, columnspan=2, sticky="ew", padx=6, pady=(2, 2))
+        tk.Button(lv_row, text="Reset levels", command=self._reset_levels, bg=p["surface2"], fg=p["text"],
+                  relief="flat", font=theme.font("SMALL")).pack(side="left", padx=(0, 6))
+        tk.Button(lv_row, text="Swap Casio L/R", command=self._swap_casio, bg=p["surface2"], fg=p["text"],
+                  relief="flat", font=theme.font("SMALL")).pack(side="left", padx=(0, 6))
+        tk.Button(lv_row, text="Load measurements...", command=self._load_measurements, bg=p["surface2"],
+                  fg=p["text"], relief="flat", font=theme.font("SMALL")).pack(side="left")
+        r += 1
+        self.level_lbl = tk.Label(insp, text="", bg=p["bg"], fg=p["muted"], font=theme.font("MONO"),
+                                  justify="left", anchor="w")
+        self.level_lbl.grid(row=r, column=0, columnspan=2, sticky="w", padx=6, pady=(2, 4))
+        r += 1
+        self._update_level_label()
 
         self.sound_speed_lbl = tk.Label(insp, text="", bg=p["bg"], fg=p["muted"], font=theme.font("MONO"))
         self.sound_speed_lbl.grid(row=r, column=0, columnspan=2, sticky="w", padx=6, pady=(4, 6))
@@ -697,6 +744,9 @@ class Tab(BaseTab):
                     var.set(bool(sc.params[k]))
                 else:
                     var.set(str(sc.params[k]))
+            for k, var in self.level_vars.items():
+                var.set(float(sc.params[k]))
+            self._update_level_label()
             c = sm.speed_of_sound(sc.params["temperature_c"])
             self.sound_speed_lbl.config(
                 text=f"c = {c:.2f} m/s  |  r_ref = {sc.params['ref_distance_m']:.2f} m"
@@ -738,7 +788,10 @@ class Tab(BaseTab):
             self._update_diagnostics()
 
     def _update_warnings(self):
-        warns = sl.check_layout_warnings(self.scene.speakers, self.scene.listener)
+        warns = list(sl.check_layout_warnings(self.scene.speakers, self.scene.listener))
+        if str(self.scene.layout_preset).startswith("desk_quad_"):
+            geo = dq.DeskQuadGeometry.from_params(self.scene.params).for_preset(self.scene.layout_preset)
+            warns += dq.desk_quad_warnings(geo)
         self.warn_text.config(state="normal")
         self.warn_text.delete("1.0", "end")
         if not warns:
@@ -1224,8 +1277,59 @@ class Tab(BaseTab):
                 "stereo", params=self.scene.params, listener_pos=self.scene.listener.position
             )
             sl.apply_auto_alignment(self.scene.speakers, self.scene.listener, self.scene.params, aim_to_listener=True)
+        if key in dq.GEOMETRY_KEYS and str(self.scene.layout_preset).startswith("desk_quad_"):
+            self.scene.speakers = sl.make_preset_layout(
+                self.scene.layout_preset, params=self.scene.params, listener_pos=self.scene.listener.position
+            )
+            sl.apply_auto_alignment(self.scene.speakers, self.scene.listener, self.scene.params, aim_to_listener=True)
         self.engine.invalidate_lookahead()
         self.refresh_all()
+
+    # ---- Quad levels (store only in Phase A; the live renderer applies them in Phase D) ---- #
+    def _on_level_slider(self, key):
+        if self._syncing_ui:
+            return
+        self.scene.params.set(key, self.level_vars[key].get(), strict=False)
+        self._update_level_label()
+
+    def _update_level_label(self):
+        ps = self.scene.params
+        f_db, r_db = dq.quad_group_gains_db(
+            ps["quad_level_common_db"], ps["quad_level_altec_db"], ps["quad_level_ctk_db"])
+        self.level_lbl.config(
+            text=f"Front {f_db:+.1f} dB | Rear {r_db:+.1f} dB | Front-Rear {f_db - r_db:+.1f} dB")
+
+    def _reset_levels(self):
+        for key in dq.LEVEL_KEYS:
+            self.scene.params.set(key, sp_reg.PARAM_BY_KEY[key].default, strict=False)
+        self.refresh_all(run_diagnostics=False)
+
+    def _swap_casio(self):
+        cur = self.scene.params["casio_orientation"]
+        new = dq.ORIENT_KEYS if cur == dq.ORIENT_BACK else dq.ORIENT_BACK
+        self.scene.params.set("casio_orientation", new, strict=False)
+        self.refresh_all(run_diagnostics=False)
+        self.app.log(f"[LAYOUT] Casio orientation: {new}.", "SUCCESS")
+
+    def _load_measurements(self):
+        path = filedialog.askopenfilename(
+            title="Load desk quad measurements", filetypes=[("JSON", "*.json"), ("All files", "*.*")])
+        if not path:
+            return
+        try:
+            updates = dq.load_measurements_file(path)
+        except (OSError, ValueError) as exc:
+            messagebox.showerror("Desk Quad measurements", str(exc))
+            return
+        self.scene.params.update(updates)
+        if str(self.scene.layout_preset).startswith("desk_quad_"):
+            self.scene.speakers = sl.make_preset_layout(
+                self.scene.layout_preset, params=self.scene.params, listener_pos=self.scene.listener.position
+            )
+            sl.apply_auto_alignment(self.scene.speakers, self.scene.listener, self.scene.params, aim_to_listener=True)
+        self.engine.invalidate_lookahead()
+        self.refresh_all()
+        self.app.log(f"[LAYOUT] Loaded {len(updates)} desk quad values from {path}.", "SUCCESS")
 
     def _save_layout_file(self):
         path = filedialog.asksaveasfilename(

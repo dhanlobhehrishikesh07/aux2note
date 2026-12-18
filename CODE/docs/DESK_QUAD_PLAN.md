@@ -1,7 +1,25 @@
 # Desk Quad Plan: Altec VS4121 (front) + Casio CTK-2500 (rear)
 
-Aux2Note / Live Looper Pro. Written 18 Dec 2026, on top of v057. **Status: plan only, nothing built yet.**
+Aux2Note / Live Looper Pro. Written 18 Dec 2026, on top of v057. **Status: Phase A built (geometry, presets, settings, Layout tab controls); Phases B to F not built. Nothing has run on a real sound card.**
+**Rev 2 (18 Dec 2026):** (1) the Casio orientation question is now a pinned open item and a setting you can change at any time (section 12); (2) three level sliders, one for the Casio (CTK), one for the Altec, one common to both (section 13). Phases A, C, D, F, tests T4 / T10 and QA rows M41 - M42 were updated to match. The plan was also tidied: at-a-glance box, contents, a one-page checklist (section 14), and details from the separate written-up copy were merged in.
 Work board and start prompts: `HANDOFF_desk_quad_plan.md`. Fill-in sheet for your measurements: `DESK_QUAD_MEASUREMENTS.md`.
+
+### At a glance
+
+| | |
+|---|---|
+| Goal | Four real speakers around one listener at a desk: Altec VS4121 in front, Casio CTK-2500 built-in speakers behind, played live as 4-channel 3D sound |
+| Hardware | Altec on the green jack (2.1, stereo into the sub unit), Casio AUDIO IN on the blue jack set as Rear speakers; Windows Quadraphonic, 48000 Hz, WASAPI shared |
+| Layout | Casio first (fixed width), Altec fitted around it; recommended start = Rectangle, 66 cm wide, 70 cm ahead and behind (section 11) |
+| Level control | Three sliders: CTK only, Altec only, Common for both (section 13) |
+| Casio orientation | OPEN: keys or back panel toward you; a setting you can change any time (section 12) |
+| Code | Phases A to F, A and B need no sound card (section 7) |
+| Status | Phase A built and tested (38 new tests); Phases B to F not built; nothing run on a real sound card; Layout tab controls not yet seen on a real screen |
+| Next step | You: answer the orientation question, place the speakers (D0) and check the new Layout tab controls (QA M43). Then Phase B |
+
+### Contents
+
+1 Today and the two gaps · 2 Hardware facts · 3 Coordinates and measurements · 4 Placement · 5 Windows settings · 6 Casio-side settings · 7 Code plan (phases A to F) · 8 Speaker tests T1 to T10 · 9 Risks · 10 Open questions · 11 Calculated placement · 12 Casio orientation setting · 13 Three level sliders · 14 One-page checklist
 
 ## 1. What the project does today, and the two gaps
 
@@ -9,11 +27,11 @@ Work board and start prompts: `HANDOFF_desk_quad_plan.md`. Fill-in sheet for you
 
 **Offline path (`spatial_export.py`):** the same scene can be rendered to many speakers with `SpatialPannerEngine` (VBAP or Ambisonics), per-speaker delay and gain alignment, LR4 bass management and a true-peak limiter, then written to a file.
 
-**Gap 1: the live engine writes two channels only.** `StreamConfig.channels_out` is 2 and the callback fills columns 0 and 1. `TestSignal` (`debug_log.py`) also writes only two columns.
+**Gap 1: the live engine writes two channels only.** `StreamConfig.channels_out` is 2 and the callback fills columns 0 and 1. The F12 test signal (`TestSignal` in `debug_log.py`) also writes only two columns.
 
 **Gap 2: the multi-speaker renderer is never used live.** The `quad` preset exists (FL -45, FR +45, RL -135, RR +135 degrees, radius 2 m) and `output_mode = multi_speakers` exists in the registry, but neither drives a live stream, and the preset assumes a perfect square that a desk cannot make.
 
-**Reusable parts:** `SpeakerSpec` (x, y, z, delay_ms, gain_db, polarity, `small`), `compute_speaker_metrics` and `apply_auto_alignment` (delay = (r_max - r_i)/c, level = (r_i/r_ref)^exp), the Layout tab, layout JSON save/load, Gerzon r_V / r_E diagnostics, LR4 bass management, and `spatial_pipeline.py` (read it before Phase D).
+**Reusable parts:** `SpeakerSpec` (x, y, z, delay_ms, gain_db, polarity, `small`), `compute_speaker_metrics` and `apply_auto_alignment` (delay = (r_max - r_i)/c, level = (r_i/r_ref)^exp), the Layout tab, layout JSON save/load, Gerzon r_V / r_E diagnostics, LR4 bass management, and `spatial_pipeline.py` (a pipelined multi-track processor; read it before Phase D). So the work is: a geometry preset, 4-channel plumbing, a live renderer, test tones, level sliders and a calibration tool.
 
 ## 2. Hardware facts
 
@@ -27,11 +45,11 @@ Work board and start prompts: `HANDOFF_desk_quad_plan.md`. Fill-in sheet for you
 | Input | stereo 3.5 mm into the sub unit (green jack) | AUDIO IN 3.5 mm (blue jack set as output) |
 | Notes | sub carries L+R bass only | auto power off after about 30 min unless cancelled; check where the grilles are |
 
-Consequences: place the Casio first and fit the Altec around it; trim the Casio pair by ear (about 4.8 dB less power than a satellite, little bass) and fold its bass into the front pair so the Altec sub plays it.
+Two consequences drive the whole design. First, the Casio pair has a fixed width, so place it first and fit the Altec around it. Second, the Casio speakers are small and weak (2 W against 6 W, about 4.8 dB less power, no real bass), so trim the Casio pair by ear (section 13 sliders) and fold its bass into the front pair so the Altec sub plays it. In short:  trim the Casio pair by ear (about 4.8 dB less power than a satellite, little bass) and fold its bass into the front pair so the Altec sub plays it.
 
 ## 3. Coordinates and measurements
 
-Origin = midpoint between your ears at the normal seated position. +Y = ahead (toward the screen), +X = your right, +Z = up. Metres in code, centimetres on the tape. Same frame as the rest of the project.
+Origin = midpoint between your ears at the normal seated position. +Y = ahead (toward the screen), +X = your right, +Z = up. Metres in code, centimetres on the tape. Same frame as the rest of the project. Use a tape measure and a piece of string stretched between the two speakers of a pair to find the centre line.
 
 | ID | Measure | Used for |
 |---|---|---|
@@ -41,13 +59,14 @@ Origin = midpoint between your ears at the normal seated position. +Y = ahead (t
 | M4 | Casio speaker spacing S_c (grille centre to grille centre) | width of the rear pair |
 | M5 | Casio distance behind head d_r (origin to the line joining the grilles) | RL / RR position |
 | M6 | Casio grille height above floor | rear z |
-| M7 | Casio orientation: keys toward you or back panel toward you | left/right channel mapping |
+| M7 | Casio orientation: keys toward you or back panel toward you (OPEN, see section 12) | left/right channel mapping; changeable setting |
 | M8 | Room temperature | c = 331.3 + 0.606 T (343.4 m/s at 20 C, 346.4 m/s at 25 C) |
 | M9 | Distance of each speaker to the nearest wall | reflection warning (under 20 cm is bad) |
 | M10 | Subwoofer position | note only (bass is non-directional below 150 Hz) |
 | M11 | Altec cable length | maximum front spacing and distance |
+| M12 | Slider values you settle on (Common, Altec, CTK) | starting levels, section 13 |
 
-Accuracy needed: positions within 1 cm (0.03 ms) and angles within about 2 degrees.
+Accuracy needed: positions within 1 cm (0.03 ms) and angles within about 2 degrees; easy with a tape. The preset flags "spacing not measured" until M4 is entered, the same way XTC laptop mode flags its unmeasured 28 cm estimate.
 
 ## 4. Placement
 
@@ -78,22 +97,22 @@ A true +-135 degree corner needs d_r = S_c/2, which is 25 - 35 cm for a 50 - 70 
 
 1. `desk_quad_rect` Desk Quad: Rectangle (recommended start). S_f = S_c and d_f = d_r (for example 70 cm). Equal distances, no delay or level correction, mirror-symmetric. With S_c = 60 cm and d = 70 cm the front pair is at +-23 degrees.
 2. `desk_quad_wide` Desk Quad: Wide Front. Altec at +-30 degrees (81 cm apart at 70 cm), automatic delay and level trim.
-3. `desk_quad_close` Desk Quad: Close Rear. Casio 35 - 40 cm behind the head for the widest rear image the cabinet allows.
+3. `desk_quad_close` Desk Quad: Close Rear. Casio 35 - 40 cm behind the head for the widest rear image the cabinet allows. Weakest on level (the Casio is closest, so the level trim lowers it) but the widest rear image.
 4. `desk_quad_custom` Desk Quad: Custom. Enter M2 - M6 directly.
 
 **Physical tips**
 
-- Altec satellites: tweeter within about 10 cm of ear height, turned in to point at your head, at least 20 cm from side walls, not hidden behind the monitor. Sub on the floor at the front.
+- Altec satellites: tweeter within about 10 cm of ear height, turned in to point at your head, at least 20 cm from side walls, not hidden behind the monitor. Sub on the floor at the front; it carries only front-pair bass.
 - Casio: centred exactly on your centre line (string test), level left to right so both grilles are the same distance from you within 1 cm, top panel tilted toward your head with a wedge under the far edge if the grilles fire upward.
-- **Left/right trap.** If the keys face you, the Casio's left speaker is on your right. If the back panel faces you (where AUDIO IN is, easiest to wire), left stays left. Preset setting `casio_orientation` swaps the rear channels; test T1 confirms it.
-- Honest limit: a narrow rear pair gives weak images at +-90 degrees. The r_E map for your exact layout shows this before listening.
+- **Left/right trap.** If the keys face you, the Casio's left speaker is on your right. If the back panel faces you (where AUDIO IN is, easiest to wire), left stays left. Setting `casio_orientation` swaps the rear channels; test T1 confirms it. You can change it at any time without rebuilding the layout (section 12).
+- Honest limit: a narrow rear pair gives weak images at +-90 degrees. The r_E map for your exact layout shows this before listening; if the sides sound empty, widen the Altec pair or bring the Casio closer.
 
 ## 5. Windows settings (in order)
 
-1. Device Manager, Sound, video and game controllers. Realtek High Definition Audio = Realtek Audio Console / HD Audio Manager can re-task jacks. A generic Microsoft HD Audio driver usually cannot; then install the Realtek driver from the PC or motherboard maker.
+1. Device Manager, Sound, video and game controllers. Realtek High Definition Audio = Realtek Audio Console / HD Audio Manager can re-task jacks. The project README recorded a generic Microsoft HD Audio driver on the test PC; that usually cannot re-task jacks, so if the options below are missing, install the Realtek driver from the PC or motherboard maker's support page. You changed the blue jack once already, so you probably have the option.
 2. Re-task jacks: green = Front speakers, blue = **Rear speakers (output)**, pink = Microphone. Speaker configuration = **Quadraphonic**.
 3. `mmsys.cpl` > Playback > Speakers > **Configure** > Quadraphonic > Test each speaker (front left = Altec left, front right = Altec right, rear left / right = the two Casio speakers) > tick full-range for all.
-4. Speakers > Properties > Advanced: pick a 4-channel format (for example 4 channel, 24 bit, 48000 Hz) if offered; keep 48000 Hz. Tick exclusive control only if you want exclusive mode.
+4. Speakers > Properties > Advanced: pick a 4-channel format (for example 4 channel, 24 bit, 48000 Hz) if offered; keep 48000 Hz. Tick exclusive control only if you want exclusive mode (shared is planned; see step 7).
 5. Enhancements: Disable all enhancements. Spatial sound: Off. Turn off any Dolby / DTS / vendor surround.
 6. Make Speakers the default device. Windows volume moderate (about 50 - 60 %); the Casio amplifier is only 2 W.
 7. Use **WASAPI shared** for this listening setup (latency is irrelevant; shared was clean in the S001 measurements, exclusive crackled). Shared is also the fallback if a 4-channel exclusive format is refused.
@@ -103,8 +122,8 @@ Windows quad channel order: 0 = front left, 1 = front right, 2 = rear left, 3 = 
 
 ## 6. Casio-side settings
 
-- AC adapter (9.5 V), not batteries.
-- Cancel auto power off (see the manual) or the rear pair goes silent after about 30 minutes.
+- AC adapter (9.5 V), not batteries (battery level changes the volume).
+- Cancel auto power off (see the manual for the exact key combination) or the rear pair goes silent after about 30 minutes.
 - Volume knob about mid; raise only until the rear pair matches the front at the listening point; software gain at 0 dB or below.
 - Use AUDIO IN only; do not plug the headphone jack (it mutes the speakers).
 - Hum: same power strip for PC, Altec and Casio adapters; if it stays, a ground-loop isolator on the Casio cable.
@@ -113,15 +132,16 @@ Windows quad channel order: 0 = front left, 1 = front right, 2 = rear left, 3 = 
 
 Rules for every phase (from the Spatial v3 guide): everything is a registry setting, every function documents its formula, every formula has a unit test, no allocation in the audio callback, v1 projects stay bit-exact (golden error 0.000e+00).
 
-### Phase A: geometry and preset (pure Python, no audio)
+### Phase A: geometry and preset (pure Python, no audio) - BUILT in v058 step 1
 
-- New `desk_quad.py`: `DeskQuadGeometry` dataclass (M1 - M7), `build_desk_quad_layout()` returning four `SpeakerSpec` FL, FR, RL, RR with real x, y, z, `small = True` on the Casio pair, auto delay and gain, `casio_orientation` channel swap, `warnings()` (spacing unmeasured, rear closer than 0.30 m, front half-angle above 45 degrees, speaker height mismatch, Altec spacing above cable reach).
+- New `desk_quad.py`: `DeskQuadGeometry` dataclass (M1 - M7), `build_desk_quad_layout()` returning four `SpeakerSpec` FL, FR, RL, RR with real x, y, z, `small = True` on the Casio pair, auto delay and gain, `warnings()` (spacing unmeasured, rear closer than 0.30 m, front half-angle above 45 degrees, speaker height mismatch, Altec spacing above cable reach).
 - Edit `spatial_layout.py`: add the four presets to `LAYOUT_PRESETS`, a branch in `make_preset_layout`.
-- Edit `spatial_params.py`: new group `Desk Quad` (front spacing, front distance, rear spacing, rear distance, ear height, speaker heights, `casio_orientation`, `casio_spacing_measured`). Update registry tests that list parameters.
-- Edit `tab_layout.py`: measurement fields and warnings.
+- Edit `spatial_params.py`: new group `Desk Quad` (front spacing, front distance, rear spacing, rear distance, ear height, speaker heights, `casio_orientation`, `casio_spacing_measured`, and the three level settings `quad_level_common_db`, `quad_level_altec_db`, `quad_level_ctk_db`; see sections 12 and 13). Update registry tests that list parameters.
+- Pure functions in `desk_quad.py`: `casio_column_map(orientation)` returning the output column order (section 12) and `quad_group_gains_db(common, altec, ctk)` returning (front_db, rear_db) (section 13). The layout itself never swaps channels; the swap lives in exactly one place, the output router (Phase C).
+- Edit `tab_layout.py`: measurement fields and warnings, a Casio orientation drop-down and the three level sliders (store only in Phase A; they act live in Phase D).
 - Load defaults from `presets/desk_quad_measurements.template.json`.
 - Tests: new `tests/test_desk_quad.py`.
-- Done when: azimuths match the formula to 0.1 degrees; the rectangle preset gives zero delay and 0 dB trim; JSON round-trips; all older tests and goldens still pass.
+- Done when: azimuths match the formula to 0.1 degrees; an equal-distance rectangle gives zero delay and equal trims on all four speakers (the 1/r law still lowers all four by the same amount, for example -2.15 dB at 78 cm); JSON round-trips; `casio_column_map` and `quad_group_gains_db` match their analytic answers; all older tests and goldens still pass.
 
 ### Phase B: speaker test generator
 
@@ -133,13 +153,15 @@ Rules for every phase (from the Spatial v3 guide): everything is a registry sett
 
 - `stream_config.py` / `settings_store.py` (`out_channels` 2 or 4, sanitize + migration) / `audio_settings_panel.py` / `tab_audio.py` / `audio_engine.py`.
 - Ladder tries 4 channels, falls back to 2 and logs why. Callback writes columns 0 - 3.
+- Output router: the single place where `casio_orientation` is applied (columns 2 and 3 swapped when the keys face you). It reads the setting once per block as a plain integer (no lock, no allocation), so changing it while audio plays takes effect on the next block. Speaker tests, music and the probe tool all pass through it.
 - Done when: 2-channel behaviour unchanged (all existing tests pass); a fake 4-channel stream test gets four columns; F12 and speaker tests reach the right column.
 
 ### Phase D: live quad renderer
 
 - New `spatial_quad_live.py` `LiveSpeakerRenderer`: per block `G (4 x K) @ sources` from `SpatialPannerEngine.compute_gain_matrix`; per-speaker fractional delay and gain; bass management (high-pass the Casio pair at about 150 - 180 Hz, add the removed bass to FL and FR at -3 dB each); master FX cloned per channel; one linked limiter; non-3D tracks to the front pair with optional rear ambience upmix (-6 dB or off); XTC off in this mode.
-- Edit `audio_engine.py` (`_mix_tracks_direct`, master chain).
-- Done when: live output equals offline `render_surround_bed` within 1e-5 for the same scene; a source at the FL azimuth lands mostly in FL; 100 tracks stay under 50 % of block time at block 256; legacy projects bit-exact.
+- Level sliders (section 13): after alignment trims and bass fold, FL and FR are multiplied by the front gain and RL and RR by the rear gain, then the linked limiter. Gains are smoothed (about 30 ms ramp, no zipper noise, no allocation). A Quad levels strip with the three sliders is added to the Mixer tab and mirrored in the Layout tab.
+- Edit `audio_engine.py` (`_mix_tracks_direct`, master chain); possibly reuse `spatial_pipeline.py`.
+- Done when: live output equals offline `render_surround_bed` within 1e-5 for the same scene; a source at the FL azimuth lands mostly in FL; 100 tracks stay under 50 % of block time at block 256; legacy projects bit-exact; moving Common changes both pairs by the same number of dB and leaves the front-to-rear difference unchanged; with Common 0 and CTK 0 the rear pair is bit-identical to the unscaled signal.
 
 ### Phase E: calibration tool
 
@@ -148,7 +170,7 @@ Rules for every phase (from the Spatial v3 guide): everything is a registry sett
 
 ### Phase F: docs and release
 
-- CHANGELOG v058, HANDOFF file, QA rows M34 - M40, README section, `version.py` bump (it still says 2.0), full `python -m unittest discover -s tests -t .` run.
+- CHANGELOG v058, HANDOFF file, QA rows M34 - M42, README section, `version.py` bump (it still says 2.0), full `python -m unittest discover -s tests -t .` run.
 
 **Order:** A, B, C, D, E, F. A and B need no sound card.
 
@@ -161,14 +183,15 @@ Band-limited pink noise (the Casio cannot reproduce bass); each speaker identifi
 | T1 Identify | one speaker at a time: FL 1 beep, FR 2, RR 3, RL 4 | each comes from the right physical speaker; if the Casio pair is swapped set `casio_orientation` and repeat |
 | T2 Solo hold | hold one speaker | no buzz or distortion at normal level, no sound from the others |
 | T3 Pair tests | FL+FR, RL+RR, FL+RL, FR+RR | clear centred image on the centre line for each pair |
-| T4 Level match | pink noise per speaker, phone SPL app at the head position | all four within +-1 dB |
+| T4 Level match | pink noise per speaker, phone SPL app at the head position; use the Altec and CTK sliders to get there | all four within +-1 dB (set the Casio knob first, then the CTK / Altec sliders, then `gain_db` trims) |
 | T5 Delay check | click from all four at once | one point at the head; then confirm with the probe tool |
 | T6 Polarity | mono noise to a pair in phase, then one speaker inverted | in phase = focused; inverted = hollow and wide; also front-to-rear |
 | T7 Circle | moving source around the head, one lap in 12 s | smooth motion; note where it jumps (expect sides weakest) |
 | T8 Bass fold | 60 Hz tone to RL | heard from the Altec sub (front), not the Casio |
 | T9 Clip check | 1 kHz sine at the highest comfortable level per speaker | no flattening or buzzing; if the Casio distorts lower its knob and the front trims, not the reverse |
+| T10 Slider balance | pink noise on all four at once; move the Altec slider until front and rear sound equally loud, then drag Common up and down | Common moves both pairs together and the balance holds; SPL app difference front vs rear stays within +-0.5 dB over the whole Common range |
 
-Calibration rule: match everything to the weakest speaker (the Casio). Never boost it in software above 0 dB.
+Calibration rule: match everything to the weakest speaker (the Casio). Never boost it in software above 0 dB. The sliders enforce this: none of them goes above 0 dB, so you always lower the stronger Altec instead of raising the Casio.
 
 ## 9. Risks and open items
 
@@ -176,15 +199,19 @@ Calibration rule: match everything to the weakest speaker (the Casio). Never boo
 - The driver may refuse a 4-channel exclusive format; shared mode is the fallback. Not testable without the real PC.
 - Channel order and jack mapping must be confirmed by ear (T1) before trusting any layout.
 - Casio AUDIO IN internals are unknown; it may add a small delay. The probe tool measures it.
-- Narrow rear pair means weak side images.
+- Narrow rear pair means weak side images; the r_E map and T7 show how weak.
 - Windows enhancements and the generic Microsoft driver can break the plan (steps 1 and 5).
-- Real-time budget: four channels plus per-speaker delays must stay under 50 % of block time.
+- Real-time budget: four channels plus per-speaker delays must stay under 50 % of block time; Phase D has a benchmark test for it.
+- Casio orientation is still unanswered (section 12); until T1 is done by ear the default `back_panel_to_listener` is only a guess.
+- The Altec starting offset of -4.8 dB (section 13) is an estimate from the power ratio, not a measurement; T4 and T10 replace it.
 - None of the new audio code has been run on a real sound card.
 
 ## 10. Open questions for the owner
 
+With these answered, Phase A can ship with your real numbers instead of placeholders.
+
 1. Measurements M1 - M7 (and M11 if possible): write them into `DESK_QUAD_MEASUREMENTS.md`.
-2. Casio orientation: keys toward you, or back panel toward you?
+2. **OPEN: Casio orientation.** Do you want the Casio with its keys toward you or its back panel toward you? It decides whether the Casio's left and right speakers need swapping. Either answer works: it is a setting (`casio_orientation`) you can change at any time, and T1 confirms it by ear. Back panel toward you is easiest to wire (AUDIO IN is on the back) and needs no swap; keys toward you needs the swap.
 
 ## 11. Calculated placement (manufacturer data + standard desk geometry, no tape measure needed)
 
@@ -225,3 +252,86 @@ Altec as in the recommended layout. Casio grilles 40 cm behind your head (57.6 c
 - The front pair at +-25 deg is a normal stereo angle; +-30 deg is the widest comfortable angle for one listener.
 - Raising the satellites and tilting the Casio keeps the elevation error under about 8 deg (front) and 18 deg (rear), which is small for the ear.
 - Measuring is now optional: it only refines the result (especially the real Casio spacing and your real ear height).
+
+
+## 12. Casio orientation: a setting you can change any time (added in Rev 2)
+
+**Open question (unanswered):** keys toward you, or back panel toward you? It decides whether the Casio's left and right speakers need swapping. Until you answer, the default is `back_panel_to_listener` and T1 is the check.
+
+**Why it matters.** The Casio sits behind you. Its left and right speakers are named from the point of view of someone playing it, facing the keys.
+
+| Orientation | Casio's own left speaker is on | Swap needed? | Setting value |
+|---|---|---|---|
+| Back panel toward you (AUDIO IN side faces you) | your left | no | `back_panel_to_listener` (default) |
+| Keys toward you | your right | yes, swap output columns 2 and 3 | `keys_to_listener` |
+
+**Mapping.** Windows quad order is 0 FL, 1 FR, 2 RL, 3 RR, where RL means "the speaker on your left behind you". With `keys_to_listener` the router sends RL to the Casio's right input and RR to its left input:
+
+    casio_column_map("back_panel_to_listener") = [0, 1, 2, 3]
+    casio_column_map("keys_to_listener")       = [0, 1, 3, 2]
+
+**How it behaves in the project**
+
+- Registry setting `casio_orientation`, group `Desk Quad`, enum, default `back_panel_to_listener`, saved in the project and in the measurements JSON.
+- Changeable at any time: a drop-down in the Layout tab (Desk Quad group) and a "Swap Casio L/R" shortcut next to the level sliders. No restart and no layout rebuild; it takes effect on the next audio block.
+- It is applied in exactly one place, the output router (Phase C). The layout geometry always describes physical left and right as seen from your seat, so swapping twice by accident cannot happen.
+- Speaker tests (T1 and the rest) go through the router, so once the setting is right, "beep 3 = right rear" is literally true.
+- Stereo and headphone modes ignore it (legacy projects stay bit-exact).
+- Tests: `casio_column_map` for both values; router swaps columns 2 and 3 only; changing it mid-stream changes the next block; round-trips through the project file. QA row M41.
+
+**Decide it in 30 seconds with T1:** play the beeps; if beep 3 (right rear) comes from the speaker on your left, flip the setting.
+
+## 13. Three level sliders: CTK, Altec, Common (added in Rev 2)
+
+The Casio (2 W per side, little bass) and the Altec (6 W per satellite) are very different in strength, so level has three controls:
+
+| Slider | Registry key | Range | Default | What it does |
+|---|---|---|---|---|
+| CTK | `quad_level_ctk_db` | -40 to 0 dB | 0.0 | trim of the rear pair (RL, RR) only |
+| Altec | `quad_level_altec_db` | -40 to 0 dB | -4.8 | trim of the front pair (FL, FR) and the bass the Altec sub plays, only |
+| Common | `quad_level_common_db` | -60 to 0 dB | 0.0 | moves both pairs together |
+
+**Maths (dB, then linear):**
+
+    front_db = common + altec        rear_db = common + ctk
+    gain = 10 ^ (db / 20)
+
+Common changes both pairs by the same number of dB, so the balance between Altec and Casio never changes when you use it; the CTK and Altec sliders set the balance. That is the "automatic" link: the Common slider adjusts both accordingly, and the two separate sliders stay where you put them.
+
+**Why the defaults.** The Casio is the weakest part, so it stays at 0 dB and the Altec is lowered. -4.8 dB is 10 log10(6 W / 2 W), the power ratio, as a starting estimate only. Real sensitivities differ, so set the final values with T4 (SPL app) and T10 (by ear) and write them into `DESK_QUAD_MEASUREMENTS.md` (M12). No slider goes above 0 dB on purpose (headroom and the "never boost the Casio" rule).
+
+**Where it sits in the signal path (Phase D):** source gains from the panner, per-speaker delay and alignment trims, bass fold (the Casio's removed bass is added to FL and FR), then the group gains, then the linked limiter. The folded bass therefore follows the Altec slider, which is what you want from the sub. The group gains are separate from the layout's own distance trims (`gain_db`), so calibration and taste never fight.
+
+**Behaviour**
+
+- Live and smooth: each group gain is ramped over about 30 ms, so dragging never clicks; no allocation or locks in the callback.
+- At defaults the rear gain is exactly 1.0, so the rear path is bit-identical to the unscaled signal.
+- Only active in `multi_speakers` output mode; stereo and headphone modes ignore the sliders (legacy bit-exact).
+- UI: a "Quad levels" strip in the Mixer tab (always visible while playing) mirrored in the Layout tab; both are bound to the same settings, like the master fader and the top-bar slider (M24). It shows the effective values, for example `Front -4.8 dB | Rear 0.0 dB | Front minus rear -4.8 dB`, and has a Reset button per slider.
+- Saved with the project and in the measurements JSON (`levels_db`).
+- Tests: `quad_group_gains_db(0, -4.8, 0) = (-4.8, 0)`; adding x to Common adds x to both outputs and leaves the difference unchanged to 1e-12; clamping at the range ends; the ramp reaches the target within 150 ms with no step larger than the ramp slope; live FL / FR / RL / RR scaled by the right gain within 1e-6 of the offline render; legacy goldens bit-exact. QA row M42, speaker test T10.
+
+## 14. One-page checklist (everything in order)
+
+**You (no code needed)**
+
+| # | Do | Where |
+|---|---|---|
+| 1 | Answer: Casio keys toward you or back panel toward you (can be changed later) | sections 10, 12 |
+| 2 | Place the speakers with the calculated numbers (Rectangle: 66 cm wide, 70 cm ahead / behind, Casio about 90 cm high and tilted) | section 11 |
+| 3 | Windows: green = Front, blue = Rear speakers, Quadraphonic, test each speaker, enhancements off, WASAPI shared | section 5 |
+| 4 | Casio: AC adapter, cancel auto power off, knob about mid, headphone jack empty | section 6 |
+| 5 | Optional: measure M1 - M7 and M11 to refine; later write the final slider values as M12 | `DESK_QUAD_MEASUREMENTS.md` |
+
+**Build (one phase per session, each ends with a zip, passing tests and a short handoff)**
+
+| Phase | Delivers | New in Rev 2 |
+|---|---|---|
+| A | geometry, 4 presets, registry group, Layout tab fields | `casio_orientation`, 3 level settings, `casio_column_map`, `quad_group_gains_db`, orientation drop-down and sliders (store only) |
+| B | speaker test generator (T1 - T7, T9) | tests go through the router so T1 is literal |
+| C | 4-channel stream, fallback to 2 | output router applies `casio_orientation` live |
+| D | live quad renderer, bass fold, master FX per channel, limiter | smoothed CTK / Altec / Common gains, Mixer tab Quad levels strip |
+| E | phone-based delay probe and level mode | none |
+| F | CHANGELOG v058, HANDOFF, README, version bump, QA M34 - M42, full test run | rows M41 - M42 |
+
+**Real-PC checks:** T1 (identify, decides orientation) then T4 and T10 (levels and sliders), T5 with the probe, T7 circle, T8 bass fold, T9 clip; QA rows M34 - M42 in `QA_RESULTS.md`.
