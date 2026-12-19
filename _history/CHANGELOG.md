@@ -1,5 +1,11 @@
 # Change log (reconstructed from saved folders)
 
+## M35d
+
+Variant of M35: same code, with differences in documents or data
+
+[Details](versions/M35d.md)
+
 ## M35c
 
 Variant of M35: same code, with differences in documents or data
