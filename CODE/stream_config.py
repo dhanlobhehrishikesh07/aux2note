@@ -17,6 +17,9 @@ steps 1 - 3 are tried with all channels first and then the same steps again with
 so a 4-channel shared stream is preferred over a 2-channel exclusive one. The engine logs
 the step-down. With 2 channels the ladder is exactly the old one.
 
+Desk Hex (H2): 6 output channels (a Windows 5.1 device) use the same ladder, so 6 falls back
+to 2 and never to 4: on a 5.1 device columns 2 and 3 are Center and LFE, not the rear pair.
+
 Rate-change rule: the engine rate may only change while NO tracks exist.
 """
 
@@ -26,7 +29,7 @@ from typing import List, Optional
 DEFAULT_RATE = 48000
 DEFAULT_BLOCK = 64
 SUPPORTED_RATES = (44100, 48000)
-SUPPORTED_OUT_CHANNELS = (2, 4)          # 2 = stereo, 4 = quad (FL FR RL RR)
+SUPPORTED_OUT_CHANNELS = (2, 4, 6)       # 2 = stereo, 4 = quad (FL FR RL RR), 6 = hex (5.1 jacks)
 DEFAULT_OUT_CHANNELS = 2
 WASAPI_NAME = "Windows WASAPI"
 
@@ -100,6 +103,9 @@ def check_out_channels(cfg: StreamConfig, devices) -> Optional[str]:
     except Exception:
         return None
     if cfg.channels_out > have:
+        if cfg.channels_out == 6:
+            return (f"the output device offers {have} channel(s), but 6 were asked for "
+                    "(Windows: Sound > Speakers > Configure > 5.1 Surround)")
         return (f"the output device offers {have} channel(s), but {cfg.channels_out} were asked for "
                 "(Windows: Sound > Speakers > Configure > Quadraphonic, and the blue jack as Rear speakers)")
     return None

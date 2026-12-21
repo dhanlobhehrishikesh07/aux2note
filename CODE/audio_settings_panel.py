@@ -13,7 +13,7 @@ import settings_store as ss
 
 
 # Desk Quad (Phase C): the Output channels drop-down. Label <-> number.
-OUT_CHANNEL_LABELS = {2: "2 (stereo)", 4: "4 (quad)"}
+OUT_CHANNEL_LABELS = {2: "2 (stereo)", 4: "4 (quad)", 6: "6 (hex)"}
 _LABEL_TO_CHANNELS = {v: k for k, v in OUT_CHANNEL_LABELS.items()}
 
 
@@ -90,9 +90,9 @@ class AudioSettingsPanel(ttk.LabelFrame):
 
         ttk.Label(d, text="Output channels:").grid(row=5, column=0, sticky="w", pady=(8, 0))
         self.channels_combo = ttk.Combobox(d, textvariable=self.channels_var, state="readonly",
-                                           values=[OUT_CHANNEL_LABELS[c] for c in (2, 4)], width=12)
+                                           values=list(OUT_CHANNEL_LABELS.values()), width=12)
         self.channels_combo.grid(row=6, column=0, sticky="ew", padx=(0, 6))
-        ttk.Label(d, text="4 = FL FR RL RR for the desk quad (falls back to 2 if the driver refuses)",
+        ttk.Label(d, text="4 = desk quad, 6 = desk hex on 5.1 jacks (both fall back to 2 if refused)",
                   style="Muted.TLabel").grid(row=6, column=1, columnspan=4, sticky="w")
 
         self.mount_btn = ttk.Button(d, text="MOUNT AUDIO ENGINE", style="Action.TButton",
@@ -265,7 +265,7 @@ class AudioSettingsPanel(ttk.LabelFrame):
             return None, None
 
     def out_channels(self):
-        """2 or 4 from the Output channels drop-down."""
+        """2, 4 or 6 from the Output channels drop-down."""
         return _LABEL_TO_CHANNELS.get(self.channels_var.get(), 2)
 
     def get_config(self):

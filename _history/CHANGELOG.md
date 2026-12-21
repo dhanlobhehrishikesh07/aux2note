@@ -1,5 +1,11 @@
 # Change log (reconstructed from saved folders)
 
+## M38
+
+Hex H2: six-channel output stream and routing.
+
+[Details](versions/M38.md)
+
 ## M37
 
 Hex H1: desk_hex preset, speaker set and settings (no six-channel audio yet).

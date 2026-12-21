@@ -1,5 +1,8 @@
 # Changelog
 
+## Desk Hex H2, 21 Dec 2026
+- Output channels "6 (hex)": 6-channel stream (falls back to 2), columns placed by `dh_column_map`; desk quad stays off on 6 channels. The mix still plays on FL and FR only.
+
 ## Desk Hex H1, 21 Dec 2026
 - H1 Desk Hex: `desk_hex` preset, speaker set and settings (no 6-channel audio yet).
 

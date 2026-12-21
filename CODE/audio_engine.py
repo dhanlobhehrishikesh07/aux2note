@@ -319,7 +319,11 @@ class AudioEngine:
             if step.channels_out < cfg.channels_out:
                 self._log(f"[AUDIO] {cfg.channels_out}-channel output was not possible "
                           f"({quad_error or 'no reason given'}); running {step.channels_out} channels. "
-                          "The rear speakers stay silent.", "WARN")
+                          + ("The side and rear speakers stay silent." if cfg.channels_out == 6
+                             else "The rear speakers stay silent."), "WARN")
+            elif step.channels_out == 6:
+                self._log("[AUDIO] 6-channel output: FL FR SL SR RL RR, placed by dh_column_map. "
+                          "The mix plays on FL and FR only for now.", "SUCCESS")
             elif step.channels_out > 2:
                 self._log(f"[AUDIO] {step.channels_out}-channel output: FL FR RL RR on columns 0 - 3.", "SUCCESS")
             self._quad_state = None
@@ -457,6 +461,14 @@ class AudioEngine:
             return params["casio_orientation"] if params is not None else ORIENT_BACK
         except Exception:
             return ORIENT_BACK
+
+    def _hex_column_map(self):
+        """`dh_column_map` of the project, read once per block on a 6-column stream."""
+        params = getattr(self.spatial_scene, "params", None)
+        try:
+            return params["dh_column_map"] if params is not None else None
+        except Exception:
+            return None
 
     def set_casio_orientation(self, orientation):
         """Set the registry setting `casio_orientation` (validated). Applies from the next block."""
@@ -710,7 +722,9 @@ class AudioEngine:
         body never modifies `indata`, so the tap sees the raw sound card data."""
         t_start = time.perf_counter()
         self._callback_body(indata, outdata, frames, time_info, status)
-        if outdata.shape[1] > 3:     # 4-channel stream: logical FL FR RL RR -> real columns
+        if outdata.shape[1] == 6:    # hex stream: logical FL FR SL SR RL RR -> real columns
+            self.router.route_hex(outdata, frames, self._hex_column_map())
+        elif outdata.shape[1] > 3:   # 4-channel stream: logical FL FR RL RR -> real columns
             self.router.route(outdata, frames, self._casio_orientation())
         cap = self.capture
         if cap is not None:
@@ -903,7 +917,7 @@ class AudioEngine:
             self._quad_want = False
             self._quad = None
             if log_reason and self._quad_state != reason:
-                intent = (self._stream_channels_out() >= 4
+                intent = (self._stream_channels_out() == 4
                           or str(getattr(self.spatial_scene, "layout_preset", "")).startswith("desk_quad_"))
                 if intent:
                     self._log("[QUAD] 4-speaker mode is off: " + reason + ". The stereo mix runs on FL and FR.",

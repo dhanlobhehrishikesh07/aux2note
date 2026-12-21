@@ -35,7 +35,7 @@ DEFAULT_SETTINGS = {
     "split": True,        # exclusive with separate input/output streams (a single exclusive duplex stream crackles on the test PC)
     "sample_rate": 48000,
     "block_size": AUTO_BLOCK,
-    "out_channels": DEFAULT_OUT_CHANNELS,   # 2 = stereo, 4 = quad FL FR RL RR (Desk Quad, Phase C)
+    "out_channels": DEFAULT_OUT_CHANNELS,   # 2 = stereo, 4 = quad FL FR RL RR, 6 = hex (5.1 jacks)
     "record_offset_ms": 0.0,
     "in_device": "",     # device NAME (ids change between boots)
     "out_device": "",
@@ -70,7 +70,7 @@ def sanitize(data):
     if (d.get("block_size") in BLOCK_SIZES and not isinstance(d.get("block_size"), bool)
             and not (legacy and d.get("block_size") == 128)):
         out["block_size"] = d["block_size"]
-    # Older settings.json files have no out_channels: they stay stereo. Anything but 2 or 4 -> 2.
+    # Older settings.json files have no out_channels: they stay stereo. Anything but 2, 4 or 6 -> 2.
     oc = d.get("out_channels")
     if oc in SUPPORTED_OUT_CHANNELS and not isinstance(oc, bool) and isinstance(oc, int):
         out["out_channels"] = oc
@@ -213,7 +213,7 @@ def is_wasapi(driver):
 def build_config(driver, exclusive, rate, block, in_id, out_id, split=False,
                  out_channels=DEFAULT_OUT_CHANNELS):
     """Exclusive only exists on WASAPI; on any other driver it is forced off.
-    `out_channels` is 2 (stereo) or 4 (quad); anything else becomes 2."""
+    `out_channels` is 2 (stereo), 4 (quad) or 6 (hex); anything else becomes 2."""
     try:
         oc = int(out_channels)
     except (TypeError, ValueError):

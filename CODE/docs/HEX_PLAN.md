@@ -170,7 +170,7 @@ Strict 5.1.2 = L R C LFE Ls Rs + 2 top. With all full-range speakers, hex + 2 fr
 | Step 1: hex test tool | to hear it | DONE in sandbox, result not reported |
 | H0 | yes | open |
 | H1 | no | DONE (sandbox) |
-| H2 | later | open |
+| H2 | later | DONE (sandbox) |
 | H3 | yes | open |
 | H4 | no | open |
 | H5 | no | open |

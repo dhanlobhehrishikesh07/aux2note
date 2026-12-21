@@ -59,6 +59,9 @@ def quad_reason(scene, channels_out):
     if int(channels_out) < 4:
         return ("the stream has %d output channel(s), 4 are needed (set Output channels to 4)"
                 % int(channels_out))
+    if int(channels_out) == 6:
+        # H2: columns 2 and 3 of a 5.1 device are Center and LFE, so quad must not write there.
+        return "the stream has 6 output channels (5.1), set Output channels to 4 for the desk quad"
     preset = str(getattr(scene, "layout_preset", ""))
     # Moving a speaker by hand in the Layout tab turns any preset into "custom": that stays a
     # desk quad as long as the four speakers are still FL FR RL RR (checked below).
