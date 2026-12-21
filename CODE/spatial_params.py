@@ -11,7 +11,6 @@ The settings UI, project save/load, presets, DSP modules, and unit tests all
 read from `PARAM_REGISTRY` / `PARAM_BY_KEY` — no hidden magic numbers in DSP.
 """
 
-import itertools
 from dataclasses import dataclass
 from typing import Any, Optional, Tuple
 
@@ -23,7 +22,7 @@ class ParamSpec:
     group: str
     label: str
     unit: str
-    kind: str                              # "float" | "int" | "bool" | "enum"
+    kind: str                              # "float" | "int" | "bool" | "enum" | "str"
     default: Any
     min: Optional[float] = None
     max: Optional[float] = None
@@ -62,6 +61,33 @@ class ParamSpec:
                     pass
             if strict:
                 raise ValueError(f"{self.key}: {value!r} not in {self.choices}")
+            return self.default
+
+        if self.kind == "str":
+            if self.key.endswith("_column_map"):
+                n = len(str(self.default).split(","))
+                if isinstance(value, str):
+                    parts = [p.strip() for p in value.strip().replace(" ", ",").split(",") if p.strip()]
+                    try:
+                        vals = [int(p) for p in parts]
+                    except ValueError:
+                        vals = None
+                elif isinstance(value, (tuple, list)):
+                    if all(isinstance(x, int) and not isinstance(x, bool) for x in value):
+                        vals = list(value)
+                    else:
+                        vals = None
+                else:
+                    vals = None
+                if vals is not None and len(vals) == n and sorted(vals) == list(range(n)):
+                    return ",".join(str(v) for v in vals)
+                if strict:
+                    raise ValueError(f"{self.key}: expected permutation of 0..{n - 1}, got {value!r}")
+                return self.default
+            if isinstance(value, str):
+                return value
+            if strict:
+                raise ValueError(f"{self.key}: expected str, got {value!r}")
             return self.default
 
         if self.kind == "int":
@@ -730,49 +756,48 @@ PARAM_REGISTRY = (
         description="Tracks that are not placed in 3D normally play on the front pair only. Raise this to send a copy of their left / right signal to the rear pair (RL / RR) at this level. -24 dB (the minimum) is OFF: the rear pair then gets nothing from plain tracks.",
         math_note="rear gain = 10^(dB/20) on RL (from the track's left) and RR (from its right); off at -24 dB or lower, so the default output is identical to Phase D2a. Read once per block, the renderer smooths the change. Not part of the renderer signature (changing it never rebuilds the renderer).",
     ),
-    # ---- Desk Hex (HEX_PLAN H1: six speakers) ---- #
+    # ---- Desk Hex (6 full-range speakers on 5.1 jacks), docs/HEX_PLAN.md ---- #
     ParamSpec(
-        key="dh_radius_m", group="Desk Hex", label="Speaker Radius", unit="m",
-        kind="float", default=1.0, min=0.3, max=3.0,
-        description="Distance from your head to each of the six speakers.",
-        math_note="speaker = listener + r * (sin az, cos az, 0).",
+        key="dh_radius_m", group="Desk Hex", label="Hex Radius", unit="m",
+        kind="float", default=1.0, min=0.4, max=4.0,
+        description="Distance from the listener head to each of the six Desk Hex speakers (ears and tweeters level).",
+        math_note="Speaker i sits at (r * sin(az_i), r * cos(az_i), 0) for az in (-30, +30, -90, +90, -150, +150) deg.",
     ),
     ParamSpec(
-        key="dh_level_common_db", group="Desk Hex", label="Level: Common", unit="dB",
+        key="dh_level_common_db", group="Desk Hex", label="Level: Common (all 6)", unit="dB",
         kind="float", default=0.0, min=-60.0, max=0.0,
-        description="Level of all six speakers.",
-        math_note="added to every group, in dB; gain = 10^(dB/20).",
+        description="Master level trim moving all three Desk Hex pairs (Front, Side, Rear) together.",
+        math_note="group_db = common + pair_trim; linear gain = 10^(group_db / 20).",
     ),
     ParamSpec(
-        key="dh_level_front_db", group="Desk Hex", label="Level: Front", unit="dB",
+        key="dh_level_front_db", group="Desk Hex", label="Level: Front (FL/FR)", unit="dB",
         kind="float", default=0.0, min=-40.0, max=0.0,
-        description="Level of FL and FR.",
-        math_note="gain = 10^((common + group)/20).",
+        description="Level trim of the Front pair (FL / FR, amp 1) only.",
+        math_note="front_db = dh_level_common_db + dh_level_front_db; gain = 10^(front_db / 20).",
     ),
     ParamSpec(
-        key="dh_level_side_db", group="Desk Hex", label="Level: Side", unit="dB",
+        key="dh_level_side_db", group="Desk Hex", label="Level: Side (SL/SR)", unit="dB",
         kind="float", default=0.0, min=-40.0, max=0.0,
-        description="Level of SL and SR.",
-        math_note="gain = 10^((common + group)/20).",
+        description="Level trim of the Side pair (SL / SR on Center/LFE jack, amp 2) only.",
+        math_note="side_db = dh_level_common_db + dh_level_side_db; gain = 10^(side_db / 20).",
     ),
     ParamSpec(
-        key="dh_level_rear_db", group="Desk Hex", label="Level: Rear", unit="dB",
+        key="dh_level_rear_db", group="Desk Hex", label="Level: Rear (RL/RR)", unit="dB",
         kind="float", default=0.0, min=-40.0, max=0.0,
-        description="Level of RL and RR.",
-        math_note="gain = 10^((common + group)/20).",
+        description="Level trim of the Rear pair (RL / RR, amp 3) only.",
+        math_note="rear_db = dh_level_common_db + dh_level_rear_db; gain = 10^(rear_db / 20).",
     ),
     ParamSpec(
-        key="dh_rear_ambience_db", group="Desk Hex", label="Ambience (plain tracks)", unit="dB",
+        key="dh_rear_ambience_db", group="Desk Hex", label="Side/Rear Ambience (plain tracks)", unit="dB",
         kind="float", default=-24.0, min=-24.0, max=0.0,
-        description="Level of the copy of plain tracks sent to the side and rear speakers. -24 dB is off.",
-        math_note="gain = 10^(dB/20); exactly 0 at -24 dB.",
+        description="Sends a copy of plain (non-3D) tracks' L/R signal to sides (SL/SR) and rears (RL/RR). -24 dB is OFF.",
+        math_note="gain = 10^(dB/20) on SL/RL (from L) and SR/RR (from R); off at <= -24 dB.",
     ),
     ParamSpec(
-        key="dh_column_map", group="Desk Hex", label="Output Column Map", unit="",
-        kind="enum", default="012345",
-        choices=tuple("".join(p) for p in itertools.permutations("012345")),
-        description="Output column used by FL, FR, SL, SR, RL, RR in turn. Change it if a speaker test plays in the wrong place.",
-        math_note="digit i = output column of logical speaker i; a permutation of 0..5.",
+        key="dh_column_map", group="Desk Hex", label="Output Column Map (6ch)", unit="",
+        kind="str", default="0,1,2,3,4,5",
+        description="Maps logical speakers (FL, FR, SL, SR, RL, RR) to Windows 5.1 output columns 0..5. Edit if a jack pair is swapped.",
+        math_note="Logical column i is written to physical output column map[i]; must be a permutation of 0..5.",
     ),
     # ---- Speaker Test (Desk Quad Phase B, plan section 8) ---- #
     ParamSpec(

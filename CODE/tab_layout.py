@@ -25,6 +25,8 @@ from tkinter import filedialog, messagebox, ttk
 import numpy as np
 
 import desk_quad as dq
+import quad_mixer
+import speaker_sets as ssets
 import spatial_layout as sl
 import spatial_math as sm
 import spatial_params as sp_reg
@@ -503,6 +505,10 @@ class Tab(BaseTab):
             "dq_altec_cable_cm",
             "casio_orientation",
             "casio_spacing_measured",
+            # Desk Hex (6 full-range speakers on 5.1 jacks); the four level keys have sliders below
+            "dh_radius_m",
+            "dh_column_map",
+            "dh_rear_ambience_db",
         )
         for key in reg_keys:
             spec = sp_reg.PARAM_BY_KEY[key]
@@ -569,6 +575,44 @@ class Tab(BaseTab):
         self.level_lbl.grid(row=r, column=0, columnspan=2, sticky="w", padx=6, pady=(2, 4))
         r += 1
         self._update_level_label()
+
+        # ---- Hex levels: Front, Side, Rear, Common (Desk Hex Phase H8) ---- #
+        ttk.Separator(insp, orient="horizontal").grid(row=r, column=0, columnspan=2, sticky="ew", padx=6, pady=6)
+        r += 1
+        tk.Label(insp, text="HEX LEVELS (DESK HEX)", bg=p["bg"], fg=p["accent"],
+                 font=theme.font("UI_BOLD")).grid(row=r, column=0, columnspan=2, sticky="w", padx=6, pady=(2, 2))
+        r += 1
+        self.hex_level_vars = {}
+        for key, name in ssets.HEX_LEVEL_SLIDERS:
+            spec = sp_reg.PARAM_BY_KEY[key]
+            name_cell = tk.Frame(insp, bg=p["bg"])
+            name_cell.grid(row=r, column=0, sticky="w", padx=6, pady=2)
+            tk.Label(name_cell, text=f"{name} (dB)", bg=p["bg"], fg=p["muted"],
+                     font=theme.font("SMALL")).pack(side="left")
+            tk.Button(name_cell, text="Reset", command=lambda k=key: self._reset_hex_level(k),
+                      bg=p["surface2"], fg=p["text"], relief="flat", font=theme.font("SMALL"),
+                      padx=4, pady=0).pack(side="left", padx=(6, 0))
+            var = tk.DoubleVar(value=float(self.scene.params[key]))
+            self.hex_level_vars[key] = var
+            tk.Scale(insp, from_=spec.min, to=spec.max, resolution=0.1, orient="horizontal",
+                     variable=var, showvalue=True, length=theme.scaled(140),
+                     bg=p["bg"], fg=p["accent"], troughcolor=p["surface2"], highlightthickness=0, bd=0,
+                     command=lambda _v, k=key: self._on_hex_level_slider(k)).grid(row=r, column=1, sticky="ew", padx=6)
+            r += 1
+        hlv_row = tk.Frame(insp, bg=p["bg"])
+        hlv_row.grid(row=r, column=0, columnspan=2, sticky="ew", padx=6, pady=(2, 2))
+        tk.Button(hlv_row, text="Reset hex levels", command=self._reset_hex_levels, bg=p["surface2"], fg=p["text"],
+                  relief="flat", font=theme.font("SMALL")).pack(side="left", padx=(0, 6))
+        r += 1
+        self.hex_level_lbl = tk.Label(insp, text="", bg=p["bg"], fg=p["muted"], font=theme.font("MONO"),
+                                      justify="left", anchor="w")
+        self.hex_level_lbl.grid(row=r, column=0, columnspan=2, sticky="w", padx=6, pady=(2, 1))
+        r += 1
+        self.hex_level_status_lbl = tk.Label(insp, text="", bg=p["bg"], fg=p["muted"], font=theme.font("SMALL"),
+                                             justify="left", anchor="w")
+        self.hex_level_status_lbl.grid(row=r, column=0, columnspan=2, sticky="w", padx=6, pady=(0, 4))
+        r += 1
+        self._update_hex_level_label()
 
         self.sound_speed_lbl = tk.Label(insp, text="", bg=p["bg"], fg=p["muted"], font=theme.font("MONO"))
         self.sound_speed_lbl.grid(row=r, column=0, columnspan=2, sticky="w", padx=6, pady=(4, 6))
@@ -750,6 +794,9 @@ class Tab(BaseTab):
             for k, var in self.level_vars.items():
                 var.set(float(sc.params[k]))
             self._update_level_label()
+            for k, var in self.hex_level_vars.items():
+                var.set(float(sc.params[k]))
+            self._update_hex_level_label()
             c = sm.speed_of_sound(sc.params["temperature_c"])
             self.sound_speed_lbl.config(
                 text=f"c = {c:.2f} m/s  |  r_ref = {sc.params['ref_distance_m']:.2f} m"
@@ -1176,6 +1223,7 @@ class Tab(BaseTab):
             self.selected_speaker_idx = 0
         self.engine.invalidate_lookahead()
         self.refresh_all()
+        self._mirror_levels_to_mixer()
         self.app.log(f"[LAYOUT] Applied '{key}' preset ({len(sc.speakers)} speakers).", "SUCCESS")
 
     def _auto_align(self):
@@ -1285,6 +1333,11 @@ class Tab(BaseTab):
                 self.scene.layout_preset, params=self.scene.params, listener_pos=self.scene.listener.position
             )
             sl.apply_auto_alignment(self.scene.speakers, self.scene.listener, self.scene.params, aim_to_listener=True)
+        if key == "dh_radius_m" and str(self.scene.layout_preset) == "desk_hex":
+            self.scene.speakers = sl.make_preset_layout(
+                "desk_hex", params=self.scene.params, listener_pos=self.scene.listener.position
+            )
+            sl.apply_auto_alignment(self.scene.speakers, self.scene.listener, self.scene.params, aim_to_listener=True)
         self.engine.invalidate_lookahead()
         self.refresh_all()
 
@@ -1304,17 +1357,53 @@ class Tab(BaseTab):
             sync()
 
     def sync_levels(self):
-        """Mixer tab -> Layout tab: re-read the three sliders from the settings."""
+        """Mixer tab -> Layout tab: re-read Quad and Hex sliders from the settings."""
         self._syncing_ui = True
         try:
             for k, var in self.level_vars.items():
                 var.set(float(self.scene.params[k]))
             self._update_level_label()
+            for k, var in self.hex_level_vars.items():
+                var.set(float(self.scene.params[k]))
+            self._update_hex_level_label()
         finally:
             self._syncing_ui = False
 
     def _update_level_label(self):
         self.level_lbl.config(text=dq.levels_readout(self.scene.params))
+
+    def _on_hex_level_slider(self, key):
+        if self._syncing_ui:
+            return
+        self.scene.params.set(key, self.hex_level_vars[key].get(), strict=False)
+        self._update_hex_level_label()
+        self._mirror_levels_to_mixer()
+
+    def _update_hex_level_label(self):
+        self.hex_level_lbl.config(text=ssets.hex_levels_readout(self.scene.params))
+        e = self.engine
+        on = quad_mixer.hex_levels_active(
+            self.scene,
+            e._stream_channels_out() if hasattr(e, "_stream_channels_out") else 2,
+            bool(getattr(e, "is_active", False)),
+        )
+        p = theme.PALETTE
+        self.hex_level_status_lbl.config(
+            text="active: all six speakers" if on else
+            "stored only (needs Desk Hex on a running 6-channel stream)",
+            fg=p["accent"] if on else p["muted"],
+        )
+
+    def _reset_hex_level(self, key):
+        self.scene.params.set(key, sp_reg.PARAM_BY_KEY[key].default, strict=False)
+        self.sync_levels()
+        self._mirror_levels_to_mixer()
+
+    def _reset_hex_levels(self):
+        for key in ssets.HEX_LEVEL_KEYS:
+            self.scene.params.set(key, sp_reg.PARAM_BY_KEY[key].default, strict=False)
+        self.refresh_all(run_diagnostics=False)
+        self._mirror_levels_to_mixer()
 
     def _reset_level(self, key):
         """Reset one slider to its default (Reset per slider, as in the Mixer tab strip)."""

@@ -1,106 +1,119 @@
 """
-output_router.py  (Desk Quad Phase C)
+output_router.py  (Desk Quad Phase C -> Desk Hex Phase H2)
 
-The ONE place where logical speakers are mapped to output columns.
+The ONE place where logical speakers are mapped to physical output columns.
+Logical order:
+    Quad (4 ch): 0 FL, 1 FR, 2 RL, 3 RR
+    Hex  (6 ch): 0 FL, 1 FR, 2 SL, 3 SR, 4 RL, 5 RR
 
-Everything that plays on the 4-channel stream (the looper mix, the F12 test signal, the
-speaker tests, later the live quad renderer and the probe tool) writes LOGICAL columns
-
-    0 FL   1 FR   2 RL   3 RR        (RL = the rear speaker on your left, seen from your seat)
-
-and the router then applies the Casio orientation (plan section 12):
-
-    back_panel_to_listener -> (0, 1, 2, 3)     nothing to do
-    keys_to_listener       -> (0, 1, 3, 2)     columns 2 and 3 are swapped
-
-Rule: logical speaker i goes to output column  cmap[i]  with  cmap = casio_column_map(orientation).
-For the two orientations this is its own inverse, so "swap twice" is the identity.
-
-Desk Hex (H2): a 6-column stream uses `route_hex` instead. Logical columns are
-
-    0 FL   1 FR   2 SL   3 SR   4 RL   5 RR
-
-and logical speaker i goes to output column  int(dh_column_map[i]).  The Casio orientation is a
-quad setting and is never applied there.
-
-Audio-thread rules: `route` and `route_hex` allocate nothing (the scratch is made in __init__ and only grows
-if a block is larger than any seen before, exactly like the engine's own scratch buffers), takes
-no lock, and reads the orientation as one plain string per block, so changing the setting while
-audio plays takes effect on the next block.  An unknown value is treated as "no swap" (the
-registry only accepts the two valid values; the audio thread never raises).
-
-No sounddevice, no Tk: testable offline.
+Rule: logical speaker i goes to physical output column `cmap[i]`.
+Audio-thread safe: zero allocation in steady state, no locks, never raises.
 """
 
-from itertools import permutations
-from typing import Dict, Optional, Tuple
+from typing import Dict, Optional, Sequence, Tuple, Union
 
 import numpy as np
 
 from desk_quad import casio_column_map, ORIENT_BACK, ORIENT_KEYS
+from speaker_sets import identity_map, parse_column_map
 
 LOGICAL_NAMES = ("FL", "FR", "RL", "RR")
 IDENTITY = (0, 1, 2, 3)
 DEFAULT_MAX_FRAMES = 8192
-HEX_COLUMNS = 6
-HEX_IDENTITY = (0, 1, 2, 3, 4, 5)
-# Every valid `dh_column_map` value, parsed once so the audio thread only does a lookup.
-HEX_MAPS = {"".join(map(str, p)): p for p in permutations(HEX_IDENTITY)}
+DEFAULT_MAX_CHANNELS = 8
+
+MapSpec = Union[None, str, Sequence[int]]
 
 
 class OutputRouter:
-    """Maps logical columns 0..3 to output columns for the chosen Casio orientation."""
+    """Maps logical columns 0..N-1 to physical output columns in place."""
 
-    def __init__(self, max_frames: int = DEFAULT_MAX_FRAMES):
-        self._scratch = np.zeros((int(max_frames), HEX_COLUMNS), dtype=np.float32)
-        # Only maps that differ from the identity are stored; a missing key means "leave as is".
-        self._maps: Dict[str, Tuple[int, int, int, int]] = {}
+    def __init__(self, max_frames: int = DEFAULT_MAX_FRAMES, max_channels: int = DEFAULT_MAX_CHANNELS):
+        self._scratch = np.zeros((int(max_frames), int(max_channels)), dtype=np.float32)
+        self._cache: Dict[Tuple[object, int], Optional[Tuple[int, ...]]] = {}
         for orient in (ORIENT_BACK, ORIENT_KEYS):
             cmap = casio_column_map(orient)
-            if cmap != IDENTITY:
-                self._maps[orient] = cmap
+            self._cache[(orient, 4)] = None if cmap == IDENTITY else cmap
+        self._cache[("0,1,2,3,4,5", 6)] = None
+        self._cache[((0, 1, 2, 3, 4, 5), 6)] = None
 
     @staticmethod
-    def column_map(orientation: Optional[str]) -> Tuple[int, int, int, int]:
-        """Output column of each logical speaker; unknown or None -> identity."""
-        try:
-            return casio_column_map(orientation)
-        except ValueError:
-            return IDENTITY
+    def column_map(mapping: MapSpec, n_channels: Optional[int] = None) -> Tuple[int, ...]:
+        """Resolve `mapping` to an N-tuple of output column indices (invalid -> identity)."""
+        if mapping is None:
+            return identity_map(4 if n_channels is None else int(n_channels))
+        if isinstance(mapping, str):
+            s = mapping.strip()
+            if s in (ORIENT_BACK, ORIENT_KEYS):
+                if n_channels is None or int(n_channels) == 4:
+                    return casio_column_map(s)
+            if n_channels is None:
+                parts = [p for p in s.replace(" ", ",").split(",") if p.strip()]
+                n = len(parts) if len(parts) >= 2 else 4
+            else:
+                n = int(n_channels)
+            try:
+                return parse_column_map(s, n)
+            except ValueError:
+                return identity_map(n)
+        if isinstance(mapping, (tuple, list)):
+            n = len(mapping) if n_channels is None else int(n_channels)
+            try:
+                return parse_column_map(mapping, n)
+            except ValueError:
+                return identity_map(n)
+        return identity_map(4 if n_channels is None else int(n_channels))
 
-    def route(self, outdata: np.ndarray, frames: int, orientation: Optional[str]) -> bool:
-        """Permute columns 0..3 of `outdata` in place. Returns True if anything was moved.
+    def _resolve(self, mapping: MapSpec, n_channels: int) -> Optional[Tuple[int, ...]]:
+        if mapping is None:
+            return None
+        key_val = tuple(mapping) if isinstance(mapping, list) else mapping
+        cache_key = (key_val, n_channels)
+        if cache_key in self._cache:
+            return self._cache[cache_key]
+        cmap = self.column_map(mapping, n_channels=n_channels)
+        ident = identity_map(n_channels)
+        res = None if cmap == ident else cmap
+        if len(self._cache) < 256:
+            self._cache[cache_key] = res
+        return res
 
-        Streams with fewer than 4 columns are left alone (a 2-channel stream has no rear)."""
-        if outdata.shape[1] < 4:
-            return False
-        cmap = self._maps.get(orientation)
-        if cmap is None:
-            return False
-        s = self._scratch
-        if s.shape[0] < frames:                       # a block larger than any before
-            s = self._scratch = np.zeros((frames, HEX_COLUMNS), dtype=np.float32)
-        s[:frames, :4] = outdata[:frames, :4]         # copy into preallocated scratch
-        for logical in range(4):
-            outdata[:frames, cmap[logical]] = s[:frames, logical]
-        return True
+    def _infer_n(self, mapping: MapSpec, n_channels: Optional[int]) -> int:
+        if n_channels is not None:
+            return int(n_channels)
+        if mapping is None:
+            return 4
+        if isinstance(mapping, str):
+            if mapping in (ORIENT_BACK, ORIENT_KEYS):
+                return 4
+            parts = [p for p in mapping.strip().replace(" ", ",").split(",") if p.strip()]
+            return len(parts) if len(parts) >= 2 else 4
+        if isinstance(mapping, (tuple, list)):
+            return len(mapping) if len(mapping) >= 2 else 4
+        return 4
 
-    def route_hex(self, outdata: np.ndarray, frames: int, column_map: Optional[str]) -> bool:
-        """Permute columns 0..5 of `outdata` in place with `dh_column_map` and clear any column
-        above 5. Returns True if a speaker was moved.
-
-        Streams with fewer than 6 columns are left alone. An unknown map is the identity."""
-        if outdata.shape[1] < HEX_COLUMNS:
+    def route(
+        self,
+        outdata: np.ndarray,
+        frames: int,
+        mapping: MapSpec,
+        n_channels: Optional[int] = None,
+        clear_unused: bool = False,
+    ) -> bool:
+        """Permute logical columns 0..n-1 of `outdata` in place. Returns True if anything moved."""
+        n = self._infer_n(mapping, n_channels)
+        if n < 2 or outdata.shape[1] < n:
             return False
-        if outdata.shape[1] > HEX_COLUMNS:
-            outdata[:, HEX_COLUMNS:] = 0.0
-        cmap = HEX_MAPS.get(column_map, HEX_IDENTITY)
-        if cmap == HEX_IDENTITY:
-            return False
-        s = self._scratch
-        if s.shape[0] < frames:                       # a block larger than any before
-            s = self._scratch = np.zeros((frames, HEX_COLUMNS), dtype=np.float32)
-        s[:frames] = outdata[:frames, :HEX_COLUMNS]
-        for logical in range(HEX_COLUMNS):
-            outdata[:frames, cmap[logical]] = s[:frames, logical]
-        return True
+        cmap = self._resolve(mapping, n)
+        moved = False
+        if cmap is not None:
+            s = self._scratch
+            if s.shape[0] < frames or s.shape[1] < n:
+                s = self._scratch = np.zeros((max(frames, s.shape[0]), max(n, s.shape[1])), dtype=np.float32)
+            s[:frames, :n] = outdata[:frames, :n]
+            for logical in range(n):
+                outdata[:frames, cmap[logical]] = s[:frames, logical]
+            moved = True
+        if clear_unused and outdata.shape[1] > n:
+            outdata[:frames, n:] = 0.0
+        return moved

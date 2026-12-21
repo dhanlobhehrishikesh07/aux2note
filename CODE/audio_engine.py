@@ -25,8 +25,8 @@ from debug_log import TestSignal
 from speaker_test import MultiChannelTestSignal, TEST_INFO as SPEAKER_TEST_INFO
 from desk_quad import casio_column_map, ORIENT_BACK
 from output_router import OutputRouter
-from quad_mixer import (QuadMixer, quad_decision, quad_reason, KIND_3D, KIND_L, KIND_R,
-                        AMBIENCE_KEY, LEVEL_KEYS)
+from quad_mixer import (QuadMixer, active_speaker_set, quad_decision, quad_reason,
+                        KIND_3D, KIND_L, KIND_R, AMBIENCE_KEY, LEVEL_KEYS)
 from spatial_audio import SpatialPanner, SpatialRoomFX, DelayBankSpatialMixer
 from spatial_scene import SpatialSceneV2 as SpatialScene
 from spatial_propagation import PropagationProcessor
@@ -144,7 +144,7 @@ class AudioEngine:
         # Mode-switch declick (D2b): the quad mixer of the previous block, the last logical
         # output sample of every block on a 4-channel stream, and whether it is meaningful.
         self._quad_prev = None
-        self._last_out = np.zeros(4, dtype=np.float32)
+        self._last_out = np.zeros(8, dtype=np.float32)
         self._last_out_valid = False
         self.debug_rt = None        # optional DebugLog: callback only counts events
 
@@ -317,13 +317,13 @@ class AudioEngine:
             self._log(f"[AUDIO] Trying {label} ... OK", "SUCCESS")
             self._log(f"[AUDIO] Running: {self.mode_name}", "SUCCESS")
             if step.channels_out < cfg.channels_out:
+                extra_msg = ("The side and rear speakers stay silent."
+                             if cfg.channels_out >= 6 else "The rear speakers stay silent.")
                 self._log(f"[AUDIO] {cfg.channels_out}-channel output was not possible "
                           f"({quad_error or 'no reason given'}); running {step.channels_out} channels. "
-                          + ("The side and rear speakers stay silent." if cfg.channels_out == 6
-                             else "The rear speakers stay silent."), "WARN")
-            elif step.channels_out == 6:
-                self._log("[AUDIO] 6-channel output: FL FR SL SR RL RR, placed by dh_column_map. "
-                          "The mix plays on FL and FR only for now.", "SUCCESS")
+                          + extra_msg, "WARN")
+            elif step.channels_out >= 6:
+                self._log(f"[AUDIO] {step.channels_out}-channel output: FL FR SL SR RL RR on columns 0 - 5.", "SUCCESS")
             elif step.channels_out > 2:
                 self._log(f"[AUDIO] {step.channels_out}-channel output: FL FR RL RR on columns 0 - 3.", "SUCCESS")
             self._quad_state = None
@@ -462,19 +462,22 @@ class AudioEngine:
         except Exception:
             return ORIENT_BACK
 
-    def _hex_column_map(self):
-        """`dh_column_map` of the project, read once per block on a 6-column stream."""
-        params = getattr(self.spatial_scene, "params", None)
-        try:
-            return params["dh_column_map"] if params is not None else None
-        except Exception:
-            return None
-
     def set_casio_orientation(self, orientation):
         """Set the registry setting `casio_orientation` (validated). Applies from the next block."""
         params = getattr(self.spatial_scene, "params", None)
         if params is not None:
             params.set("casio_orientation", orientation, strict=False)
+
+    def _hex_column_map(self):
+        """Current `dh_column_map` (the registry setting of the open scene)."""
+        params = getattr(self.spatial_scene, "params", None)
+        return params["dh_column_map"] if params is not None else "0,1,2,3,4,5"
+
+    def set_hex_column_map(self, col_map):
+        """Set the registry setting `dh_column_map` (validated). Applies from the next block."""
+        params = getattr(self.spatial_scene, "params", None)
+        if params is not None:
+            params.set("dh_column_map", col_map, strict=True)
 
     def set_speaker_test(self, test_id, casio_orientation=None, level_dbfs=None, **options):
         """Desk Quad speaker test (T1 .. T10, see speaker_test.py). None stops it.
@@ -497,19 +500,27 @@ class AudioEngine:
         if casio_orientation is not None:
             casio_column_map(casio_orientation)          # raises ValueError for a bad value
             self.set_casio_orientation(casio_orientation)
-        sig = MultiChannelTestSignal(test_id, self.sample_rate, level_dbfs=level_dbfs,
-                                     column_map=(0, 1, 2, 3), **options)
+        from speaker_sets import HEX_SET, QUAD_SET
+        n_out = getattr(self.active_config, "channels_out", 2) if self.is_active else 2
+        if "speaker_set" not in options and "n_channels" not in options:
+            if n_out >= 6:
+                options["speaker_set"] = HEX_SET
+        sig = MultiChannelTestSignal(test_id, self.sample_rate, level_dbfs=level_dbfs, **options)
         self._test = None                      # one test signal at a time
         self.test_signal_name = None
         self.speaker_test_name = f"{test_id} {sig.title} @ {sig.effective_level_dbfs:.1f} dBFS"
         self._speaker_test = sig
-        n_out = getattr(self.active_config, "channels_out", 2) if self.is_active else 2
-        cmap = self.router.column_map(self._casio_orientation())
-        lost = [s for s in sig.active_speakers if cmap[("FL", "FR", "RL", "RR").index(s)] >= n_out]
+        sset = sig.speaker_set
+        if sset.n_channels == 6:
+            cmap = self.router.column_map(self._hex_column_map(), n_channels=6)
+        else:
+            cmap = self.router.column_map(self._casio_orientation(), n_channels=4)
+        col_of = sset.column_of
+        lost = [s for s in sig.active_speakers if cmap[col_of[s]] >= n_out]
         self._log(f"[SPKTEST] {self.speaker_test_name} on {', '.join(sig.active_speakers)}.", "SYS")
         if lost:
             self._log(f"[SPKTEST] The output stream has {n_out} channel(s): {', '.join(lost)} cannot "
-                      "be heard. Set Output channels to 4 in the Audio panel and mount again.", "WARN")
+                      f"be heard. Set Output channels to {sset.n_channels} in the Audio panel and mount again.", "WARN")
         return sig
 
     def set_speaker_test_orientation(self, orientation):
@@ -642,7 +653,7 @@ class AudioEngine:
         with self.lock:
             self.master_fx_r.from_dict(self.master_fx_l.to_dict())
         if self._quad_fx is not None:
-            self._quad_fx_sync()
+            self._quad_fx_sync(len(self._quad_fx))
 
     def set_loop_enabled(self, enabled):
         self.loop_enabled = enabled
@@ -722,10 +733,11 @@ class AudioEngine:
         body never modifies `indata`, so the tap sees the raw sound card data."""
         t_start = time.perf_counter()
         self._callback_body(indata, outdata, frames, time_info, status)
-        if outdata.shape[1] == 6:    # hex stream: logical FL FR SL SR RL RR -> real columns
-            self.router.route_hex(outdata, frames, self._hex_column_map())
-        elif outdata.shape[1] > 3:   # 4-channel stream: logical FL FR RL RR -> real columns
-            self.router.route(outdata, frames, self._casio_orientation())
+        n_cols = outdata.shape[1]
+        if n_cols >= 6:              # 6-channel stream: logical FL FR SL SR RL RR -> physical columns
+            self.router.route(outdata, frames, self._hex_column_map(), n_channels=6, clear_unused=True)
+        elif n_cols > 3:             # 4-channel stream: logical FL FR RL RR -> physical columns
+            self.router.route(outdata, frames, self._casio_orientation(), n_channels=4)
         cap = self.capture
         if cap is not None:
             cap.feed(indata, outdata, frames, time_info, status,
@@ -881,9 +893,10 @@ class AudioEngine:
                 # columns the stereo mix does not use (RL, RR, ...) are cleared on every block.
                 outdata[:, 2:] = 0.0
 
-        # Desk Quad D2b: a switch between the stereo path and the quad path (or a new renderer)
-        # must not click. Only 4-channel streams get here; everything else is untouched.
+        # Desk Quad / Hex: a switch between the stereo path and the live N-speaker path
+        # (or a replaced renderer) must not click. Only >= 4-channel streams get here.
         if outdata.shape[1] >= 4 and frames:
+            n_dc = min(outdata.shape[1], len(self._last_out))
             prev = self._quad_prev
             if quad is not prev:
                 if self._last_out_valid:
@@ -891,7 +904,7 @@ class AudioEngine:
                 if quad is None or prev is None:
                     self._lookahead.invalidate()        # the ring holds stereo of the other path
                 self._quad_prev = quad
-            np.copyto(self._last_out, outdata[frames - 1, :4])
+            np.copyto(self._last_out[:n_dc], outdata[frames - 1, :n_dc])
             self._last_out_valid = True
 
         # Only counts numbers here; the GUI thread turns them into log lines.
@@ -909,22 +922,26 @@ class AudioEngine:
         return int(getattr(cfg, "channels_out", 2)) if cfg is not None else 2
 
     def quad_sync(self, log_reason=True):
-        """UI thread (mount, then `housekeeping`): decide whether quad mode is wanted, (re)build
-        the renderer when the layout, listener, crossover or any registry value changed, and log
-        every change of state once. Never called from the audio callback."""
-        sig, reason = quad_decision(self.spatial_scene, self._stream_channels_out())
-        if sig is None:
+        """UI thread (mount, then `housekeeping`): decide whether Desk Quad (4 ch) or Desk Hex
+        (6 ch) live mode is wanted, (re)build the renderer when needed, and log state changes."""
+        sset, reason = active_speaker_set(self.spatial_scene, self._stream_channels_out())
+        sig, _ = quad_decision(self.spatial_scene, self._stream_channels_out())
+        if sig is None or sset is None:
             self._quad_want = False
             self._quad = None
             if log_reason and self._quad_state != reason:
-                intent = (self._stream_channels_out() == 4
-                          or str(getattr(self.spatial_scene, "layout_preset", "")).startswith("desk_quad_"))
+                preset = str(getattr(self.spatial_scene, "layout_preset", "")).strip().lower()
+                intent = (self._stream_channels_out() >= 4
+                          or preset.startswith("desk_quad_")
+                          or preset == "desk_hex")
                 if intent:
-                    self._log("[QUAD] 4-speaker mode is off: " + reason + ". The stereo mix runs on FL and FR.",
+                    tag = "[HEX] 6-speaker" if (preset == "desk_hex" or self._stream_channels_out() >= 6) else "[QUAD] 4-speaker"
+                    self._log(tag + " mode is off: " + str(reason) + ". The stereo mix runs on FL and FR.",
                               "WARN")
             self._quad_state = reason
             return False
-        self._quad_fx_sync()
+        n_ch = sset.n_channels
+        self._quad_fx_sync(n_ch)
         cur = self._quad
         if cur is not None and cur.sig == sig and cur.block_size == int(self.block_size) \
                 and cur.renderer.sample_rate == float(self.sample_rate):
@@ -937,27 +954,34 @@ class AudioEngine:
             self._quad = None
             msg = "could not build the renderer (%s: %s)" % (type(e).__name__, e)
             if self._quad_state != msg:
-                self._log("[QUAD] 4-speaker mode is off: " + msg + ". The stereo mix runs on FL and FR.", "ERROR")
+                tag = "[HEX] 6-speaker" if n_ch == 6 else "[QUAD] 4-speaker"
+                self._log(tag + " mode is off: " + msg + ". The stereo mix runs on FL and FR.", "ERROR")
             self._quad_state = msg
             return False
         self._quad = mixer
         self._quad_want = True
-        if self._quad_state != "on":
-            self._log("[QUAD] 4-speaker mode on: live renderer for FL FR RL RR (crossover %.0f Hz). "
-                      "Look-ahead mixing is off in this mode; master FX run on all four channels and one linked limiter protects them."
-                      % mixer.renderer.xover_hz, "SUCCESS")
-        self._quad_state = "on"
+        on_state = "on_" + sset.name
+        if self._quad_state != on_state:
+            if n_ch == 6:
+                self._log("[HEX] 6-speaker mode on: live renderer for FL FR SL SR RL RR "
+                          "(whole-sample delay, no filter). Look-ahead mixing is off in this mode; "
+                          "master FX run on all six channels and one linked limiter protects them.",
+                          "SUCCESS")
+            else:
+                self._log("[QUAD] 4-speaker mode on: live renderer for FL FR RL RR (crossover %.0f Hz). "
+                          "Look-ahead mixing is off in this mode; master FX run on all four channels and one linked limiter protects them."
+                          % mixer.renderer.xover_hz, "SUCCESS")
+        self._quad_state = on_state
         return True
 
-    def _quad_fx_sync(self):
-        """UI thread: keep four master FX chains (one per quad channel) in step with the Master FX
-        rack (`master_fx_l`). Chains are created once (and again after a sample-rate change); a
-        parameter change is copied into the existing chains with `from_dict`, so the filter, delay
-        and reverb state of each channel stays its own and is not reset by an edit."""
+    def _quad_fx_sync(self, n_channels=4):
+        """UI thread: keep N independent master FX chains (4 for quad, 6 for hex) in step
+        with `master_fx_l` without resetting filter/reverb state on parameter edits."""
+        n_ch = int(n_channels)
         d = self.master_fx_l.to_dict()
         fx = self._quad_fx
-        if fx is None or fx[0].sample_rate != self.sample_rate:
-            new = [EffectsChain(self.sample_rate) for _ in range(4)]
+        if fx is None or len(fx) != n_ch or fx[0].sample_rate != self.sample_rate:
+            new = [EffectsChain(self.sample_rate) for _ in range(n_ch)]
             for c in new:
                 c.from_dict(d)
             self._quad_fx = new
@@ -967,53 +991,48 @@ class AudioEngine:
         self._quad_fx_dict = d
 
     def _declick(self, outdata, frames):
-        """Mode switch (stereo <-> quad, or a replaced renderer): the two paths pan, delay and fold
-        differently, so the first new sample would jump. Start from the last sample of the previous
-        block and let the difference die away linearly (about 5 ms). Only runs on a switch."""
+        """Mode switch (stereo <-> quad/hex, or a replaced renderer): decay any discontinuity
+        linearly over ~5 ms across all active output columns."""
         n = min(int(frames), max(16, int(0.005 * self.sample_rate)))
-        off = self._last_out - outdata[0, :4]
+        n_dc = min(outdata.shape[1], len(self._last_out))
+        off = self._last_out[:n_dc] - outdata[0, :n_dc]
         ramp = 1.0 - np.arange(n, dtype=np.float32) / np.float32(n)
-        seg = outdata[:n, :4]
+        seg = outdata[:n, :n_dc]
         seg += off[None, :] * ramp[:, None]
         np.clip(seg, -1.0, 1.0, out=seg)
 
     def _quad_for_block(self, frames):
-        """Audio thread: the `QuadMixer` to use for this block, or None (stereo path). Cheap:
-        one decision tuple per block, no build here (a stale renderer is used until the UI thread
-        has rebuilt it)."""
+        """Audio thread: the `QuadMixer` to use for this block, or None (stereo path)."""
         q = self._quad
         if q is None or frames > q.max_block or not self.is_active:
             return None
-        if quad_reason(self.spatial_scene, self._stream_channels_out()) is not None:
+        sset, reason = active_speaker_set(self.spatial_scene, self._stream_channels_out())
+        if reason is not None or sset is not q.speaker_set:
             return None
         return q
 
     def _quad_output(self, quad, outdata, frames, mix_l, mix_r, mg):
-        """Quad output stage (D2b, D3): input / record monitors onto FL and FR, the Common / Altec /
-        CTK level gains (front FL FR, rear RL RR), the four master FX
-        chains (one per channel, skipped while flat), master gain, ONE linked limiter driven by the
-        loudest channel (the channel ratios, so the image, are kept), peaks, then columns 4 and
-        above cleared. No allocation in the steady state."""
+        """N-speaker output stage (4 quad / 6 hex): monitors onto FL and FR, smoothed group
+        level gains, N independent master FX chains, master gain, ONE linked limiter, peaks,
+        then unused columns cleared. No allocation in steady state."""
+        n_ch = quad.n_channels
         q = quad.out[:frames]
         q[:, 0] += mix_l
         q[:, 1] += mix_r
-        # D3: the three level sliders, read once per block (not in the renderer signature, so a
-        # slider move never rebuilds the renderer); front / rear group gains glide over ~30 ms and
-        # sit after the bass fold and before the master FX.
         ps = self.spatial_scene.params
-        quad.set_levels(ps[LEVEL_KEYS[0]], ps[LEVEL_KEYS[1]], ps[LEVEL_KEYS[2]])
+        quad.set_levels_from_params(ps)
         quad.apply_levels(q, frames)
         fx = self._quad_fx
-        if fx is not None:
+        if fx is not None and len(fx) == n_ch:
             buf = quad.fxbuf
-            for ch in range(4):
+            for ch in range(n_ch):
                 chain = fx[ch]
                 if not chain.is_bypassed():
                     b = buf[ch, :frames]
                     np.copyto(b, q[:, ch])
                     q[:, ch] = chain.process(b)
             self._quad_fx_flush += 1
-            if self._quad_fx_flush >= 16:                # every ~40 ms, 1/8 of the sweep each time
+            if self._quad_fx_flush >= 16:
                 self._quad_fx_flush = 0
                 for chain in fx:
                     chain.flush_denormals()
@@ -1024,13 +1043,13 @@ class AudioEngine:
             np.multiply(q, mg[:frames, None], out=q)
         lim = quad.limiter
         lim.apply(q)
-        np.copyto(outdata[:frames, :4], q)
-        if outdata.shape[1] > 4:
-            outdata[:, 4:] = 0.0
+        np.copyto(outdata[:frames, :n_ch], q)
+        if outdata.shape[1] > n_ch:
+            outdata[:, n_ch:] = 0.0
         if frames:
             pk = lim.column_peaks(q)
-            self.peak_l = float(max(pk[0], pk[2]))
-            self.peak_r = float(max(pk[1], pk[3]))
+            self.peak_l = float(np.max(pk[0::2]))
+            self.peak_r = float(np.max(pk[1::2]))
         else:
             self.peak_l = self.peak_r = 0.0
 
@@ -1053,7 +1072,7 @@ class AudioEngine:
             return
         quad.resume()
         scene = self.spatial_scene
-        quad.set_ambience(scene.params[AMBIENCE_KEY])     # plain tracks to RL / RR, off at -24 dB
+        quad.set_ambience(scene.params[quad.speaker_set.ambience_key])
         scene_on = bool(scene.enabled)
         sr = float(self.sample_rate)
         t_mid = (pos + 0.5 * frames) / sr

@@ -74,6 +74,44 @@ def setup_quad(eng, rate, block, n_tracks, fx):
     eng.is_playing = True
 
 
+def setup_hex(eng, rate, block, n_tracks, fx):
+    """Desk hex scene on a 6-channel fake stream with `n_tracks` playing 3D tracks."""
+    import speaker_sets as ssets
+    from stream_config import StreamConfig
+    from track import Track
+    sc = eng.spatial_scene
+    sc.params["output_mode"] = "multi_speakers"
+    sc.params["panner"] = "vbap"
+    sc.layout_preset = "desk_hex"
+    sc.speakers = ssets.make_desk_hex_preset(sc.params)
+    eng.active_config = StreamConfig(sample_rate=rate, block_size=block, channels_out=6)
+    eng.is_active = True
+    eng.lookahead_enabled = False
+    n = rate * 30
+    t_ax = np.arange(n) / float(rate)
+    for i in range(n_tracks):
+        t = Track(f"Hex {i + 1}", rate)
+        t.load_from_array((0.004 * np.sin(2 * np.pi * (150.0 + 11 * i) * t_ax)).astype(np.float32), 0)
+        t.spatial.enabled = True
+        t.spatial.height_amp = 0.0
+        if i % 20 == 0:
+            t.spatial.mode = "orbit_cw"
+            t.spatial.speed_rpm = 30.0 + i
+            t.spatial.orbit_radius = 1.5
+        else:
+            t.spatial.mode = "static"
+            t.spatial.azimuth_deg, t.spatial.distance = -170.0 + 3.5 * (i % 100), 1.0 + 0.02 * (i % 20)
+        eng.add_track(t)
+    if fx:
+        for name in ("compressor", "reverb"):
+            getattr(eng.master_fx_l, name).enabled = True
+        for band in eng.master_fx_l.eq.bands:
+            band.gain_db = 2.0
+        eng.sync_master_fx()
+    eng.quad_sync()
+    eng.is_playing = True
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--block", type=int, default=128)
@@ -81,8 +119,9 @@ def main():
     ap.add_argument("--minutes", type=float, default=2.0)
     ap.add_argument("--nogc", action="store_true", help="switch Python garbage collection off")
     ap.add_argument("--quad", action="store_true", help="profile the 4-speaker (desk quad) callback")
-    ap.add_argument("--quad-tracks", type=int, default=100, help="tracks in --quad mode (default 100)")
-    ap.add_argument("--quad-fx", action="store_true", help="--quad: master compressor, reverb and EQ on")
+    ap.add_argument("--hex", action="store_true", help="profile the 6-speaker (desk hex) callback")
+    ap.add_argument("--quad-tracks", type=int, default=100, help="tracks in --quad / --hex mode (default 100)")
+    ap.add_argument("--quad-fx", action="store_true", help="--quad / --hex: master compressor, reverb and EQ on")
     a = ap.parse_args()
     if a.nogc:
         gc.disable()
@@ -90,7 +129,11 @@ def main():
     bt = block / float(rate)
     eng, tracks = make_engine(rate, block, offline=True)
     channels = 2
-    if a.quad:
+    if a.hex:
+        channels = 6
+        setup_hex(eng, rate, block, a.quad_tracks, a.quad_fx)
+        sched = None
+    elif a.quad:
         channels = 4
         setup_quad(eng, rate, block, a.quad_tracks, a.quad_fx)
         sched = None
@@ -113,8 +156,9 @@ def main():
         eng._callback(sig.reshape(-1, 1), out, block, None, None)
         times[b] = time.perf_counter() - t0
 
-    if a.quad:
-        print(f"quad mode: {'ON' if eng._quad is not None else 'OFF (' + str(eng._quad_state) + ')'}, "
+    if a.quad or a.hex:
+        mode_lbl = "hex" if a.hex else "quad"
+        print(f"{mode_lbl} mode: {'ON' if eng._quad is not None else 'OFF (' + str(eng._quad_state) + ')'}, "
               f"{len(eng._tracks_view)} tracks, master FX {'busy' if a.quad_fx else 'flat'}")
         print(f"median {100 * np.median(times) / bt:.1f} %  mean {100 * times.mean() / bt:.1f} %  "
               f"p99 {100 * np.percentile(times, 99) / bt:.1f} %  max {100 * times.max() / bt:.1f} % of the block time "

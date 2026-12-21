@@ -1,5 +1,11 @@
 # Change log (reconstructed from saved folders)
 
+## M39a
+
+Hex phases up to H8 (v068, v069): renderer and gains generalised to any number of speakers.
+
+[Details](versions/M39a.md)
+
 ## M38
 
 Hex H2: six-channel output stream and routing.

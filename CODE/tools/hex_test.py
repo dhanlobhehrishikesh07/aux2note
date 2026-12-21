@@ -1,76 +1,81 @@
-"""Hexagon speaker test.  python tools/hex_test.py identify|noise|pairs|circle [--device N] [--list]"""
-import argparse, json, os, sys
+"""Hexagon speaker test (Phase H3 thin wrapper over speaker_test + speaker_sets).
+
+Usage: python tools/hex_test.py identify|noise|pairs|circle [--device N] [--list]
+"""
+import argparse
+import json
+import os
+import sys
 import numpy as np
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-import hex_layout as hx
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if ROOT not in sys.path:
+    sys.path.insert(0, ROOT)
+
+import hex_layout as hx  # noqa: E402
+import speaker_test as st  # noqa: E402
+from speaker_sets import HEX_SET  # noqa: E402
 
 SR = 48000
-CONFIG = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "hex_balance.json")
-
-
-def pink(n, rms_db=-20.0, seed=1):
-    spec = np.fft.rfft(np.random.default_rng(seed).standard_normal(n))
-    f = np.fft.rfftfreq(n, 1 / SR)
-    spec *= np.where(f >= 20, 1 / np.sqrt(np.maximum(f, 20)), 0)
-    x = np.fft.irfft(spec, n)
-    x *= 10 ** (rms_db / 20) / np.sqrt(np.mean(x ** 2))
-    fade = min(480, n // 2)
-    x[:fade] *= np.linspace(0, 1, fade)
-    x[-fade:] *= np.linspace(1, 0, fade)
-    return np.clip(x, -0.99, 0.99)
+CONFIG = os.path.join(ROOT, "hex_balance.json")
+DEFAULT_LEVEL_DBFS = -14.0
 
 
 def build(mode):
-    gap = np.zeros((SR // 2, 6))
-    parts = []
-    if mode == "identify":                       # FL 1 beep ... RR 6 beeps
-        beep = 0.2 * np.sin(2 * np.pi * 880 * np.arange(SR // 8) / SR) * np.hanning(SR // 8)
-        for k in range(6):
-            one = np.concatenate([beep, np.zeros(SR // 8)])
-            seg = np.zeros((len(one) * (k + 1), 6))
-            seg[:, k] = np.tile(one, k + 1)
+    """Build a 6-column float32 test array via the shared `speaker_test` module."""
+    gain = float(10.0 ** (DEFAULT_LEVEL_DBFS / 20.0))
+    if mode == "identify":
+        sig = st.build_loop("T1", SR, speaker_set=HEX_SET) * gain
+        return sig.astype(np.float32)
+    if mode == "noise":
+        # Shared noise waveform per ring position so every speaker has identical energy
+        n = SR * 3
+        noise = st.fade_edges(st.pink_noise(n, SR, 200.0, 8000.0, seed=11), int(0.05 * SR)) * gain
+        gap = np.zeros((SR // 2, 6), dtype=np.float64)
+        parts = []
+        col_of = HEX_SET.column_of
+        for sid in HEX_SET.ring:
+            seg = np.zeros((n, 6), dtype=np.float64)
+            seg[:, col_of[sid]] = noise
             parts += [seg, gap]
-    elif mode in ("noise", "pairs"):
-        noise = pink(SR * 3)
-        for i in range(6):
-            seg = np.zeros((len(noise), 6))
-            seg[:, hx.NAMES.index(hx.RING[i])] = noise
-            if mode == "pairs":
-                seg[:, hx.NAMES.index(hx.RING[(i + 1) % 6])] = noise
-            parts += [seg, gap]
-    else:                                        # circle: two turns, 8 s each, clockwise
-        noise = pink(SR * 16)
-        block = 256
-        az = -30 + 360 * np.arange(0, len(noise) + block, block) / (SR * 8)
-        g = np.array([hx.pan_gains(a) for a in az])
-        t = np.arange(len(noise)) / block
-        gains = np.stack([np.interp(t, np.arange(len(g)), g[:, k]) for k in range(6)], axis=1)
-        parts = [gains * noise[:, None]]
-    return np.concatenate(parts).astype(np.float32)
+        return np.concatenate(parts, axis=0).astype(np.float32)
+    if mode == "pairs":
+        ring_pairs = tuple((HEX_SET.ring[i], HEX_SET.ring[(i + 1) % 6]) for i in range(6))
+        parts = []
+        gap = np.zeros((SR // 2, 6), dtype=np.float64)
+        for pair in ring_pairs:
+            parts.append(st.build_loop("T3", SR, speaker_set=HEX_SET, targets=pair, hold_s=3.0) * gain)
+            parts.append(gap)
+        return np.concatenate(parts, axis=0).astype(np.float32)
+    if mode == "circle":
+        sig = st.build_loop("T7", SR, speaker_set=HEX_SET, circle_period_s=8.0) * gain
+        return np.concatenate([sig, sig], axis=0).astype(np.float32)
+    raise ValueError(f"unknown mode {mode!r}")
 
 
 def load_config(path=CONFIG):
     cfg = {"distance_m": {n: 1.0 for n in hx.NAMES}, "trim_db": {n: 0.0 for n in hx.NAMES}}
     if os.path.exists(path):
-        with open(path) as fh:
+        with open(path, encoding="utf-8") as fh:
             for key, val in json.load(fh).items():
-                cfg[key].update(val)
+                if key in cfg and isinstance(val, dict):
+                    cfg[key].update(val)
     else:
-        with open(path, "w") as fh:
+        with open(path, "w", encoding="utf-8") as fh:
             json.dump(cfg, fh, indent=2)
     return cfg
 
 
-def main():
+def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("mode", nargs="?", default="identify", choices=["identify", "noise", "pairs", "circle"])
     ap.add_argument("--device", type=int)
     ap.add_argument("--list", action="store_true")
-    a = ap.parse_args()
+    a = ap.parse_args(argv)
     import sounddevice as sd
     if a.list:
         print(sd.query_devices())
-        return
+        return 0
     dev = a.device
     if dev is None:
         for api in sd.query_hostapis():
@@ -84,7 +89,8 @@ def main():
         sys.exit("This device shows fewer than 6 channels. Set Windows speakers to 5.1, or pick --device.")
     print("Playing", a.mode, "- Ctrl+C stops")
     sd.play(sig, SR, device=dev, blocking=True)
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

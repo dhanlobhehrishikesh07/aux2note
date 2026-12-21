@@ -31,6 +31,7 @@ from typing import Dict, List, Optional, Tuple
 
 from spatial_params import ParameterSet, PARAM_BY_KEY
 from spatial_scene import ListenerSpec, SpeakerSpec
+from speaker_sets import QUAD_SET
 
 # --------------------------------------------------------------------------- #
 # Constants
@@ -52,7 +53,7 @@ ORIENT_BACK = "back_panel_to_listener"
 ORIENT_KEYS = "keys_to_listener"
 CASIO_ORIENTATIONS = (ORIENT_BACK, ORIENT_KEYS)
 
-SPEAKER_IDS = ("FL", "FR", "RL", "RR")   # Windows quad order: columns 0, 1, 2, 3
+SPEAKER_IDS = QUAD_SET.speaker_ids       # Windows quad order: columns 0, 1, 2, 3
 
 # Registry keys that define the geometry (changing one rebuilds a desk quad preset)
 GEOMETRY_KEYS = (

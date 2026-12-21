@@ -1,4 +1,4 @@
-"""Desk Hex H2: 6-channel ladder, saved setting, column routing. No sound card."""
+"""Desk Hex Phase H2: 6-channel stream ladder (6 -> 2), settings, N-column router."""
 import json
 import os
 import tempfile
@@ -8,143 +8,130 @@ from unittest import mock
 import numpy as np
 
 from tests import _stubs  # noqa: F401
-from tests.test_quad_stream import BLK as RBLK, make_fake_sd, open_quad, labelled
-import desk_quad as dq
+import audio_engine
 import settings_store as ss
 from audio_engine import AudioEngine
-from output_router import OutputRouter, HEX_MAPS
-from spatial_params import PARAM_BY_KEY
-from stream_config import StreamConfig, build_ladder
+from output_router import OutputRouter
+from stream_config import StreamConfig, SUPPORTED_OUT_CHANNELS, build_ladder, check_out_channels
+from tests.test_quad_stream import make_fake_sd, labelled, nonzero_columns
+from tests.fake_stream import make_engine
 
-BLK = 64
-
-
-def moved(cmap):
-    """Expected result of routing `labelled` (column k holds k + 1): logical i lands on cmap[i]."""
-    want = labelled(channels=6)
-    for logical, col in enumerate(cmap):
-        want[:, int(col)] = logical + 1
-    return want
+SR = 48000
+BLK = 128
 
 
-class LadderTests(unittest.TestCase):
-    def test_six_tries_all_six_channel_steps_then_stereo_never_four(self):
+class HexLadderAndSettingsTests(unittest.TestCase):
+    def test_hex_ladder_goes_six_to_two_never_four(self):
         steps = build_ladder(StreamConfig(channels_out=6), False, 48000)
-        self.assertEqual([s.channels_out for s in steps], [6, 6, 6, 2, 2, 2])
-        self.assertEqual(steps[0].short_label(), "exclusive 48000/64 6ch")
+        self.assertEqual(
+            [(s.exclusive, s.sample_rate, s.channels_out) for s in steps],
+            [
+                (True, 48000, 6), (True, 44100, 6), (False, 48000, 6),
+                (True, 48000, 2), (True, 44100, 2), (False, 48000, 2),
+            ],
+        )
+        self.assertNotIn(4, [s.channels_out for s in steps])
 
+    def test_hex_shared_ladder_is_six_then_two(self):
+        steps = build_ladder(StreamConfig(exclusive=False, channels_out=6), False, 48000)
+        self.assertEqual([s.channels_out for s in steps], [6, 2])
 
-class OpenTests(unittest.TestCase):
-    def test_six_opens(self):
-        fake, st = make_fake_sd()
-        e, logs, step = open_quad(fake, channels=6)
-        self.assertEqual(step.channels_out, 6)
-        self.assertEqual(st["attempts"][-1]["channels"], (1, 6))
-        self.assertFalse([m for lvl, m in logs if lvl == "WARN" and "[QUAD]" in m])
-
-    def test_fallback_goes_to_two_with_one_log_line(self):
-        for fake, st in (make_fake_sd(fail_channels_above=4), make_fake_sd(max_out=4)):
-            e, logs, step = open_quad(fake, channels=6)
-            self.assertEqual(step.channels_out, 2)
-            self.assertNotIn(4, [a["channels"][1] for a in st["attempts"]])
-            e.quad_sync()                                   # what housekeeping does next
-            lines = [m for _, m in logs if "was not possible" in m]
-            self.assertEqual(len(lines), 1)
-            self.assertIn("6-channel", lines[0])
-            self.assertIn("side and rear", lines[0])
-            self.assertFalse([m for _, m in logs if "[QUAD]" in m])
-
-    def test_quad_mode_does_not_run_on_a_six_channel_stream(self):
-        fake, _ = make_fake_sd()
-        e = AudioEngine(sample_rate=48000, block_size=64)
-        e.spatial_scene.params.set("output_mode", "multi_speakers")
-        e.spatial_scene.layout_preset = "custom"
-        from quad_mixer import quad_reason
-        self.assertIn("6 output channels", quad_reason(e.spatial_scene, 6))
-
-
-class SettingsTests(unittest.TestCase):
-    def load(self, data):
+    def test_supported_out_channels_and_settings_round_trip(self):
+        self.assertEqual(SUPPORTED_OUT_CHANNELS, (2, 4, 6))
+        self.assertEqual(ss.sanitize({"out_channels": 6})["out_channels"], 6)
+        self.assertEqual(ss.sanitize({"out_channels": 5})["out_channels"], 2)
+        self.assertEqual(ss.sanitize({})["out_channels"], 2)
+        cfg = ss.build_config("Windows WASAPI", True, 48000, 160, 1, 5, split=True, out_channels=6)
+        self.assertEqual(cfg.channels_out, 6)
         with tempfile.TemporaryDirectory() as d:
             path = os.path.join(d, "settings.json")
-            with open(path, "w", encoding="utf-8") as f:
-                json.dump(data, f)
-            return ss.load_settings(path)
+            self.assertTrue(ss.save_settings(dict(ss.DEFAULT_SETTINGS, out_channels=6), path))
+            self.assertEqual(ss.load_settings(path)["out_channels"], 6)
+            # Old settings file without out_channels stays stereo
+            old_path = os.path.join(d, "old.json")
+            with open(old_path, "w", encoding="utf-8") as fh:
+                json.dump({"driver": "Windows WASAPI", "sample_rate": 48000}, fh)
+            self.assertEqual(ss.load_settings(old_path)["out_channels"], 2)
 
-    def test_old_files_load_and_six_round_trips(self):
-        self.assertEqual(self.load({"block_size": 64})["out_channels"], 2)
-        self.assertEqual(self.load({"out_channels": 4})["out_channels"], 4)
-        self.assertEqual(self.load({"out_channels": 6})["out_channels"], 6)
-        self.assertEqual(self.load({"out_channels": 8})["out_channels"], 2)
-        self.assertEqual(ss.build_config("MME", False, 48000, 160, 1, 5, out_channels=6).channels_out, 6)
+    def test_check_out_channels_six(self):
+        devs = [{"max_output_channels": 2}, {"max_output_channels": 4}, {"max_output_channels": 6}]
+        self.assertIn("5.1", check_out_channels(StreamConfig(out_device=0, channels_out=6), devs))
+        self.assertIn("4 channel", check_out_channels(StreamConfig(out_device=1, channels_out=6), devs))
+        self.assertIsNone(check_out_channels(StreamConfig(out_device=2, channels_out=6), devs))
 
 
-class RouterTests(unittest.TestCase):
-    def test_identity(self):
-        a = labelled(channels=6)
-        self.assertFalse(OutputRouter().route_hex(a, RBLK, "012345"))
-        np.testing.assert_array_equal(a, labelled(channels=6))
-
-    def test_swapped_and_cyclic_maps(self):
-        for text in ("013245", "230145", "123450", "543210"):
-            a = labelled(channels=6)
-            self.assertTrue(OutputRouter().route_hex(a, RBLK, text))
-            np.testing.assert_array_equal(a, moved(text), err_msg=text)
-
-    def test_every_registry_choice_is_known(self):
-        spec = PARAM_BY_KEY["dh_column_map"]
-        self.assertEqual(set(spec.choices), set(HEX_MAPS))
-
-    def test_bad_map_narrow_stream_and_extra_columns(self):
+class HexRouterTests(unittest.TestCase):
+    def test_identity_map_leaves_six_columns_unchanged(self):
         r = OutputRouter()
-        for bad in (None, "", "000000", "01234"):
-            a = labelled(channels=6)
-            self.assertFalse(r.route_hex(a, RBLK, bad))
-            np.testing.assert_array_equal(a, labelled(channels=6))
-        a = labelled(channels=4)
-        self.assertFalse(r.route_hex(a, RBLK, "543210"))
-        np.testing.assert_array_equal(a, labelled(channels=4))
-        a = labelled(channels=8)
-        r.route_hex(a, RBLK, "012345")
-        self.assertTrue(np.all(a[:, 6:] == 0))
+        a = labelled(BLK, 6)
+        self.assertFalse(r.route(a, BLK, "0,1,2,3,4,5", n_channels=6))
+        np.testing.assert_array_equal(a, labelled(BLK, 6))
 
-    def test_scratch_is_reused_and_grows(self):
-        r = OutputRouter(max_frames=256)
+    def test_swapped_six_channel_map_permutes_exact_columns(self):
+        r = OutputRouter()
+        a = labelled(BLK, 6)
+        cmap = "0,1,3,2,5,4"
+        self.assertTrue(r.route(a, BLK, cmap, n_channels=6))
+        expected = [1, 2, 4, 3, 6, 5]
+        for col, val in enumerate(expected):
+            self.assertTrue(np.all(a[:, col] == val), col)
+
+    def test_clear_unused_zeroes_columns_beyond_six(self):
+        r = OutputRouter()
+        a = labelled(BLK, 8)
+        r.route(a, BLK, "0,1,2,3,4,5", n_channels=6, clear_unused=True)
+        self.assertTrue(np.all(a[:, 6:] == 0.0))
+        self.assertTrue(np.all(a[:, 5] == 6))
+
+    def test_invalid_six_map_falls_back_to_identity_no_raise(self):
+        r = OutputRouter()
+        a = labelled(BLK, 6)
+        self.assertFalse(r.route(a, BLK, "bad_map", n_channels=6))
+        np.testing.assert_array_equal(a, labelled(BLK, 6))
+
+    def test_no_allocation_in_steady_state(self):
+        r = OutputRouter(max_frames=256, max_channels=8)
         scratch = r._scratch
-        r.route_hex(labelled(256, 6), 256, "543210")
+        for _ in range(10):
+            r.route(labelled(256, 6), 256, "0,1,3,2,4,5", n_channels=6)
         self.assertIs(r._scratch, scratch)
-        r.route_hex(labelled(1024, 6), 1024, "543210")
-        r.route(labelled(2048), 2048, dq.ORIENT_KEYS)       # quad still works after hex
-        self.assertEqual(r._scratch.shape, (2048, 6))
 
 
-class CallbackTests(unittest.TestCase):
-    def run_block(self, e):
-        out = np.full((BLK, 6), 9.0, dtype=np.float32)      # dirty PortAudio buffer
-        e._callback(np.zeros((BLK, 1), dtype=np.float32), out, BLK, None, None)
-        return out
+class HexOpenStreamTests(unittest.TestCase):
+    def _open(self, fake, channels=6, **cfg):
+        e = AudioEngine(sample_rate=48000, block_size=64)
+        logs = []
+        e._log = lambda msg, level="INFO": logs.append((level, msg))
+        with mock.patch.object(audio_engine, "sd", fake):
+            step = e.open_stream(1, 0, StreamConfig(channels_out=channels, **cfg))
+        return e, logs, step
 
-    def engine(self, cmap):
-        e = AudioEngine(sample_rate=48000, block_size=BLK)
-        e.spatial_scene.params.set("dh_column_map", cmap)
-        e.set_casio_orientation(dq.ORIENT_KEYS)             # must not touch a hex stream
-        return e
+    def test_six_channel_opens_cleanly(self):
+        fake, st = make_fake_sd(max_out=6)
+        e, logs, _ = self._open(fake, channels=6)
+        self.assertEqual(e.active_config.channels_out, 6)
+        self.assertEqual(st["attempts"][0]["channels"], (1, 6))
+        self.assertTrue(any("6-channel output: FL FR SL SR RL RR" in m and lv == "SUCCESS" for lv, m in logs), logs)
 
-    def test_silence_clears_all_six(self):
-        self.assertTrue(np.all(self.run_block(self.engine("543210")) == 0))
+    def test_six_channel_fallback_logs_once_and_skips_four(self):
+        fake, st = make_fake_sd(max_out=6, fail_channels_above=4)
+        e, logs, _ = self._open(fake, channels=6)
+        self.assertEqual(e.active_config.channels_out, 2)
+        self.assertEqual([kw["channels"][1] for kw in st["attempts"]], [6, 6, 6, 2])
+        warns = [m for lv, m in logs if lv == "WARN" and "6-channel output was not possible" in m]
+        self.assertEqual(len(warns), 1, logs)
 
-    def test_front_pair_follows_the_map_and_casio_is_ignored(self):
-        for cmap in ("012345", "234501"):
-            e = self.engine(cmap)
-            e.set_speaker_test("T10")                       # logical columns 0..3
-            out = self.run_block(e)
-            lit = {c for c in range(6) if np.any(out[:, c])}
-            self.assertEqual(lit, {int(cmap[i]) for i in range(4)}, cmap)
-            ref = self.engine("012345")
-            ref.set_speaker_test("T10")
-            base = self.run_block(ref)
-            for i in range(4):
-                np.testing.assert_array_equal(out[:, int(cmap[i])], base[:, i])
+    def test_callback_routes_six_channels_with_dh_column_map(self):
+        e = make_engine(SR, BLK)
+        e.active_config = StreamConfig(sample_rate=SR, block_size=BLK, channels_out=6)
+        e.is_active = True
+        e.set_hex_column_map("0,1,3,2,4,5")
+        e.set_speaker_test("T2", targets=("SL",), level_dbfs=-20.0)
+        out = np.zeros((BLK * 30, 6), dtype=np.float32)
+        for b in range(30):
+            e._callback(np.zeros((BLK, 1), dtype=np.float32), out[b * BLK:(b + 1) * BLK], BLK, None, None)
+        # Logical SL is col 2, mapped to physical col 3
+        self.assertEqual(nonzero_columns(out), (3,))
 
 
 if __name__ == "__main__":

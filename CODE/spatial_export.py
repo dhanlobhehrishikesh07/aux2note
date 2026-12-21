@@ -590,9 +590,30 @@ class StaticFractionalDelay:
         return y
 
 
-def render_quad_bed(
+class StaticWholeSampleDelay:
+    """Whole-sample constant delay line (zero filtering, exact integer sample shift)."""
+
+    def __init__(self, delay_samples):
+        self.d = max(0, int(round(float(delay_samples))))
+        self._hist = np.zeros(self.d, dtype=np.float64)
+
+    def process(self, x):
+        x = np.asarray(x, dtype=np.float64)
+        if self.d == 0:
+            return x.copy()
+        n = x.shape[0]
+        ext = np.concatenate((self._hist, x))
+        y = ext[:n].copy()
+        self._hist = ext[n:].copy()
+        return y
+
+
+def _render_speaker_bed(
     tracks,
     sample_rate,
+    *,
+    n_channels,
+    expected_label,
     scene=None,
     speakers=None,
     limiter=False,
@@ -604,55 +625,44 @@ def render_quad_bed(
     fold=True,
     fold_gain_db=None,
     xover_hz=None,
+    whole_sample_delay=False,
+    use_quad_xover=True,
 ):
-    """Offline 4-speaker desk quad render: float32 `(frames, 4)` in logical order FL FR RL RR.
-
-    This is the reference the live `LiveSpeakerRenderer` (Phase D1b) must match.
-    Per block of `block_size` frames, for every active track:
-      1. mono source -> 3D position at the block centre (`_track_3d_pos`),
-      2. speaker gains from `SpatialPannerEngine.compute_gains` (panner and spread
-         from the scene's parameters, distance law included), smoothed linearly across
-         blocks by `GainVectorSmoother` (a track that is silent in a block keeps its
-         previous gains, as in `render_surround_bed`),
-      3. sum into the 4 speaker feeds.
-    Then, on the summed feeds: per-speaker constant fractional delay
-    (`SpeakerSpec.delay_ms`, Lagrange-3, history kept across blocks), per-speaker trim
-    (`gain_db` and `polarity`), bass fold of the `small` speakers into the other
-    speakers at `fold_gain_db` (default -3 dB each; `BassManagementProcessor.process_fold_block`,
-    crossover `xover_hz` or the scene's `xover_hz`), then `master_gain`.
-    No channel swapping (the output router does that), no master FX, no group gains.
-    `limiter=False` returns the signal before any limiting; `limiter=True` applies the
-    per-channel `soft_limit` that `render_surround_bed` uses (the linked limiter is Phase D2).
-    Doppler, air absorption and the room bus are not part of the quad bed.
-    `render_surround_bed` is deliberately not used or changed.
-    """
+    """Shared offline N-speaker bed renderer used by `render_quad_bed` and `render_hex_bed`."""
     from spatial_scene import ListenerSpec, SpatialSceneV2
     from spatial_panner import SpatialPannerEngine, GainVectorSmoother
     from spatial_calibration import BassManagementProcessor, FOLD_GAIN_DB
 
+    n_ch = int(n_channels)
     sc = scene.clone() if scene is not None else SpatialSceneV2()
     ps = sc.params.clone()
-    # crossover of the desk quad fold: argument, else the registry `quad_xover_hz` (default 160 Hz)
-    ps["xover_hz"] = float(xover_hz) if xover_hz is not None else float(ps["quad_xover_hz"])
+    if use_quad_xover:
+        ps["xover_hz"] = float(xover_hz) if xover_hz is not None else float(ps["quad_xover_hz"])
     spks = [s.clone() for s in (speakers if speakers is not None else sc.speakers)]
-    if len(spks) != 4:
-        raise ValueError("render_quad_bed needs exactly 4 speakers in order FL FR RL RR, got %d" % len(spks))
+    if len(spks) != n_ch:
+        raise ValueError(
+            "render_%s_bed needs exactly %d speakers in order %s, got %d"
+            % ("quad" if n_ch == 4 else "hex", n_ch, expected_label, len(spks))
+        )
     block_size = int(block_size)
     if block_size < 1:
         raise ValueError("block_size must be >= 1")
     fold_db = FOLD_GAIN_DB if fold_gain_db is None else float(fold_gain_db)
 
     if not tracks:
-        return np.zeros((int(sample_rate), 4), dtype=np.float32)
+        return np.zeros((int(sample_rate), n_ch), dtype=np.float32)
 
     listener = sc.listener if hasattr(sc, "listener") else ListenerSpec()
     engine = SpatialPannerEngine(spks, listener, ps)
     active = _active_tracks(tracks)
     arr_len, loops, total_len = _arrangement_total(tracks, sample_rate, loop_count, extra_tail_sec)
     chains = [t.effects.clone() for t in active]
-    smoothers = [GainVectorSmoother(4) for _ in active]
+    smoothers = [GainVectorSmoother(n_ch) for _ in active]
 
-    delays = [StaticFractionalDelay(float(sp.delay_ms) * float(sample_rate) / 1000.0) for sp in spks]
+    if whole_sample_delay:
+        delays = [StaticWholeSampleDelay(float(sp.delay_ms) * float(sample_rate) / 1000.0) for sp in spks]
+    else:
+        delays = [StaticFractionalDelay(float(sp.delay_ms) * float(sample_rate) / 1000.0) for sp in spks]
     trims = np.array(
         [float(sp.polarity) * 10.0 ** (float(sp.gain_db) / 20.0) for sp in spks], dtype=np.float64
     )
@@ -660,11 +670,11 @@ def render_quad_bed(
     if fold and bool(ps["bass_mgmt_enabled"]) and any(sp.small and sp.enabled for sp in spks):
         bass = BassManagementProcessor(spks, sample_rate, ps)
 
-    out = np.zeros((total_len, 4), dtype=np.float32)
+    out = np.zeros((total_len, n_ch), dtype=np.float32)
     pos = 0
     while pos < total_len:
         n = min(block_size, total_len - pos)
-        block = np.zeros((n, 4), dtype=np.float32)
+        block = np.zeros((n, n_ch), dtype=np.float32)
         t_mid = (pos + 0.5 * n) / float(sample_rate)
         for loop_idx in range(loops):
             timeline_pos = pos - loop_idx * arr_len
@@ -681,8 +691,8 @@ def render_quad_bed(
                 g_new = engine.compute_gains((x, y, z), include_distance=True, spread_deg=sp_deg)
                 smoothers[idx].apply_add(mono, g_new, block)
 
-        feeds = np.empty((n, 4), dtype=np.float64)
-        for ch in range(4):
+        feeds = np.empty((n, n_ch), dtype=np.float64)
+        for ch in range(n_ch):
             feeds[:, ch] = delays[ch].process(block[:, ch]) * trims[ch]
         if bass is not None:
             feeds = bass.process_fold_block(feeds, fold_gain_db=fold_db)
@@ -692,10 +702,85 @@ def render_quad_bed(
             progress_cb(min(1.0, pos / float(total_len)))
 
     if limiter:
-        for ch in range(4):
+        for ch in range(n_ch):
             out[:, ch] = soft_limit(out[:, ch])
     return out
 
+
+def render_quad_bed(
+    tracks,
+    sample_rate,
+    scene=None,
+    speakers=None,
+    limiter=False,
+    loop_count=1,
+    master_gain=1.0,
+    extra_tail_sec=1.5,
+    progress_cb=None,
+    block_size=RENDER_BLOCK,
+    fold=True,
+    fold_gain_db=None,
+    xover_hz=None,
+):
+    """Offline 4-speaker desk quad render: float32 `(frames, 4)` in logical order FL FR RL RR."""
+    return _render_speaker_bed(
+        tracks,
+        sample_rate,
+        n_channels=4,
+        expected_label="FL FR RL RR",
+        scene=scene,
+        speakers=speakers,
+        limiter=limiter,
+        loop_count=loop_count,
+        master_gain=master_gain,
+        extra_tail_sec=extra_tail_sec,
+        progress_cb=progress_cb,
+        block_size=block_size,
+        fold=fold,
+        fold_gain_db=fold_gain_db,
+        xover_hz=xover_hz,
+        whole_sample_delay=False,
+        use_quad_xover=True,
+    )
+
+
+def render_hex_bed(
+    tracks,
+    sample_rate,
+    scene=None,
+    speakers=None,
+    limiter=False,
+    loop_count=1,
+    master_gain=1.0,
+    extra_tail_sec=1.5,
+    progress_cb=None,
+    block_size=RENDER_BLOCK,
+):
+    """Offline 6-speaker desk hex render: float32 `(frames, 6)` in logical order FL FR SL SR RL RR.
+
+    Hex path rule (HEX_PLAN.md rule 4 & Phase H4): panner gains (smoothed linearly per block),
+    per-speaker whole-sample delay and trim (`polarity * 10^(gain_db/20)`), master gain, and
+    optional soft limiter. No EQ, crossover, bass fold or other filter.
+    """
+    return _render_speaker_bed(
+        tracks,
+        sample_rate,
+        n_channels=6,
+        expected_label="FL FR SL SR RL RR",
+        scene=scene,
+        speakers=speakers,
+        limiter=limiter,
+        loop_count=loop_count,
+        master_gain=master_gain,
+        extra_tail_sec=extra_tail_sec,
+        progress_cb=progress_cb,
+        block_size=block_size,
+        fold=False,
+        fold_gain_db=None,
+        xover_hz=None,
+        whole_sample_delay=True,
+        use_quad_xover=False,
+    )
 
 def render_ambix(
     tracks, sample_rate, scene=None, order=1, loop_count=1,
