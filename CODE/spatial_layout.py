@@ -45,6 +45,8 @@ LAYOUT_PRESETS = (
     ("desk_quad_wide", "Desk Quad: Wide Front"),
     ("desk_quad_close", "Desk Quad: Close Rear"),
     ("desk_quad_custom", "Desk Quad: Custom"),
+    # Desk Hex: six speakers on the PC 5.1 jacks (speaker_sets.py)
+    ("desk_hex", "Desk Hex: 6 speakers"),
 )
 PRESET_KEYS = tuple(k for k, _ in LAYOUT_PRESETS)
 PRESET_LABEL_MAP = dict(LAYOUT_PRESETS)
@@ -109,6 +111,10 @@ def make_preset_layout(preset_name, params=None, radius_m=2.0, listener_pos=(0.0
     if name.startswith("desk_quad_"):
         import desk_quad as dq   # local import: desk_quad imports this module lazily
         return dq.make_desk_quad_preset(name, ps, listener_pos)
+
+    if name == "desk_hex":
+        import speaker_sets   # local import, like desk_quad above
+        return speaker_sets.make_hex_layout(ps, listener_pos)
 
     if name == "5.1":
         spks = [
@@ -647,6 +653,9 @@ def layout_to_dict(scene):
                 "dq_ear_height_cm", "dq_altec_cable_cm", "casio_orientation",
                 "casio_spacing_measured",
                 "quad_level_common_db", "quad_level_altec_db", "quad_level_ctk_db",
+                # Desk Hex group
+                "dh_radius_m", "dh_level_common_db", "dh_level_front_db", "dh_level_side_db",
+                "dh_level_rear_db", "dh_rear_ambience_db", "dh_column_map",
             )
             if k in ps
         },

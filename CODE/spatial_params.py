@@ -11,6 +11,7 @@ The settings UI, project save/load, presets, DSP modules, and unit tests all
 read from `PARAM_REGISTRY` / `PARAM_BY_KEY` — no hidden magic numbers in DSP.
 """
 
+import itertools
 from dataclasses import dataclass
 from typing import Any, Optional, Tuple
 
@@ -728,6 +729,50 @@ PARAM_REGISTRY = (
         kind="float", default=-24.0, min=-24.0, max=0.0,
         description="Tracks that are not placed in 3D normally play on the front pair only. Raise this to send a copy of their left / right signal to the rear pair (RL / RR) at this level. -24 dB (the minimum) is OFF: the rear pair then gets nothing from plain tracks.",
         math_note="rear gain = 10^(dB/20) on RL (from the track's left) and RR (from its right); off at -24 dB or lower, so the default output is identical to Phase D2a. Read once per block, the renderer smooths the change. Not part of the renderer signature (changing it never rebuilds the renderer).",
+    ),
+    # ---- Desk Hex (HEX_PLAN H1: six speakers) ---- #
+    ParamSpec(
+        key="dh_radius_m", group="Desk Hex", label="Speaker Radius", unit="m",
+        kind="float", default=1.0, min=0.3, max=3.0,
+        description="Distance from your head to each of the six speakers.",
+        math_note="speaker = listener + r * (sin az, cos az, 0).",
+    ),
+    ParamSpec(
+        key="dh_level_common_db", group="Desk Hex", label="Level: Common", unit="dB",
+        kind="float", default=0.0, min=-60.0, max=0.0,
+        description="Level of all six speakers.",
+        math_note="added to every group, in dB; gain = 10^(dB/20).",
+    ),
+    ParamSpec(
+        key="dh_level_front_db", group="Desk Hex", label="Level: Front", unit="dB",
+        kind="float", default=0.0, min=-40.0, max=0.0,
+        description="Level of FL and FR.",
+        math_note="gain = 10^((common + group)/20).",
+    ),
+    ParamSpec(
+        key="dh_level_side_db", group="Desk Hex", label="Level: Side", unit="dB",
+        kind="float", default=0.0, min=-40.0, max=0.0,
+        description="Level of SL and SR.",
+        math_note="gain = 10^((common + group)/20).",
+    ),
+    ParamSpec(
+        key="dh_level_rear_db", group="Desk Hex", label="Level: Rear", unit="dB",
+        kind="float", default=0.0, min=-40.0, max=0.0,
+        description="Level of RL and RR.",
+        math_note="gain = 10^((common + group)/20).",
+    ),
+    ParamSpec(
+        key="dh_rear_ambience_db", group="Desk Hex", label="Ambience (plain tracks)", unit="dB",
+        kind="float", default=-24.0, min=-24.0, max=0.0,
+        description="Level of the copy of plain tracks sent to the side and rear speakers. -24 dB is off.",
+        math_note="gain = 10^(dB/20); exactly 0 at -24 dB.",
+    ),
+    ParamSpec(
+        key="dh_column_map", group="Desk Hex", label="Output Column Map", unit="",
+        kind="enum", default="012345",
+        choices=tuple("".join(p) for p in itertools.permutations("012345")),
+        description="Output column used by FL, FR, SL, SR, RL, RR in turn. Change it if a speaker test plays in the wrong place.",
+        math_note="digit i = output column of logical speaker i; a permutation of 0..5.",
     ),
     # ---- Speaker Test (Desk Quad Phase B, plan section 8) ---- #
     ParamSpec(

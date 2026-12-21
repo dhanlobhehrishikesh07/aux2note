@@ -1,5 +1,11 @@
 # Change log (reconstructed from saved folders)
 
+## M37
+
+Hex H1: desk_hex preset, speaker set and settings (no six-channel audio yet).
+
+[Details](versions/M37.md)
+
 ## M36
 
 Desk Hex begins: six-speaker layout.
