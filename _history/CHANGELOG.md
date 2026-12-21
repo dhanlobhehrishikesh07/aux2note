@@ -1,5 +1,11 @@
 # Change log (reconstructed from saved folders)
 
+## M39b
+
+Variant of M39: same code, with differences in documents or data
+
+[Details](versions/M39b.md)
+
 ## M39a
 
 Hex phases up to H8 (v068, v069): renderer and gains generalised to any number of speakers.

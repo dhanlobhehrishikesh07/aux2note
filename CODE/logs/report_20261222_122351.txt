@@ -1,0 +1,105 @@
+LIVE LOOPER PRO 2.0 DEBUG REPORT  2026-12-22 12:23:51
+
+== VERSIONS ==
+OS: Windows-10-10.0.19041-SP0
+Python: 3.10.0 (64bit)
+numpy: 1.26.4
+scipy: 1.14.1
+sounddevice: 0.5.1
+soundfile: 0.13.1
+lameenc: installed
+Power plan: High performance (8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c)
+
+== SETTINGS ==
+block_size: 160
+calibration: None
+driver: ASIO
+exclusive: False
+in_device: ASIO4ALL v2
+out_channels: 6
+out_device: ASIO4ALL v2
+record_offset_ms: 0.0
+sample_rate: 48000
+split: False
+
+== ENGINE ==
+state: MOUNTED
+transport: PLAYING
+mode: SHARED 48000 Hz / 160 6ch
+config: StreamConfig(api='ASIO', exclusive=False, sample_rate=48000, block_size=160, latency='low', in_device=4, out_device=4, channels_in=1, channels_out=6, split=False)
+sample rate / block: 48000 Hz / 160
+reported latency (ms): 83.8
+measured RTT (ms): -
+record offset (samples): 0
+CPU (ours): 5.4 % (peak 71.7 %)
+CPU (PortAudio): 6.0 %
+xruns / overruns: 0 / 0
+split stream: -
+blocks processed: 129768
+tracks: 1
+playhead (s): 387.60
+peak L / R / in: 0.00 / 0.00 / 0.00
+test signal: off
+log queue (GUI): -
+
+== TELEMETRY ==
+blocks: 129768
+cpu_avg_pct: 5.4
+cpu_peak_pct: 71.7
+last_ms: 0.155
+avg_ms: 0.18
+max_ms: 2.389
+block_ms: 3.333
+xruns: 0
+overruns: 0
+input_underflow: 0
+input_overflow: 0
+output_underflow: 0
+output_overflow: 0
+
+== CALIBRATION ==
+none
+
+== DEVICES ==
+ID 0 | MME | in 0 out 2 |  - Output
+ID 1 | MME | in 0 out 8 | Speakers (Realtek(R) Audio)
+ID 2 | Windows DirectSound | in 0 out 6 | Primary Sound Driver
+ID 3 | Windows DirectSound | in 0 out 8 | Speakers (Realtek(R) Audio)
+ID 4 | ASIO | in 2 out 8 | ASIO4ALL v2
+ID 5 | ASIO | in 2 out 8 | Realtek ASIO
+ID 6 | Windows WASAPI | in 0 out 6 | Speakers (Realtek(R) Audio)
+ID 7 | Windows WDM-KS | in 0 out 8 | Speakers (Realtek HD Audio output)
+ID 8 | Windows WDM-KS | in 2 out 0 | Stereo Mix (Realtek HD Audio Stereo input)
+ID 9 | Windows WDM-KS | in 2 out 0 | Line In (Realtek HD Audio Line input)
+ID 10 | Windows WDM-KS | in 2 out 0 | Microphone (Realtek HD Audio Mic input)
+
+== LAST 100 LOG LINES ==
+12:16:35 DEBUG [BOOT] Scanning audio drivers in background...
+12:16:35 DEBUG [BOOT] ==============================================================================
+12:16:35 DEBUG [BOOT]            AUDIO DRIVER & DEVICE INVENTORY (FULL SYSTEM SCAN)
+12:16:35 DEBUG [BOOT] ==============================================================================
+12:16:35 DEBUG [PROBE] ID 00 | Driver: MME            | In: 0 Out: 2 | 44100 Hz |  - Output
+12:16:35 DEBUG [PROBE] ID 01 | Driver: MME            | In: 0 Out: 8 | 44100 Hz | Speakers (Realtek(R) Audio) [DEFAULT-OUT]
+12:16:35 DEBUG [PROBE] ID 02 | Driver: Windows DirectSound | In: 0 Out: 6 | 44100 Hz | Primary Sound Driver [DEFAULT-OUT]
+12:16:35 DEBUG [PROBE] ID 03 | Driver: Windows DirectSound | In: 0 Out: 8 | 44100 Hz | Speakers (Realtek(R) Audio)
+12:16:35 DEBUG [PROBE] ID 04 | Driver: ASIO           | In: 2 Out: 8 | 44100 Hz | ASIO4ALL v2 [DEFAULT-IN, DEFAULT-OUT]
+12:16:35 DEBUG [PROBE] ID 05 | Driver: ASIO           | In: 2 Out: 8 | 44100 Hz | Realtek ASIO
+12:16:35 DEBUG [PROBE] ID 06 | Driver: Windows WASAPI | In: 0 Out: 6 | 48000 Hz | Speakers (Realtek(R) Audio) [DEFAULT-OUT]
+12:16:35 DEBUG [PROBE] ID 07 | Driver: Windows WDM-KS | In: 0 Out: 8 | 44100 Hz | Speakers (Realtek HD Audio output) [DEFAULT-OUT]
+12:16:35 DEBUG [PROBE] ID 08 | Driver: Windows WDM-KS | In: 2 Out: 0 | 44100 Hz | Stereo Mix (Realtek HD Audio Stereo input) [DEFAULT-IN]
+12:16:35 DEBUG [PROBE] ID 09 | Driver: Windows WDM-KS | In: 2 Out: 0 | 44100 Hz | Line In (Realtek HD Audio Line input)
+12:16:35 DEBUG [PROBE] ID 10 | Driver: Windows WDM-KS | In: 2 Out: 0 | 44100 Hz | Microphone (Realtek HD Audio Mic input)
+12:16:35 DEBUG [BOOT] ==============================================================================
+12:16:35 INFO  [SYS] 11 device(s) total | 5 usable input(s), 8 usable output(s). Select devices and MOUNT AUDIO ENGINE.
+12:16:38 INFO  [SYS] [AUDIO] Trying shared 48000/160 6ch ...
+12:16:38 INFO  [SUCCESS] [AUDIO] Trying shared 48000/160 6ch ... OK
+12:16:38 INFO  [SUCCESS] [AUDIO] Running: SHARED 48000 Hz / 160 6ch
+12:16:38 INFO  [SUCCESS] [AUDIO] 6-channel output: FL FR SL SR RL RR on columns 0 - 5.
+12:16:38 WARN  [WARN] [HEX] 6-speaker mode is off: output mode is headphones, not multi_speakers. The stereo mix runs on FL and FR.
+12:16:38 WARN  [WARN] [AUDIO] Shared mode: expect higher latency (about 37 ms round trip).
+12:16:38 INFO  [SUCCESS] Audio engine mounted (SHARED 48000 Hz / 160 6ch). Press PLAY to start the transport.
+12:16:41 WARN  [WARN] [HEX] 6-speaker mode is off: the speaker layout is 'stereo', not a desk quad or desk hex preset. The stereo mix runs on FL and FR.
+12:16:45 INFO  [SUCCESS] [LAYOUT] Applied 'desk_hex' preset (6 speakers).
+12:16:45 INFO  [SUCCESS] [HEX] 6-speaker mode on: live renderer for FL FR SL SR RL RR (whole-sample delay, no filter). Look-ahead mixing is off in this mode; master FX run on all six channels and one linked limiter protects them.
+12:16:56 INFO  [SUCCESS] Imported 'Singham - Singham Dynamic Action.wav' as new track (349.55s).
+12:17:07 INFO  [SUCCESS] [3D] Applied 'carousel' preset to 1 track(s).
