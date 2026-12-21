@@ -1,5 +1,11 @@
 # Change log (reconstructed from saved folders)
 
+## M36
+
+Desk Hex begins: six-speaker layout.
+
+[Details](versions/M36.md)
+
 ## M35d
 
 Variant of M35: same code, with differences in documents or data
