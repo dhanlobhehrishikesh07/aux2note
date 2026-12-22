@@ -1,48 +1,83 @@
 # 6.1.2 integration plan (6 ch Realtek + 2 ch USB dongle -> Altec 2.1)
 
-Base: PROJECT_v076_rear_fix. Plan written 22 Dec 2026. This folder is the plan AND the work board.
-No app code was changed while writing it.
+Base: PROJECT_v077. Revised 22 Dec 2026. This folder is the plan AND the work board.
+Plan documents only: no app code has been changed for this plan.
 
-## Prompts (attach the newest project zip every time)
-- `Do the next open phase of CODE/docs/PLAN_612/00_START_HERE.md.`
-- `Do phase P03 of CODE/docs/PLAN_612.`
-- `Here are my PC results for phase P__, record them and fix failures: <paste>`
+## Start a session (attach the newest project zip)
+- Next phase: `Read aux2note/CODE/docs/PLAN_612/00_START_HERE.md and do the next open phase. Only that one.`
+- A given phase: `Do phase P03a from aux2note/CODE/docs/PLAN_612. Only that phase.`
+- Ran out of messages mid-phase: `Continue phase P__. Read HANDOFF_P__.md first.`
+- Your results: `Here are my PC results for P__. Record them and fix failures: <paste>`
 
-## Read in this order
-1. this file  2. `01_CURRENT_STATE.md`  3. `02_DESIGN.md`  4. your phase file  5. newest `HANDOFF_P*.md` here
+## Reading order (keep it small, sessions have limited room)
+1. this file  2. your phase file  3. `02_DESIGN.md` if the phase touches sound or sync
+4. the problem rows in `01_CURRENT_STATE.md` that your phase names  5. the newest handoffs of your dependencies
+Do not open DELIVERABLES, RESEARCH, figures or logs.
 
-## Rules for every phase
-1. One phase per session. Check "Depends on" in the work board first.
-2. Read the code before editing. Line numbers and claims in this plan can go stale: re-check them.
-3. Stereo, headphone, legacy, quad and hex output stay bit-exact (golden tests green).
-4. Audio callbacks: no allocation, locks, file or log I/O. Telemetry is numbers only.
-5. No filter on the six ear speakers. Gain, delay, pan, limiter and the user's master FX only.
+## Rules
+1. One phase per session.
+2. Re-check this plan's claims in the code before editing.
+3. Stereo, headphone, legacy, quad and hex output stay unchanged.
+4. Audio callbacks: no allocation, locks, file or log I/O.
+5. No filter on the six ear speakers.
 6. Every number that affects sound is a registry setting (min, max, default, maths note).
-7. Every formula has a test against an analytic answer.
+7. Every formula has a test against a known answer.
 8. Sandbox results are not PC results. Say what was not tested.
-9. End with: tests run and compared with the baseline, `HANDOFF_P__.md` (from the template),
-   work board updated, CHANGELOG entry, new `PROJECT_v<next>_612_P__.zip` with the same layout.
-10. If a phase will not fit, split it (P__a / P__b), record that on the board, finish part a cleanly.
+9. Create `HANDOFF_P__.md` at the start and update it after each step, so a cut-off session loses little.
+
+## Ending a session
+Run the tests and compare with `TEST_BASELINE.md`; finish the handoff (template); mark the board;
+add a CHANGELOG line; return a zip with the same folder layout, named `PROJECT_v<next>_612_<phase>.zip`.
+If the phase will not fit, stop at a working step, mark it `part` on the board and list what is left.
+
+## Where every tab and feature is handled
+| Area | Phase |
+|---|---|
+| Audio tab | P10a |
+| Debug tab, top bar | P10b |
+| Mixer tab | P11a |
+| Tracks tab, timeline, track FX | P11b |
+| Layout tab | P12a |
+| Spatial tab | P12b |
+| Lab tab | P12c |
+| Live rendering | P05a, P06, P07, P09a, P09b |
+| Drift compensation, continuous | P03a, P03b, P04a, P04b |
+| Recording and overdub | P05b, P11b |
+| Export, project files | P13a, P13b |
+| YouTube / system audio | P14 |
 
 ## Work board
-| Phase | File | Depends on | Needs your PC | Status |
+| Phase | Title | Depends on | Your PC | Status |
 |---|---|---|---|---|
-| P00 Hardware facts and measurements | P00 | none | YES | open |
-| P01 Test baseline and safety fixes | P01 | none | short check | open |
-| P02 USB device manager and lifecycle | P02 | P01 | yes | open |
-| P03 Drift compensator v2 (core) | P03 | P01 | no (P00 traces help) | open |
-| P04 Compensator in the engine | P04 | P02, P03 | yes | open |
-| P05 Latency alignment and live/aligned modes | P05 | P00, P04 | yes | open |
-| P06 3D panning with heights | P06 | P00, P01 | listen | open |
-| P07 Sub and height gain, limiter | P07 | P04, P06 | listen | open |
-| P08 Speaker tests and 8-speaker calibration | P08 | P05, P07 | yes | open |
-| P09 Live rendering: speed and safety | P09 | P04-P07 | yes | open |
-| P10 Audio and Debug tabs | P10 | P02, P04, P05 | yes | open |
-| P11 Tracks and Mixer tabs | P11 | P07 | yes | open |
-| P12 Layout, Spatial and Lab tabs | P12 | P06, P07, P08 | yes | open |
-| P13 Export, project files, downmix | P13 | P06, P07 | listen | open |
-| P14 System audio (YouTube) bridge | P14 | P04, P05, P07 | yes | open |
-| P15 Release and soak | P15 | all | YES | open |
+| P00a | Probe script for the two devices | none | run it | open |
+| P00b | Record the measurements | P00a | YES | open |
+| P01 | Test baseline and safety fixes | none | short check | open |
+| P02a | USB device settings and open/close | P01 | yes | open |
+| P02b | Unplug and replug | P02a | yes | open |
+| P03a | Drift estimator and simulator | P01 | no | open |
+| P03b | Lock-safe ring and resampler | P03a | no | open |
+| P04a | Compensator inside the engine | P02b, P03b | yes | open |
+| P04b | Feed the dongle in every state | P04a | yes | open |
+| P05a | Delay line and live / aligned modes | P00b, P04b | yes | open |
+| P05b | Recording offset and playhead | P05a | yes | open |
+| P06 | 3D panning with heights | P00b, P01 | listen | open |
+| P07 | Sub feed, height gain, limiter | P04b, P06 | listen | open |
+| P08a | 8-speaker test through the engine | P07 | yes | open |
+| P08b | 8-speaker phone calibration | P05b, P08a | yes | open |
+| P09a | Profile 8-channel rendering | P04b, P05a, P06, P07 | yes | open |
+| P09b | Speed and safety fixes | P09a | yes | open |
+| P10a | Audio tab | P02b, P04a, P05a | yes | open |
+| P10b | Debug tab and top bar | P10a | yes | open |
+| P11a | Mixer tab | P07 | yes | open |
+| P11b | Tracks tab and timeline | P11a | yes | open |
+| P12a | Layout tab | P06, P07 | yes | open |
+| P12b | Spatial tab | P12a | yes | open |
+| P12c | Lab tab | P08b, P12a | yes | open |
+| P13a | 8-channel export | P06, P07 | listen | open |
+| P13b | Project files and downmix | P13a | listen | open |
+| P14 | System audio (YouTube) bridge | P04b, P05a, P07 | yes | open |
+| P15 | Release and soak | all others | YES | open |
 
-Order: P00 and P01 can be done in either order. P03 and P06 can run ahead of hardware results.
-The full 6.1.2 is trustworthy for listening after P07, and complete at P15.
+Start with P00a or P01. P03a, P03b and P06 can go ahead before your measurements
+(P06 then uses the current position, +-90 deg / 45 deg, and is revisited after P00b).
+The sound is fit to judge after P07; the work is complete at P15.
