@@ -1,5 +1,11 @@
 # Change log (reconstructed from saved folders)
 
+## M42
+
+6.1.2 speaker test bar in the Audio tab. Taken from the code.
+
+[Details](versions/M42.md)
+
 ## M41b
 
 Variant of M41: same code, with differences in documents or data

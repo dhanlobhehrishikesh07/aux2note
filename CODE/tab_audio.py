@@ -1,168 +1,269 @@
-"""
-tab_audio.py  (Phase 9 / T012)
-The Audio tab: devices + calibration (AudioSettingsPanel), monitoring and input options,
-and a big live status view (mode, RTT, CPU, dropouts, IN / OUT meters, load graph).
+"""Audio tab (Live Looper Pro v2.0, Phase 9 + v073 6.1.2 Dome & Test Bar).
 
-Replaces tabs.AudioTab through tabs.load_tab("audio", ...). The app's own variables
-(monitor_var, rec_output_var, cleanup_var) and toggle handlers are reused; app.audio_panel,
-app.mount_btn and app.load_graph are set here, as app.py expects.
+Wraps `AudioSettingsPanel` and adds the **6.1.2 USB Dongle & Individual Speaker Tests**
+section so you can:
+  * Auto-detect / attach the secondary 2-channel USB dongle (`AB17X USB Audio` -> Altec VS4121)
+  * Keep continuous Lagrange-3 PI drift calibration active while mounted
+  * Test each of the 6 ear-level speakers (`FL`, `FR`, `SL`, `SR`, `RL`, `RR`), the
+    **1 subwoofer (`SUB 60 Hz` -> Altec USB only)**, and the **2 height speakers
+    (`TL`, `TR` -> Altec USB only)** individually!
 """
+
+import math
+import threading
 import tkinter as tk
 from tkinter import ttk
 
+import numpy as np
+
+from scroll_frame import ScrollableFrame as ScrollFrame
 import ui_theme as theme
-from scroll_frame import ScrollableFrame
-from tabs import BaseTab, panelize
-from telemetry import short_mode, rtt_text, load_color
+
 
 NOT_MOUNTED_TEXT = "not mounted"
-_STAT_KEYS = ("mode", "rtt", "cpu", "dropouts")
+
+INDIVIDUAL_TEST_BUTTONS = (
+    ("FL (Pink L)", "FL", "realtek", 0, 440.0),
+    ("FR (Pink R)", "FR", "realtek", 1, 505.0),
+    ("SL (Green L)", "SL", "realtek", 2, 570.0),
+    ("SR (Green R)", "SR", "realtek", 3, 635.0),
+    ("RL (Blue L)", "RL", "realtek", 4, 700.0),
+    ("RR (Blue R)", "RR", "realtek", 5, 765.0),
+    ("SUB (Altec .1)", "SUB", "usb_sub", 0, 60.0),
+    ("TL (Height L)", "TL", "usb_height", 0, 880.0),
+    ("TR (Height R)", "TR", "usb_height", 1, 1060.0),
+)
 
 
-class Tab(BaseTab):
-    title = "Audio"
+class AudioTab(ttk.Frame):
+    """Audio devices, calibration, 6.1.2 USB dongle hookup, and individual speaker tests."""
 
     def __init__(self, parent, app):
-        super().__init__(parent, app)
-        self.columnconfigure(0, weight=1)
-        self.rowconfigure(0, weight=1)
-        self.scroll = ScrollableFrame(self, vertical=True, horizontal=False)
-        self.scroll.grid(row=0, column=0, sticky="nsew")
-        body = self.scroll.body
-        body.columnconfigure(0, weight=3, uniform="audio")
-        body.columnconfigure(1, weight=2, uniform="audio")
+        super().__init__(parent)
+        self.app = app
+        self._sf = ScrollFrame(self)
+        self._sf.pack(fill="both", expand=True)
+        body = self._sf.inner
+        body.columnconfigure(0, weight=1)
 
-        # left column: devices + calibration (one panel with two sections)
         self.panel = app.create_audio_panel(body)
-        self.panel.grid(row=0, column=0, rowspan=2, padx=(16, 8), pady=8, sticky="new")
+        self.panel.grid(row=0, column=0, sticky="nsew", padx=4, pady=(4, 2))
+        self.stats_lbl = self.panel.stats_lbl
 
-        # right column: monitoring / input options, then the live status
-        self.options = self._build_options(body)
-        self.options.grid(row=0, column=1, padx=(8, 16), pady=8, sticky="new")
-        self.status_box = self._build_status(body)
-        self.status_box.grid(row=1, column=1, padx=(8, 16), pady=8, sticky="new")
-
-        self.sections = {"devices": self.panel.devices_frame,
-                         "calibration": self.panel.calib_frame,
-                         "monitoring": self.options,
-                         "status": self.status_box}
-        panelize(self.options)
-        panelize(self.status_box)
-        self.refresh_status()
-        theme.add_scale_listener(self._on_scale)      # T016: canvases have fixed pixel sizes
-
-    # ---------------------------------------------------------------- UI scale (T016)
-    def _on_scale(self, scale):
-        """Resize the fixed-size canvases (IN / OUT meters, load graph) to the new scale."""
-        try:
-            mw, mh = theme.scaled(260), theme.scaled(16)
-            for c in (self.big_in_meter, self.big_out_meter):
-                c.config(width=mw, height=mh)
-            self.load_graph.config(width=theme.scaled(300), height=theme.scaled(56))
-            self.app._draw_load_graph(None)
-            self.refresh_status()
-        except tk.TclError:
-            pass
-
-    def destroy(self):
-        theme.remove_scale_listener(self._on_scale)
-        super().destroy()
-
-    # ---------------------------------------------------------------- monitoring
-    def _build_options(self, parent):
+        # ---- 6.1.2 Dome USB Dongle & Individual Speaker Tests ---- #
         p = theme.PALETTE
-        box = ttk.LabelFrame(parent, text=" MONITORING AND INPUT ", padding=12)
-        specs = (("\u21AA  INPUT LOOPBACK", "hear live input in the output",
-                  "monitor_var", self.app._on_monitor_toggle, "#00CFFF"),
-                 ("\u21A9  OUTPUT LOOPBACK", "fold the current mix into new recordings",
-                  "rec_output_var", self.app._on_rec_output_toggle, "#FF9900"),
-                 ("\u2728 CLEAN INPUT", "DC blocker + gentle noise expander",
-                  "cleanup_var", self.app._on_cleanup_toggle, "#66FF99"))
-        self.option_checks = {}
-        for i, (text, hint, attr, cmd, color) in enumerate(specs):
-            cb = tk.Checkbutton(box, text=text, variable=getattr(self.app, attr), command=cmd,
-                                bg=p["surface1"], activebackground=p["surface1"],
-                                selectcolor=p["surface2"], fg=color, activeforeground=color,
-                                font=theme.font("UI_BOLD"), anchor="w")
-            cb.grid(row=2 * i, column=0, sticky="w", pady=(4, 0))
-            tk.Label(box, text=hint, bg=p["surface1"], fg=p["muted"], font=theme.font("SMALL"),
-                     anchor="w").grid(row=2 * i + 1, column=0, sticky="w", padx=(26, 0))
-            self.option_checks[attr] = cb
-        return box
-
-    # ---------------------------------------------------------------- live status
-    def _build_status(self, parent):
-        p = theme.PALETTE
-        box = ttk.LabelFrame(parent, text=" LIVE STATUS ", padding=12)
+        box = tk.LabelFrame(
+            body,
+            text=" 6.1.2 DOME (USB DONGLE + CONTINUOUS DRIFT CALIBRATION) & INDIVIDUAL TESTS ",
+            bg=p["surface"],
+            fg=p["accent"],
+            font=theme.font("UI_BOLD"),
+            padx=8,
+            pady=6,
+        )
+        box.grid(row=1, column=0, sticky="ew", padx=6, pady=(4, 8))
         box.columnconfigure(1, weight=1)
-        mono, small = theme.font("MONO"), theme.font("SMALL")
-        self.stat_vars = {}
-        self.stat_labels = {}
-        rows = (("mode", "Mode"), ("rtt", "Round trip"), ("cpu", "CPU load"), ("dropouts", "Dropouts"))
-        for i, (key, caption) in enumerate(rows):
-            tk.Label(box, text=caption, bg=p["surface1"], fg=p["muted"], font=small,
-                     anchor="w").grid(row=i, column=0, sticky="w", pady=2)
-            var = tk.StringVar(value="-")
-            lbl = tk.Label(box, textvariable=var, bg=p["surface1"], fg=p["text"], font=mono, anchor="w")
-            lbl.grid(row=i, column=1, sticky="w", padx=(12, 0), pady=2)
-            self.stat_vars[key] = var
-            self.stat_labels[key] = lbl
 
-        mw, mh = theme.scaled(260), theme.scaled(16)
-        self.big_in_meter = self._meter_row(box, 4, "IN", mw, mh)
-        self.big_out_meter = self._meter_row(box, 5, "OUT", mw, mh)
+        self._usb_ids = []
+        self._usb_labels = ["None (6.0 only)"]
+        self._usb_var = tk.StringVar(value=self._usb_labels[0])
+        self._test_busy = False
 
-        tk.Label(box, text="Callback time per block (red line = block time)", bg=p["surface1"],
-                 fg=p["muted"], font=small, anchor="w").grid(row=6, column=0, columnspan=2,
-                                                             sticky="w", pady=(10, 2))
-        # app._draw_load_graph reads this canvas's "width" / "height" options
-        self.load_graph = tk.Canvas(box, width=theme.scaled(300), height=theme.scaled(56),
-                                    bg="#0A0A0A", highlightthickness=0)
-        self.load_graph.grid(row=7, column=0, columnspan=2, sticky="w")
-        self.app.load_graph = self.load_graph
-        return box
+        tk.Label(box, text="USB Dongle (2ch):", bg=p["surface"], fg=p["text"],
+                 font=theme.font("UI")).grid(row=0, column=0, sticky="w", padx=(0, 6), pady=2)
+        self._usb_combo = ttk.Combobox(box, textvariable=self._usb_var, values=self._usb_labels,
+                                       state="readonly", width=48)
+        self._usb_combo.grid(row=0, column=1, sticky="ew", padx=(0, 6), pady=2)
 
-    def _meter_row(self, box, row, caption, w, h):
-        p = theme.PALETTE
-        tk.Label(box, text=caption, bg=p["surface1"], fg=p["muted"], font=theme.font("SMALL"),
-                 anchor="w").grid(row=row, column=0, sticky="w", pady=(8 if row == 4 else 2, 2))
-        canvas = tk.Canvas(box, width=w, height=h, bg="#0A0A0A", highlightthickness=0)
-        canvas.grid(row=row, column=1, sticky="w", padx=(12, 0), pady=(8 if row == 4 else 2, 2))
-        return canvas
+        btn_row = tk.Frame(box, bg=p["surface"])
+        btn_row.grid(row=0, column=2, sticky="e", pady=2)
+        tk.Button(btn_row, text="Scan USB", command=self.refresh_usb_devices,
+                  bg=p["surface2"], fg=p["text"], relief="flat", font=theme.font("SMALL"),
+                  padx=6, pady=2).pack(side="left", padx=(0, 4))
+        tk.Button(btn_row, text="Attach & 6.1.2", command=self.attach_usb_612,
+                  bg="#00AA55", fg="white", relief="flat", font=theme.font("SMALL_BOLD"),
+                  padx=8, pady=2).pack(side="left", padx=(0, 4))
+        tk.Button(btn_row, text="Detach", command=self.detach_usb_612,
+                  bg=p["surface2"], fg=p["text"], relief="flat", font=theme.font("SMALL"),
+                  padx=6, pady=2).pack(side="left")
 
-    # ---------------------------------------------------------------- updating
-    def on_show(self):
-        self.refresh_status()
+        self._drift_lbl = tk.Label(
+            box,
+            text="USB Drift Calibrator: idle (attach AB17X USB Audio for continuous PI sync)",
+            bg=p["surface"],
+            fg="#00E5FF",
+            font=theme.font("MONO"),
+            anchor="w",
+        )
+        self._drift_lbl.grid(row=1, column=0, columnspan=3, sticky="ew", pady=(4, 4))
 
-    def on_tick(self):
-        self.refresh_status()
+        # Individual 6 speakers + 1 subwoofer + 2 height speakers buttons
+        test_frame = tk.Frame(box, bg=p["surface"])
+        test_frame.grid(row=2, column=0, columnspan=3, sticky="ew", pady=(2, 0))
+        tk.Label(test_frame, text="Test 1-by-1:", bg=p["surface"], fg=p["muted"],
+                 font=theme.font("SMALL_BOLD")).pack(side="left", padx=(0, 6))
+        for idx, (label, code, kind, col, freq) in enumerate(INDIVIDUAL_TEST_BUTTONS):
+            bg_col = "#2B6CB0" if kind == "realtek" else ("#9C4221" if kind == "usb_sub" else "#2F855A")
+            tk.Button(
+                test_frame,
+                text=label,
+                command=lambda c=code, k=kind, ch=col, f=freq: self.run_single_speaker_test(c, k, ch, f),
+                bg=bg_col,
+                fg="white",
+                relief="flat",
+                font=theme.font("SMALL"),
+                padx=5,
+                pady=2,
+            ).pack(side="left", padx=(0, 3))
 
-    def refresh_status(self):
-        """Redraw the status area. Called from the app's 150 ms loop while this tab is visible."""
-        engine = self.app.engine
-        muted = theme.PALETTE["muted"]
-        if not engine.is_active:
-            self.stat_vars["mode"].set(NOT_MOUNTED_TEXT)
-            for key in ("rtt", "cpu", "dropouts"):
-                self.stat_vars[key].set("-")
-            for lbl in self.stat_labels.values():
-                lbl.config(fg=muted)
-            self.app._draw_meter(self.big_in_meter, 0.0)
-            self.app._draw_meter(self.big_out_meter, 0.0)
+        self.refresh_usb_devices()
+        self.after(300, self._tick_drift)
+
+    def refresh_usb_devices(self):
+        labels = ["None (6.0 only)"]
+        ids = [None]
+        auto_label = None
+        try:
+            import sounddevice as sd
+            devs = sd.query_devices()
+            apis = sd.query_hostapis()
+            for i, d in enumerate(devs):
+                if int(d.get("max_output_channels", 0)) >= 2:
+                    api_name = apis[d["hostapi"]]["name"] if d.get("hostapi", -1) < len(apis) else ""
+                    if "WASAPI" in api_name.upper() or not any("WASAPI" in apis[x["hostapi"]]["name"].upper() for x in devs if int(x.get("max_output_channels", 0)) >= 2):
+                        lbl = f"ID {i}: {d['name']} ({api_name})"
+                        labels.append(lbl)
+                        ids.append(i)
+                        if auto_label is None and ("AB17X" in d["name"].upper() or "USB" in d["name"].upper()):
+                            auto_label = lbl
+        except Exception:
+            pass
+        self._usb_labels = labels
+        self._usb_ids = ids
+        self._usb_combo["values"] = labels
+        if auto_label is not None and self._usb_var.get() == "None (6.0 only)":
+            self._usb_var.set(auto_label)
+
+    def _selected_usb_id(self):
+        lbl = self._usb_var.get()
+        if lbl in self._usb_labels:
+            return self._usb_ids[self._usb_labels.index(lbl)]
+        return None
+
+    def attach_usb_612(self):
+        eng = getattr(self.app, "engine", None)
+        if eng is None or not getattr(eng, "is_active", False):
+            self.app.log("[6.1.2] Mount the primary Realtek 6ch audio engine first.", "WARN")
             return
-        tel = engine.telemetry
-        peak = max(engine.peak_l, engine.peak_r)
-        load = tel.cpu_load()
-        color = load_color(load, peak)
-        measured = engine.measured_rtt_ms() is not None
-        self.stat_vars["mode"].set(short_mode(engine))
-        self.stat_vars["rtt"].set(rtt_text(engine).replace("RTT ", "", 1))
-        self.stat_vars["cpu"].set(f"{load * 100:.0f}%  (worst {tel.peak_load() * 100:.0f}%)")
-        self.stat_vars["dropouts"].set(f"{tel.xruns} card, {tel.overruns} late blocks")
-        self.stat_labels["mode"].config(fg=color)
-        self.stat_labels["rtt"].config(fg="#00CCFF" if measured else muted)
-        self.stat_labels["cpu"].config(fg=color)
-        self.stat_labels["dropouts"].config(
-            fg=theme.PALETTE["error"] if (tel.xruns or tel.overruns) else theme.PALETTE["text"])
-        self.app._draw_meter(self.big_in_meter, engine.input_peak)
-        self.app._draw_meter(self.big_out_meter, peak)
+        usb_id = self._selected_usb_id()
+        if usb_id is None:
+            self.app.log("[6.1.2] Select the AB17X USB Audio dongle first.", "WARN")
+            return
+        try:
+            sc = getattr(eng, "spatial_scene", None)
+            if sc is not None:
+                sc.params["output_mode"] = "multi_speakers"
+                sc.params["dh_column_map"] = "2,3,0,1,4,5"
+                if str(sc.layout_preset) != "desk_hex_612":
+                    import spatial_layout as sl
+                    sc.layout_preset = "desk_hex_612"
+                    sc.speakers = sl.make_preset_layout("desk_hex_612", params=sc.params,
+                                                        listener_pos=sc.listener.position)
+            eng.set_secondary_output(usb_id)
+            if hasattr(eng, "quad_sync"):
+                eng.quad_sync()
+            self.app.log(f"[6.1.2] Attached USB ID {usb_id} + desk_hex_612 (map 2,3,0,1,4,5, sub tap -> USB only).", "SUCCESS")
+        except Exception as exc:
+            self.app.log(f"[6.1.2] Failed to attach USB dongle: {exc}", "ERROR")
+
+    def detach_usb_612(self):
+        eng = getattr(self.app, "engine", None)
+        if eng is not None and hasattr(eng, "set_secondary_output"):
+            eng.set_secondary_output(None)
+            if hasattr(eng, "quad_sync"):
+                eng.quad_sync()
+
+    def run_single_speaker_test(self, code, kind, col, freq_hz):
+        if self._test_busy:
+            return
+        self._test_busy = True
+
+        def worker():
+            try:
+                import sounddevice as sd
+                eng = getattr(self.app, "engine", None)
+                sr = int(getattr(eng, "sample_rate", 48000) or 48000)
+                dur = 1.0 if kind == "usb_sub" else 0.65
+                amp = 0.35 if kind == "usb_sub" else 0.22
+                t = np.arange(int(sr * dur), dtype=np.float32) / float(sr)
+                env = np.minimum(1.0, np.minimum(t / 0.015, (dur - t) / 0.015))
+                tone = (amp * np.sin(2.0 * math.pi * freq_hz * t) * env).astype(np.float32)
+
+                if kind == "realtek":
+                    cfg = getattr(eng, "active_config", None)
+                    dev_id = getattr(cfg, "out_device", None) if cfg is not None else None
+                    cmap_str = "2,3,0,1,4,5"
+                    sc = getattr(eng, "spatial_scene", None)
+                    if sc is not None:
+                        cmap_str = str(sc.params["dh_column_map"])
+                    cmap = [int(x.strip()) for x in cmap_str.split(",") if x.strip()]
+                    phys = cmap[col] if len(cmap) == 6 else col
+                    if dev_id is None or not getattr(eng, "is_active", False):
+                        self.app.log(f"[TEST] {code}: mount Realtek 6ch first.", "WARN")
+                        return
+                    self.app.log(f"[TEST] {code} -> Realtek col {phys} ({freq_hz:.0f} Hz)", "SYS")
+                    blk = np.zeros((len(tone), 6), dtype=np.float32)
+                    blk[:, phys] = tone
+                    with sd.OutputStream(device=dev_id, samplerate=sr, channels=6, dtype="float32") as st:
+                        st.write(blk)
+                else:
+                    usb_id = self._selected_usb_id()
+                    if usb_id is None:
+                        self.app.log(f"[TEST] {code}: select AB17X USB Audio dongle first.", "WARN")
+                        return
+                    blk = np.zeros((len(tone), 2), dtype=np.float32)
+                    if kind == "usb_sub":
+                        blk[:, 0] = tone
+                        blk[:, 1] = tone
+                        self.app.log(f"[TEST] {code} -> Altec VS4121 subwoofer ONLY via USB ID {usb_id} (60 Hz)", "SYS")
+                    else:
+                        blk[:, col] = tone
+                        self.app.log(f"[TEST] {code} -> Altec height col {col} via USB ID {usb_id} ({freq_hz:.0f} Hz)", "SYS")
+                    with sd.OutputStream(device=usb_id, samplerate=sr, channels=2, dtype="float32") as st:
+                        st.write(blk)
+            except Exception as exc:
+                self.app.log(f"[TEST] {code} error: {exc}", "ERROR")
+            finally:
+                self._test_busy = False
+
+        threading.Thread(target=worker, daemon=True).start()
+
+    def _tick_drift(self):
+        eng = getattr(self.app, "engine", None)
+        ds = eng.dual_stats() if (eng is not None and hasattr(eng, "dual_stats")) else None
+        if ds and ds.get("active"):
+            self._drift_lbl.config(
+                text=(
+                    f"USB Drift Cal (ID {ds['device_id']}): {ds['ppm']:+7.1f} ppm "
+                    f"({ds['ms_per_min']:+6.2f} ms/min) | ratio {ds['ratio']:.6f}x | "
+                    f"fill {ds['fill_ms']:4.1f} ms | xruns {ds['underruns']}u/{ds['overruns']}o"
+                )
+            )
+        else:
+            self._drift_lbl.config(
+                text="USB Drift Calibrator: idle (attach AB17X USB Audio for continuous PI sync)"
+            )
+        self.after(300, self._tick_drift)
+
+    def on_select(self):
+        self.refresh_usb_devices()
+        self.panel.on_select()
+        self._sf.reset_scroll()
+
+    def set_mounted(self, mounted, output_only=False):
+        self.panel.set_mounted(mounted, output_only=output_only)
+
+    def set_stats_text(self, text, color=None):
+        self.stats_lbl.config(text=text)
+        if color:
+            self.stats_lbl.config(fg=color)

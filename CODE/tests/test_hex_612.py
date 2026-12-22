@@ -181,5 +181,15 @@ class Engine612IntegrationTests(unittest.TestCase):
         self.assertEqual(len(sig.active_speakers), 8)
 
 
+    def test_individual_speaker_buttons_cover_6_1_2(self):
+        from tab_audio import INDIVIDUAL_TEST_BUTTONS
+        codes = [b[1] for b in INDIVIDUAL_TEST_BUTTONS]
+        self.assertEqual(codes, ["FL", "FR", "SL", "SR", "RL", "RR", "SUB", "TL", "TR"])
+        kinds = {b[1]: b[2] for b in INDIVIDUAL_TEST_BUTTONS}
+        self.assertEqual(kinds["SUB"], "usb_sub")
+        self.assertEqual(kinds["TL"], "usb_height")
+        self.assertEqual(kinds["TR"], "usb_height")
+
+
 if __name__ == "__main__":
     unittest.main()
