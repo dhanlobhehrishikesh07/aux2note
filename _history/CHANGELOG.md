@@ -1,5 +1,11 @@
 # Change log (reconstructed from saved folders)
 
+## M43a
+
+USB clock drift analysis between the two devices. Taken from the code.
+
+[Details](versions/M43a.md)
+
 ## M42
 
 6.1.2 speaker test bar in the Audio tab. Taken from the code.

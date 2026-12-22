@@ -191,5 +191,14 @@ class Engine612IntegrationTests(unittest.TestCase):
         self.assertEqual(kinds["TR"], "usb_height")
 
 
+    def test_drift_analysis_and_wiring_map(self):
+        from dual_output import drift_analysis
+        info = drift_analysis({"ppm": 150.0, "ms_per_min": 9.0, "fill_ms": 47.8, "underruns": 0, "overruns": 0, "primed": True},
+                              primary_measured_sr=48024.2, nominal_sr=48000.0)
+        self.assertEqual(info["status"], "LOCKED")
+        self.assertAlmostEqual(info["primary_ppm"], 504.2, places=1)
+        self.assertAlmostEqual(info["rel_ppm"], -354.2, places=1)
+
+
 if __name__ == "__main__":
     unittest.main()

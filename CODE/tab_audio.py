@@ -89,7 +89,7 @@ class AudioTab(ttk.Frame):
 
         self._drift_lbl = tk.Label(
             box,
-            text="USB Drift Calibrator: idle (attach AB17X USB Audio for continuous PI sync)",
+            text="USB Drift Calibrator: idle | Sub tap -> Altec VS4121 USB only (6 Chandan speakers unfiltered)",
             bg=p["surface"],
             fg="#00E5FF",
             font=theme.font("MONO"),
@@ -251,7 +251,7 @@ class AudioTab(ttk.Frame):
             )
         else:
             self._drift_lbl.config(
-                text="USB Drift Calibrator: idle (attach AB17X USB Audio for continuous PI sync)"
+                text="USB Drift Calibrator: idle | Sub tap -> Altec VS4121 USB only (6 Chandan speakers unfiltered)"
             )
         self.after(300, self._tick_drift)
 

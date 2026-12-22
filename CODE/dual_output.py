@@ -313,3 +313,25 @@ class DualOutputBridge:
         s["device_id"] = self.device_id
         s["active"] = bool(self.is_active)
         return s
+
+
+def drift_analysis(bridge_stats: Optional[Dict[str, float]], primary_measured_sr: Optional[float] = None, nominal_sr: float = 48000.0) -> Dict[str, object]:
+    """Summarize Realtek <-> USB dongle clock drift, compensation ratio, and lock status."""
+    if not bridge_stats:
+        return {"status": "IDLE", "usb_ppm": 0.0, "usb_ms_per_min": 0.0, "rel_ppm": 0.0, "fill_ms": 0.0, "xruns": 0}
+    usb_ppm = float(bridge_stats.get("ppm", 0.0))
+    usb_ms_min = float(bridge_stats.get("ms_per_min", 0.0))
+    prim_ppm = ((float(primary_measured_sr) - nominal_sr) / nominal_sr * 1e6) if primary_measured_sr else 0.0
+    rel_ppm = usb_ppm - prim_ppm
+    xruns = int(bridge_stats.get("underruns", 0)) + int(bridge_stats.get("overruns", 0))
+    primed = bool(bridge_stats.get("primed", False))
+    status = "LOCKED" if (primed and xruns == 0) else ("PRIMING" if not primed else f"XRUNS({xruns})")
+    return {
+        "status": status,
+        "primary_ppm": round(prim_ppm, 1),
+        "usb_ppm": round(usb_ppm, 1),
+        "rel_ppm": round(rel_ppm, 1),
+        "usb_ms_per_min": round(usb_ms_min, 2),
+        "fill_ms": round(float(bridge_stats.get("fill_ms", 0.0)), 1),
+        "xruns": xruns,
+    }
