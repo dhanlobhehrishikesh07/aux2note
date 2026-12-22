@@ -1,5 +1,11 @@
 # Change log (reconstructed from saved folders)
 
+## M45d
+
+Variant of M45: same code, with differences in documents or data
+
+[Details](versions/M45d.md)
+
 ## M45c
 
 Variant of M45: same code, with differences in documents or data
