@@ -2144,3 +2144,41 @@
 13:50:21 INFO  [SYS] Input loopback monitoring ON.
 13:50:21 INFO  [SYS] Output loopback into recordings ON.
 13:50:21 INFO  [SYS] Clean input (DC blocker + noise expander) OFF.
+21:44:05 DEBUG [BOOT] Scanning audio drivers in background...
+21:44:05 DEBUG [BOOT] ==============================================================================
+21:44:05 DEBUG [BOOT]            AUDIO DRIVER & DEVICE INVENTORY (FULL SYSTEM SCAN)
+21:44:05 DEBUG [BOOT] ==============================================================================
+21:44:05 DEBUG [PROBE] ID 00 | Driver: MME            | In: 2 Out: 0 | 44100 Hz |  - Input
+21:44:05 DEBUG [PROBE] ID 01 | Driver: MME            | In: 2 Out: 0 | 44100 Hz | Microphone (ZQ-1080RL HD Camera [DEFAULT-IN]
+21:44:05 DEBUG [PROBE] ID 02 | Driver: MME            | In: 0 Out: 2 | 44100 Hz |  - Output
+21:44:05 DEBUG [PROBE] ID 03 | Driver: MME            | In: 0 Out: 6 | 44100 Hz | Speakers (Realtek(R) Audio) [DEFAULT-OUT]
+21:44:05 DEBUG [PROBE] ID 04 | Driver: MME            | In: 0 Out: 2 | 44100 Hz | Headphones (AB17X USB Audio)
+21:44:05 DEBUG [PROBE] ID 05 | Driver: Windows DirectSound | In: 2 Out: 0 | 44100 Hz | Primary Sound Capture Driver [DEFAULT-IN]
+21:44:05 DEBUG [PROBE] ID 06 | Driver: Windows DirectSound | In: 2 Out: 0 | 44100 Hz | Microphone (ZQ-1080RL HD Camera)
+21:44:05 DEBUG [PROBE] ID 07 | Driver: Windows DirectSound | In: 0 Out: 6 | 44100 Hz | Primary Sound Driver [DEFAULT-OUT]
+21:44:05 DEBUG [PROBE] ID 08 | Driver: Windows DirectSound | In: 0 Out: 6 | 44100 Hz | Speakers (Realtek(R) Audio)
+21:44:05 DEBUG [PROBE] ID 09 | Driver: Windows DirectSound | In: 0 Out: 2 | 44100 Hz | Headphones (AB17X USB Audio)
+21:44:05 DEBUG [PROBE] ID 10 | Driver: ASIO           | In: 2 Out: 2 | 44100 Hz | ASIO4ALL v2 [DEFAULT-IN, DEFAULT-OUT]
+21:44:05 DEBUG [PROBE] ID 11 | Driver: ASIO           | In: 2 Out: 6 | 44100 Hz | Realtek ASIO
+21:44:05 DEBUG [PROBE] ID 12 | Driver: Windows WASAPI | In: 0 Out: 6 | 48000 Hz | Speakers (Realtek(R) Audio) [DEFAULT-OUT]
+21:44:05 DEBUG [PROBE] ID 13 | Driver: Windows WASAPI | In: 0 Out: 2 | 48000 Hz | Headphones (AB17X USB Audio)
+21:44:05 DEBUG [PROBE] ID 14 | Driver: Windows WASAPI | In: 2 Out: 0 | 16000 Hz | Microphone (ZQ-1080RL HD Camera) [DEFAULT-IN]
+21:44:05 DEBUG [PROBE] ID 15 | Driver: Windows WDM-KS | In: 0 Out: 2 | 44100 Hz | Headphones (Realtek HD Audio 2nd output)
+21:44:05 DEBUG [PROBE] ID 16 | Driver: Windows WDM-KS | In: 0 Out: 6 | 44100 Hz | Speakers (Realtek HDA Primary output) [DEFAULT-OUT]
+21:44:05 DEBUG [PROBE] ID 17 | Driver: Windows WDM-KS | In: 2 Out: 0 | 44100 Hz | Stereo Mix (Realtek HD Audio Stereo input)
+21:44:05 DEBUG [PROBE] ID 18 | Driver: Windows WDM-KS | In: 2 Out: 0 | 44100 Hz | Line In (Realtek HD Audio Line input)
+21:44:05 DEBUG [PROBE] ID 19 | Driver: Windows WDM-KS | In: 2 Out: 0 | 44100 Hz | Microphone (Realtek HD Audio Mic input)
+21:44:05 DEBUG [PROBE] ID 20 | Driver: Windows WDM-KS | In: 2 Out: 0 | 16000 Hz | Microphone (ZQ-1080RL HD Camera) [DEFAULT-IN]
+21:44:05 DEBUG [PROBE] ID 21 | Driver: Windows WDM-KS | In: 0 Out: 2 | 44100 Hz | Headphones (AB17X USB Audio)
+21:44:05 DEBUG [BOOT] ==============================================================================
+21:44:05 INFO  [SYS] 22 device(s) total | 11 usable input(s), 13 usable output(s). Select devices and MOUNT AUDIO ENGINE.
+21:44:23 INFO  [SYS] [AUDIO] Trying shared 48000/160 6ch out-only ...
+21:44:23 INFO  [SUCCESS] [AUDIO] Trying shared 48000/160 6ch out-only ... OK
+21:44:23 INFO  [SUCCESS] [AUDIO] Running: SHARED 48000 Hz / 160 6ch out-only
+21:44:23 INFO  [SUCCESS] [AUDIO] 6-channel output: FL FR SL SR RL RR on columns 0 - 5.
+21:44:23 INFO  [SYS] [AUDIO] Output-only mode (no input device): playback works; recording and latency calibration are disabled.
+21:44:23 WARN  [WARN] [HEX] 6-speaker mode is off: output mode is headphones, not multi_speakers. The stereo mix runs on FL and FR.
+21:44:23 WARN  [WARN] [AUDIO] Shared mode: expect higher latency (about 37 ms round trip).
+21:44:23 INFO  [SUCCESS] Audio engine mounted (SHARED 48000 Hz / 160 6ch out-only). Press PLAY to start the transport.
+21:45:19 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 1, worst 115%).
+21:45:22 INFO  [SUCCESS] Debug report copied to the clipboard and saved: D:\PROJECT_v074_hex_612\aux2note\CODE\logs\report_20261222_214522.txt

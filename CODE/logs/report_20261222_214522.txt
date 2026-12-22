@@ -1,0 +1,129 @@
+LIVE LOOPER PRO 2.0 DEBUG REPORT  2026-12-22 21:45:22
+
+== VERSIONS ==
+OS: Windows-10-10.0.19041-SP0
+Python: 3.10.0 (64bit)
+numpy: 1.26.4
+scipy: 1.14.1
+sounddevice: 0.5.1
+soundfile: 0.13.1
+lameenc: installed
+Power plan: High performance (8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c)
+
+== SETTINGS ==
+block_size: 160
+calibration: None
+driver: Windows WASAPI
+exclusive: False
+in_device: None (output only)
+out_channels: 6
+out_device: Speakers (Realtek(R) Audio)
+record_offset_ms: 0.0
+sample_rate: 48000
+split: False
+
+== ENGINE ==
+state: MOUNTED
+transport: STOPPED
+mode: SHARED 48000 Hz / 160 6ch out-only
+config: StreamConfig(api='Windows WASAPI', exclusive=False, sample_rate=48000, block_size=160, latency='low', in_device=None, out_device=12, channels_in=0, channels_out=6, split=False)
+sample rate / block: 48000 Hz / 160
+measured clock: 48008.3 Hz (1.0002x, +0.02%)
+reported latency (ms): 22.0
+measured RTT (ms): -
+record offset (samples): 0
+CPU (ours): 2.8 % (peak 114.7 %)
+CPU (PortAudio): 3.8 %
+xruns / overruns: 0 / 1
+split stream: -
+USB drift (6.1.2): -
+blocks processed: 17637
+tracks: 0
+playhead (s): 0.00
+peak L / R / in: 0.00 / 0.00 / 0.00
+test signal: off
+log queue (GUI): -
+
+== TELEMETRY ==
+blocks: 17637
+cpu_avg_pct: 2.8
+cpu_peak_pct: 114.7
+last_ms: 0.102
+avg_ms: 0.094
+max_ms: 3.825
+block_ms: 3.333
+measured_sr: 48008.3
+clock_ratio: 1.0002
+clock_drift_pct: 0.02
+xruns: 0
+overruns: 1
+input_underflow: 0
+input_overflow: 0
+output_underflow: 0
+output_overflow: 0
+
+== CALIBRATION ==
+none
+
+== DEVICES ==
+ID 0 | MME | in 2 out 0 |  - Input
+ID 1 | MME | in 2 out 0 | Microphone (ZQ-1080RL HD Camera
+ID 2 | MME | in 0 out 2 |  - Output
+ID 3 | MME | in 0 out 6 | Speakers (Realtek(R) Audio)
+ID 4 | MME | in 0 out 2 | Headphones (AB17X USB Audio)
+ID 5 | Windows DirectSound | in 2 out 0 | Primary Sound Capture Driver
+ID 6 | Windows DirectSound | in 2 out 0 | Microphone (ZQ-1080RL HD Camera)
+ID 7 | Windows DirectSound | in 0 out 6 | Primary Sound Driver
+ID 8 | Windows DirectSound | in 0 out 6 | Speakers (Realtek(R) Audio)
+ID 9 | Windows DirectSound | in 0 out 2 | Headphones (AB17X USB Audio)
+ID 10 | ASIO | in 2 out 2 | ASIO4ALL v2
+ID 11 | ASIO | in 2 out 6 | Realtek ASIO
+ID 12 | Windows WASAPI | in 0 out 6 | Speakers (Realtek(R) Audio)
+ID 13 | Windows WASAPI | in 0 out 2 | Headphones (AB17X USB Audio)
+ID 14 | Windows WASAPI | in 2 out 0 | Microphone (ZQ-1080RL HD Camera)
+ID 15 | Windows WDM-KS | in 0 out 2 | Headphones (Realtek HD Audio 2nd output)
+ID 16 | Windows WDM-KS | in 0 out 6 | Speakers (Realtek HDA Primary output)
+ID 17 | Windows WDM-KS | in 2 out 0 | Stereo Mix (Realtek HD Audio Stereo input)
+ID 18 | Windows WDM-KS | in 2 out 0 | Line In (Realtek HD Audio Line input)
+ID 19 | Windows WDM-KS | in 2 out 0 | Microphone (Realtek HD Audio Mic input)
+ID 20 | Windows WDM-KS | in 2 out 0 | Microphone (ZQ-1080RL HD Camera)
+ID 21 | Windows WDM-KS | in 0 out 2 | Headphones (AB17X USB Audio)
+
+== LAST 100 LOG LINES ==
+21:44:05 DEBUG [BOOT] Scanning audio drivers in background...
+21:44:05 DEBUG [BOOT] ==============================================================================
+21:44:05 DEBUG [BOOT]            AUDIO DRIVER & DEVICE INVENTORY (FULL SYSTEM SCAN)
+21:44:05 DEBUG [BOOT] ==============================================================================
+21:44:05 DEBUG [PROBE] ID 00 | Driver: MME            | In: 2 Out: 0 | 44100 Hz |  - Input
+21:44:05 DEBUG [PROBE] ID 01 | Driver: MME            | In: 2 Out: 0 | 44100 Hz | Microphone (ZQ-1080RL HD Camera [DEFAULT-IN]
+21:44:05 DEBUG [PROBE] ID 02 | Driver: MME            | In: 0 Out: 2 | 44100 Hz |  - Output
+21:44:05 DEBUG [PROBE] ID 03 | Driver: MME            | In: 0 Out: 6 | 44100 Hz | Speakers (Realtek(R) Audio) [DEFAULT-OUT]
+21:44:05 DEBUG [PROBE] ID 04 | Driver: MME            | In: 0 Out: 2 | 44100 Hz | Headphones (AB17X USB Audio)
+21:44:05 DEBUG [PROBE] ID 05 | Driver: Windows DirectSound | In: 2 Out: 0 | 44100 Hz | Primary Sound Capture Driver [DEFAULT-IN]
+21:44:05 DEBUG [PROBE] ID 06 | Driver: Windows DirectSound | In: 2 Out: 0 | 44100 Hz | Microphone (ZQ-1080RL HD Camera)
+21:44:05 DEBUG [PROBE] ID 07 | Driver: Windows DirectSound | In: 0 Out: 6 | 44100 Hz | Primary Sound Driver [DEFAULT-OUT]
+21:44:05 DEBUG [PROBE] ID 08 | Driver: Windows DirectSound | In: 0 Out: 6 | 44100 Hz | Speakers (Realtek(R) Audio)
+21:44:05 DEBUG [PROBE] ID 09 | Driver: Windows DirectSound | In: 0 Out: 2 | 44100 Hz | Headphones (AB17X USB Audio)
+21:44:05 DEBUG [PROBE] ID 10 | Driver: ASIO           | In: 2 Out: 2 | 44100 Hz | ASIO4ALL v2 [DEFAULT-IN, DEFAULT-OUT]
+21:44:05 DEBUG [PROBE] ID 11 | Driver: ASIO           | In: 2 Out: 6 | 44100 Hz | Realtek ASIO
+21:44:05 DEBUG [PROBE] ID 12 | Driver: Windows WASAPI | In: 0 Out: 6 | 48000 Hz | Speakers (Realtek(R) Audio) [DEFAULT-OUT]
+21:44:05 DEBUG [PROBE] ID 13 | Driver: Windows WASAPI | In: 0 Out: 2 | 48000 Hz | Headphones (AB17X USB Audio)
+21:44:05 DEBUG [PROBE] ID 14 | Driver: Windows WASAPI | In: 2 Out: 0 | 16000 Hz | Microphone (ZQ-1080RL HD Camera) [DEFAULT-IN]
+21:44:05 DEBUG [PROBE] ID 15 | Driver: Windows WDM-KS | In: 0 Out: 2 | 44100 Hz | Headphones (Realtek HD Audio 2nd output)
+21:44:05 DEBUG [PROBE] ID 16 | Driver: Windows WDM-KS | In: 0 Out: 6 | 44100 Hz | Speakers (Realtek HDA Primary output) [DEFAULT-OUT]
+21:44:05 DEBUG [PROBE] ID 17 | Driver: Windows WDM-KS | In: 2 Out: 0 | 44100 Hz | Stereo Mix (Realtek HD Audio Stereo input)
+21:44:05 DEBUG [PROBE] ID 18 | Driver: Windows WDM-KS | In: 2 Out: 0 | 44100 Hz | Line In (Realtek HD Audio Line input)
+21:44:05 DEBUG [PROBE] ID 19 | Driver: Windows WDM-KS | In: 2 Out: 0 | 44100 Hz | Microphone (Realtek HD Audio Mic input)
+21:44:05 DEBUG [PROBE] ID 20 | Driver: Windows WDM-KS | In: 2 Out: 0 | 16000 Hz | Microphone (ZQ-1080RL HD Camera) [DEFAULT-IN]
+21:44:05 DEBUG [PROBE] ID 21 | Driver: Windows WDM-KS | In: 0 Out: 2 | 44100 Hz | Headphones (AB17X USB Audio)
+21:44:05 DEBUG [BOOT] ==============================================================================
+21:44:05 INFO  [SYS] 22 device(s) total | 11 usable input(s), 13 usable output(s). Select devices and MOUNT AUDIO ENGINE.
+21:44:23 INFO  [SYS] [AUDIO] Trying shared 48000/160 6ch out-only ...
+21:44:23 INFO  [SUCCESS] [AUDIO] Trying shared 48000/160 6ch out-only ... OK
+21:44:23 INFO  [SUCCESS] [AUDIO] Running: SHARED 48000 Hz / 160 6ch out-only
+21:44:23 INFO  [SUCCESS] [AUDIO] 6-channel output: FL FR SL SR RL RR on columns 0 - 5.
+21:44:23 INFO  [SYS] [AUDIO] Output-only mode (no input device): playback works; recording and latency calibration are disabled.
+21:44:23 WARN  [WARN] [HEX] 6-speaker mode is off: output mode is headphones, not multi_speakers. The stereo mix runs on FL and FR.
+21:44:23 WARN  [WARN] [AUDIO] Shared mode: expect higher latency (about 37 ms round trip).
+21:44:23 INFO  [SUCCESS] Audio engine mounted (SHARED 48000 Hz / 160 6ch out-only). Press PLAY to start the transport.
+21:45:19 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 1, worst 115%).

@@ -1,5 +1,11 @@
 # Change log (reconstructed from saved folders)
 
+## M43b
+
+Variant of M43: same code, with differences in documents or data
+
+[Details](versions/M43b.md)
+
 ## M43a
 
 USB clock drift analysis between the two devices. Taken from the code.
