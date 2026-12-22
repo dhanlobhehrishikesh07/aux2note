@@ -163,7 +163,7 @@ class AudioTab(ttk.Frame):
             sc = getattr(eng, "spatial_scene", None)
             if sc is not None:
                 sc.params["output_mode"] = "multi_speakers"
-                sc.params["dh_column_map"] = "2,3,0,1,4,5"
+                sc.params["dh_column_map"] = "2,3,0,1,5,4"
                 if str(sc.layout_preset) != "desk_hex_612":
                     import spatial_layout as sl
                     sc.layout_preset = "desk_hex_612"
@@ -172,7 +172,7 @@ class AudioTab(ttk.Frame):
             eng.set_secondary_output(usb_id)
             if hasattr(eng, "quad_sync"):
                 eng.quad_sync()
-            self.app.log(f"[6.1.2] Attached USB ID {usb_id} + desk_hex_612 (map 2,3,0,1,4,5, sub tap -> USB only).", "SUCCESS")
+            self.app.log(f"[6.1.2] Attached USB ID {usb_id} + desk_hex_612 (map 2,3,0,1,5,4, sub tap -> USB only).", "SUCCESS")
         except Exception as exc:
             self.app.log(f"[6.1.2] Failed to attach USB dongle: {exc}", "ERROR")
 
@@ -202,7 +202,7 @@ class AudioTab(ttk.Frame):
                 if kind == "realtek":
                     cfg = getattr(eng, "active_config", None)
                     dev_id = getattr(cfg, "out_device", None) if cfg is not None else None
-                    cmap_str = "2,3,0,1,4,5"
+                    cmap_str = "2,3,0,1,5,4"
                     sc = getattr(eng, "spatial_scene", None)
                     if sc is not None:
                         cmap_str = str(sc.params["dh_column_map"])

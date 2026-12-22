@@ -3,7 +3,7 @@ dual_output.py  (Live Looper Pro v2.0, Desk Hex 6.1.2 — v072)
 
 Secondary 2-channel USB output bridge for the 6.1.2 dome setup:
   * Primary (6ch master clock): Speakers (Realtek(R) Audio)
-      FL, FR (Pink  -> ch 2,3 via dh_column_map="2,3,0,1,4,5")
+      FL, FR (Pink  -> ch 2,3 via dh_column_map="2,3,0,1,5,4")
       SL, SR (Green -> ch 0,1)
       RL, RR (Blue  -> ch 4,5)
   * Secondary (2ch USB slave clock): Headphones (AB17X USB Audio)

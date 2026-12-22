@@ -1,5 +1,11 @@
 # Change log (reconstructed from saved folders)
 
+## M45a
+
+Rear speaker fix in the channel map; includes an audit of what works.
+
+[Details](versions/M45a.md)
+
 ## M44
 
 6.0 wiring default: front on pink, side on green, rear on blue.

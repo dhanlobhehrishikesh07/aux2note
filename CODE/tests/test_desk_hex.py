@@ -41,7 +41,7 @@ class DeskHexH1Tests(unittest.TestCase):
             "dh_level_side_db": 0.0,
             "dh_level_rear_db": 0.0,
             "dh_rear_ambience_db": -24.0,
-            "dh_column_map": "2,3,0,1,4,5",
+            "dh_column_map": "2,3,0,1,5,4",
         }
         ps = sp.ParameterSet()
         for k, default in expected.items():
@@ -55,7 +55,7 @@ class DeskHexH1Tests(unittest.TestCase):
         ps["dh_column_map"] = "0,1,3,2,4,5"
         self.assertEqual(ps["dh_column_map"], "0,1,3,2,4,5")
         ps["dh_column_map"] = "0,1,1,3,4,5"          # duplicate -> falls back to default
-        self.assertEqual(ps["dh_column_map"], "2,3,0,1,4,5")
+        self.assertEqual(ps["dh_column_map"], "2,3,0,1,5,4")
         with self.assertRaises(ValueError):
             ps.set("dh_column_map", "0,1,2,3", strict=True)
 

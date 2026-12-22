@@ -221,7 +221,7 @@ class HexEngineH6H7Tests(unittest.TestCase):
         x = np.tile(np.arange(1, 7, dtype=np.float32), (4, 1))     # FL FR SL SR RL RR
         OutputRouter(4).route(x, 4, ParameterSet()["dh_column_map"], n_channels=6)
         # physical: green (side), green, pink (front), pink, blue (rear), blue
-        self.assertEqual(x[0].tolist(), [3, 4, 1, 2, 5, 6])
+        self.assertEqual(x[0].tolist(), [3, 4, 1, 2, 6, 5])
 
 
 class HexCallbackProfileSmokeTests(unittest.TestCase):

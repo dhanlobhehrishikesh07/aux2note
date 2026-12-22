@@ -4,7 +4,7 @@ hex_612_bridge.py -- Windows / YouTube 6.1.2 System Audio Bridge
 ----------------------------------------------------------------
 Plays Windows system / YouTube audio across all 8 speakers (6.1.2) using:
   * Device 1 (6ch Master): Speakers (Realtek(R) Audio)
-      Default column map 2,3,0,1,4,5 for ASUS rear-jack wiring:
+      Default column map 2,3,0,1,5,4 for ASUS rear-jack wiring:
         Pink  (Ch 2,3) -> FL, FR  (Chandan 555A #1)
         Green (Ch 0,1) -> SL, SR  (Chandan 555A #2)
         Blue  (Ch 4,5) -> RL, RR  (Chandan 555A #3)
@@ -58,7 +58,7 @@ except ImportError:
 
 DEFAULT_PRIMARY_MATCH = "Realtek"
 DEFAULT_SECONDARY_MATCH = "AB17X"
-DEFAULT_COLUMN_MAP = (2, 3, 0, 1, 4, 5)   # Pink=FL/FR, Green=SL/SR, Blue=RL/RR
+DEFAULT_COLUMN_MAP = (2, 3, 0, 1, 5, 4)   # Pink=FL/FR, Green=SL/SR, Blue=RL/RR
 DEFAULT_SR = 48000
 DEFAULT_BLOCK = 256
 SPEAKER_NAMES = ("FL", "FR", "SL", "SR", "RL", "RR", "TL", "TR")
@@ -454,7 +454,7 @@ class Hex612Processor:
         log6[:, 4] = ((0.60 * l + 0.45 * side_diff) * g_r).astype(np.float32)
         log6[:, 5] = ((0.60 * r - 0.45 * side_diff) * g_r).astype(np.float32)
 
-        # Apply physical Realtek column map (default 2,3,0,1,4,5: Pink=FL/FR, Green=SL/SR, Blue=RL/RR)
+        # Apply physical Realtek column map (default 2,3,0,1,5,4: Pink=FL/FR, Green=SL/SR, Blue=RL/RR)
         cmap = self.column_map
         for logical in range(6):
             out_realtek6[:n, cmap[logical]] = log6[:, logical]
@@ -1057,8 +1057,8 @@ def run_self_test():
     snr_db = 10.0 * math.log10(float(np.mean(exact ** 2)) / max(1e-18, float(np.mean(err ** 2))))
     assert snr_db > 90.0, f"Expected Lagrange-3 true SNR > 90 dB, got {snr_db:.1f} dB"
 
-    # 5. Verify Realtek column map (2,3,0,1,4,5): Pink=FL/FR(2,3), Green=SL/SR(0,1), Blue=RL/RR(4,5)
-    proc = Hex612Processor(sr, column_map=(2, 3, 0, 1, 4, 5))
+    # 5. Verify Realtek column map (2,3,0,1,5,4): Pink=FL/FR(2,3), Green=SL/SR(0,1), Blue=RL/RR(4,5)
+    proc = Hex612Processor(sr, column_map=(2, 3, 0, 1, 5, 4))
     x = np.zeros((256, 2), dtype=np.float32)
     x[:, 0] = 0.5  # Left only
     r6 = np.zeros((256, 6), dtype=np.float32)
@@ -1068,8 +1068,8 @@ def run_self_test():
     assert float(np.max(np.abs(r6[:, 3]))) < 1e-6  # Pink/R = FR strictly silent
     assert float(np.max(np.abs(r6[:, 0]))) > 0.25  # Green/L = SL dominates
     assert float(np.max(np.abs(r6[:, 1]))) < float(np.max(np.abs(r6[:, 0]))) * 0.25  # SR only gets slight ambient diff
-    assert float(np.max(np.abs(r6[:, 4]))) > 0.15  # Blue/L = RL dominates
-    assert float(np.max(np.abs(r6[:, 5]))) < float(np.max(np.abs(r6[:, 4]))) * 0.35  # RR only gets slight ambient diff
+    assert float(np.max(np.abs(r6[:, 5]))) > 0.15  # Blue/R = RL dominates
+    assert float(np.max(np.abs(r6[:, 4]))) < float(np.max(np.abs(r6[:, 5]))) * 0.35  # RR only gets slight ambient diff
     # Verify Right-only input puts FR on Pink/R (col 3) and leaves Pink/L (col 2) silent
     xr = np.zeros((256, 2), dtype=np.float32)
     xr[:, 1] = 0.5
@@ -1091,7 +1091,7 @@ def main():
     ap.add_argument("--self-test", action="store_true", help="Run offline DSP & clock-drift lock self-test")
     ap.add_argument("--primary", type=int, default=None, help="Primary 6ch Realtek device ID")
     ap.add_argument("--secondary", type=int, default=None, help="Secondary 2ch USB dongle device ID")
-    ap.add_argument("--map", type=str, default="2,3,0,1,4,5", help="Realtek 6ch column map (default 2,3,0,1,4,5)")
+    ap.add_argument("--map", type=str, default="2,3,0,1,5,4", help="Realtek 6ch column map (default 2,3,0,1,5,4)")
     ap.add_argument("--sr", type=int, default=DEFAULT_SR, help="Sample rate (default 48000)")
     ap.add_argument("--block", type=int, default=DEFAULT_BLOCK, help="Block size (default 256)")
     ap.add_argument("--log-drift", type=str, default=None, help="Write per-second clock-drift CSV to this path")
