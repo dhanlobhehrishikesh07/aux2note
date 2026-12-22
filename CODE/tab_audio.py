@@ -18,7 +18,7 @@ from tkinter import ttk
 
 import numpy as np
 
-from scroll_frame import ScrollableFrame as ScrollFrame
+from tabs import AudioTab as DefaultAudioTab
 import ui_theme as theme
 
 
@@ -39,33 +39,25 @@ INDIVIDUAL_TEST_BUTTONS = (
 
 FILE_612 = os.path.join(os.path.dirname(os.path.abspath(__file__)), "usb612.json")
 
-class AudioTab(ttk.Frame):
-    """Audio devices, calibration, 6.1.2 USB dongle hookup, and individual speaker tests."""
+class Tab(DefaultAudioTab):
+    """Default Audio tab (devices, I/O options, load) plus 6.1.2 USB dongle and speaker tests."""
 
     def __init__(self, parent, app):
-        super().__init__(parent)
-        self.app = app
-        self._sf = ScrollFrame(self)
-        self._sf.pack(fill="both", expand=True)
-        body = self._sf.inner
-        body.columnconfigure(0, weight=1)
-
-        self.panel = app.create_audio_panel(body)
-        self.panel.grid(row=0, column=0, sticky="nsew", padx=4, pady=(4, 2))
-        self.stats_lbl = self.panel.stats_lbl
+        super().__init__(parent, app)      # devices panel, loopback options, load graph
+        body = self.scroll.body
 
         # ---- 6.1.2 Dome USB Dongle & Individual Speaker Tests ---- #
         p = theme.PALETTE
         box = tk.LabelFrame(
             body,
             text=" 6.1.2 DOME (USB DONGLE + CONTINUOUS DRIFT CALIBRATION) & INDIVIDUAL TESTS ",
-            bg=p["surface"],
+            bg=p["surface1"],
             fg=p["accent"],
             font=theme.font("UI_BOLD"),
             padx=8,
             pady=6,
         )
-        box.grid(row=1, column=0, sticky="ew", padx=6, pady=(4, 8))
+        box.grid(row=3, column=0, sticky="ew", padx=16, pady=8)
         box.columnconfigure(1, weight=1)
 
         self._usb_ids = []
@@ -73,19 +65,19 @@ class AudioTab(ttk.Frame):
         self._usb_var = tk.StringVar(value=self._usb_labels[0])
         self._test_busy = False
 
-        tk.Label(box, text="USB Dongle (2ch):", bg=p["surface"], fg=p["text"],
+        tk.Label(box, text="USB Dongle (2ch):", bg=p["surface1"], fg=p["text"],
                  font=theme.font("UI")).grid(row=0, column=0, sticky="w", padx=(0, 6), pady=2)
         self._usb_combo = ttk.Combobox(box, textvariable=self._usb_var, values=self._usb_labels,
                                        state="readonly", width=48)
         self._usb_combo.grid(row=0, column=1, sticky="ew", padx=(0, 6), pady=2)
 
-        btn_row = tk.Frame(box, bg=p["surface"])
+        btn_row = tk.Frame(box, bg=p["surface1"])
         btn_row.grid(row=0, column=2, sticky="e", pady=2)
         tk.Button(btn_row, text="Scan USB", command=self.refresh_usb_devices,
                   bg=p["surface2"], fg=p["text"], relief="flat", font=theme.font("SMALL"),
                   padx=6, pady=2).pack(side="left", padx=(0, 4))
         tk.Button(btn_row, text="Attach & 6.1.2", command=self.attach_usb_612,
-                  bg="#00AA55", fg="white", relief="flat", font=theme.font("SMALL_BOLD"),
+                  bg="#00AA55", fg="white", relief="flat", font=theme.font("UI_BOLD"),
                   padx=8, pady=2).pack(side="left", padx=(0, 4))
         tk.Button(btn_row, text="Detach", command=self.detach_usb_612,
                   bg=p["surface2"], fg=p["text"], relief="flat", font=theme.font("SMALL"),
@@ -94,7 +86,7 @@ class AudioTab(ttk.Frame):
         self._drift_lbl = tk.Label(
             box,
             text="USB Drift Calibrator: idle | Sub tap -> Altec VS4121 USB only (6 Chandan speakers unfiltered)",
-            bg=p["surface"],
+            bg=p["surface1"],
             fg="#00E5FF",
             font=theme.font("MONO"),
             anchor="w",
@@ -102,10 +94,10 @@ class AudioTab(ttk.Frame):
         self._drift_lbl.grid(row=1, column=0, columnspan=3, sticky="ew", pady=(4, 4))
 
         # Individual 6 speakers + 1 subwoofer + 2 height speakers buttons
-        test_frame = tk.Frame(box, bg=p["surface"])
+        test_frame = tk.Frame(box, bg=p["surface1"])
         test_frame.grid(row=2, column=0, columnspan=3, sticky="ew", pady=(2, 0))
-        tk.Label(test_frame, text="Test 1-by-1:", bg=p["surface"], fg=p["muted"],
-                 font=theme.font("SMALL_BOLD")).pack(side="left", padx=(0, 6))
+        tk.Label(test_frame, text="Test 1-by-1:", bg=p["surface1"], fg=p["muted"],
+                 font=theme.font("UI_BOLD")).pack(side="left", padx=(0, 6))
         for idx, (label, code, kind, col, freq) in enumerate(INDIVIDUAL_TEST_BUTTONS):
             bg_col = "#2B6CB0" if kind == "realtek" else ("#9C4221" if kind == "usb_sub" else "#2F855A")
             tk.Button(
@@ -123,7 +115,7 @@ class AudioTab(ttk.Frame):
         saved = self._load_612()
         self._align_var = tk.DoubleVar(value=saved.get("align_ms", 0.0))
         tk.Scale(box, from_=0, to=250, resolution=1, orient="horizontal", variable=self._align_var,
-                 command=self._on_align, bg=p["surface"], fg=p["text"], highlightthickness=0,
+                 command=self._on_align, bg=p["surface1"], fg=p["text"], highlightthickness=0,
                  label="Basic calibration: delay ear speakers (ms) until heights click together"
                  ).grid(row=3, column=0, columnspan=3, sticky="ew")
 
@@ -298,15 +290,6 @@ class AudioTab(ttk.Frame):
             )
         self.after(300, self._tick_drift)
 
-    def on_select(self):
+    def on_show(self):
+        super().on_show()
         self.refresh_usb_devices()
-        self.panel.on_select()
-        self._sf.reset_scroll()
-
-    def set_mounted(self, mounted, output_only=False):
-        self.panel.set_mounted(mounted, output_only=output_only)
-
-    def set_stats_text(self, text, color=None):
-        self.stats_lbl.config(text=text)
-        if color:
-            self.stats_lbl.config(fg=color)

@@ -1,5 +1,11 @@
 # Change log (reconstructed from saved folders)
 
+## I02
+
+Audio tab fix on the first attempt
+
+[Details](versions/I02.md)
+
 ## I01
 
 First 6.1.2 attempt: speaker probe tool and channel alignment
