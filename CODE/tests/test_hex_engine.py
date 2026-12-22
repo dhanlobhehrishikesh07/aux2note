@@ -20,6 +20,7 @@ def make_hex_engine(rate=SR, block=BLK, channels_out=6):
     eng = make_engine(rate, block)
     sc = eng.spatial_scene
     sc.params["output_mode"] = "multi_speakers"
+    sc.params["dh_column_map"] = "0,1,2,3,4,5"   # logical columns
     sc.params["panner"] = "vbap"
     sc.params["vbap_spread_deg"] = 0.0
     sc.layout_preset = "desk_hex"
@@ -213,6 +214,14 @@ class HexEngineH6H7Tests(unittest.TestCase):
         b2 = run_blocks(eng, 4)
         jump = float(np.max(np.abs(b2[0] - b1[-1])))
         self.assertLess(jump, 0.05, f"boundary click jump={jump}")
+
+    def test_default_map_matches_jack_wiring(self):
+        from spatial_params import ParameterSet
+        from output_router import OutputRouter
+        x = np.tile(np.arange(1, 7, dtype=np.float32), (4, 1))     # FL FR SL SR RL RR
+        OutputRouter(4).route(x, 4, ParameterSet()["dh_column_map"], n_channels=6)
+        # physical: green (side), green, pink (front), pink, blue (rear), blue
+        self.assertEqual(x[0].tolist(), [3, 4, 1, 2, 5, 6])
 
 
 class HexCallbackProfileSmokeTests(unittest.TestCase):

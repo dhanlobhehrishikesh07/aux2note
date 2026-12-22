@@ -795,8 +795,8 @@ PARAM_REGISTRY = (
     ),
     ParamSpec(
         key="dh_column_map", group="Desk Hex", label="Output Column Map (6ch)", unit="",
-        kind="str", default="0,1,2,3,4,5",
-        description="Maps logical speakers (FL, FR, SL, SR, RL, RR) to Windows 5.1 output columns 0..5. Edit if a jack pair is swapped.",
+        kind="str", default="2,3,0,1,4,5",
+        description="Maps logical speakers (FL, FR, SL, SR, RL, RR) to Windows 5.1 output columns 0..5. Default: front = pink jack, side = green, rear = blue. Edit if a jack pair is swapped.",
         math_note="Logical column i is written to physical output column map[i]; must be a permutation of 0..5.",
     ),
     ParamSpec(

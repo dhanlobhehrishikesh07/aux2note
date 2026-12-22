@@ -15,6 +15,8 @@ if ROOT not in sys.path:
 import hex_layout as hx  # noqa: E402
 import speaker_test as st  # noqa: E402
 from speaker_sets import HEX_SET  # noqa: E402
+from spatial_params import PARAM_BY_KEY  # noqa: E402
+from output_router import OutputRouter  # noqa: E402
 
 SR = 48000
 CONFIG = os.path.join(ROOT, "hex_balance.json")
@@ -83,6 +85,8 @@ def main(argv=None):
                 dev = api["default_output_device"]
     cfg = load_config()
     sig = hx.apply_balance(build(a.mode), *hx.balance(cfg["distance_m"], cfg["trim_db"], SR))
+    # logical FL FR SL SR RL RR -> physical jacks (front pink, side green, rear blue)
+    OutputRouter(len(sig)).route(sig, len(sig), PARAM_BY_KEY["dh_column_map"].default, n_channels=6)
     info = sd.query_devices(dev, "output")
     print("Device:", info["name"], "| channels:", info["max_output_channels"])
     if info["max_output_channels"] < 6:

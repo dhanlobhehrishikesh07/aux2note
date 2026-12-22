@@ -40,6 +40,7 @@ class Hex612LayoutTests(unittest.TestCase):
         from spatial_scene import SpatialSceneV2
         sc = SpatialSceneV2()
         sc.params["output_mode"] = "multi_speakers"
+        sc.params["dh_column_map"] = "0,1,2,3,4,5"   # logical columns
         sc.layout_preset = "desk_hex_612"
         sc.speakers = sl.make_preset_layout("desk_hex_612", params=sc.params)
         s6, r6 = active_speaker_set(sc, 6)
@@ -133,6 +134,7 @@ class Engine612IntegrationTests(unittest.TestCase):
 
         sc = eng.spatial_scene
         sc.params["output_mode"] = "multi_speakers"
+        sc.params["dh_column_map"] = "0,1,2,3,4,5"   # logical columns
         sc.params["dh_sub_tap_db"] = 0.0
         sc.params["dh_sub_xover_hz"] = 80.0
         sc.layout_preset = "desk_hex_612"

@@ -129,6 +129,7 @@ class OutputOnlyEngineTests(unittest.TestCase):
             eng.open_stream(None, 0, cfg)
         sc = eng.spatial_scene
         sc.params["output_mode"] = "multi_speakers"
+        sc.params["dh_column_map"] = "0,1,2,3,4,5"   # logical columns
         sc.layout_preset = "desk_hex"
         sc.speakers = sl.make_preset_layout("desk_hex", params=sc.params)
         eng.quad_sync()

@@ -25,6 +25,7 @@ from debug_log import TestSignal
 from speaker_test import MultiChannelTestSignal, TEST_INFO as SPEAKER_TEST_INFO
 from desk_quad import casio_column_map, ORIENT_BACK
 from output_router import OutputRouter
+from spatial_params import PARAM_BY_KEY
 from dual_output import DualOutputBridge, LR4SubTap
 from quad_mixer import (QuadMixer, active_speaker_set, quad_decision, quad_reason,
                         KIND_3D, KIND_L, KIND_R, AMBIENCE_KEY, LEVEL_KEYS)
@@ -557,7 +558,7 @@ class AudioEngine:
     def _hex_column_map(self):
         """Current `dh_column_map` (the registry setting of the open scene)."""
         params = getattr(self.spatial_scene, "params", None)
-        return params["dh_column_map"] if params is not None else "0,1,2,3,4,5"
+        return params["dh_column_map"] if params is not None else PARAM_BY_KEY["dh_column_map"].default
 
     def set_hex_column_map(self, col_map):
         """Set the registry setting `dh_column_map` (validated). Applies from the next block."""

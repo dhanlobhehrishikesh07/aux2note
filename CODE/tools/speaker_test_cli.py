@@ -21,6 +21,7 @@ import numpy as np  # noqa: E402
 import speaker_test as st  # noqa: E402
 from desk_quad import CASIO_ORIENTATIONS, ORIENT_BACK  # noqa: E402
 from output_router import OutputRouter  # noqa: E402
+from spatial_params import PARAM_BY_KEY  # noqa: E402
 from speaker_sets import HEX_SET, QUAD_SET, speaker_set_for_channels  # noqa: E402
 
 
@@ -42,7 +43,7 @@ def _mapping_for_args(args, sset):
         return col_map
     if sset.n_channels == 4:
         return args.orientation
-    return sset.identity_map
+    return PARAM_BY_KEY["dh_column_map"].default if sset.n_channels == 6 else sset.identity_map
 
 
 def build_signal(args):
@@ -66,7 +67,7 @@ def run_offline(sig, seconds, channels, block, orientation=ORIENT_BACK, column_m
     """Feed the signal through the router to a fake stream; returns the peak per column."""
     router = OutputRouter(block, max_channels=max(8, channels))
     n_ch = sig.n_channels
-    mapping = column_map if column_map is not None else (orientation if n_ch == 4 else sig.speaker_set.identity_map)
+    mapping = column_map if column_map is not None else (orientation if n_ch == 4 else PARAM_BY_KEY["dh_column_map"].default if n_ch == 6 else sig.speaker_set.identity_map)
     n = int(seconds * sig.sr) // block
     peak = np.zeros(channels)
     for _ in range(n):

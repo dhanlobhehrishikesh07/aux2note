@@ -1,5 +1,11 @@
 # Change log (reconstructed from saved folders)
 
+## M44
+
+6.0 wiring default: front on pink, side on green, rear on blue.
+
+[Details](versions/M44.md)
+
 ## M43b
 
 Variant of M43: same code, with differences in documents or data
