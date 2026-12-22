@@ -8,6 +8,11 @@ switch. You can freely drag a track along the timeline to line it up with
 any other track, exactly like clips in a normal audio editor.
 """
 
+from fractions import Fraction
+import math
+import os
+import shutil
+import subprocess
 import uuid
 import numpy as np
 
@@ -15,6 +20,119 @@ from effects import EffectsChain
 from spatial_audio import SpatialConfig
 
 TRACK_COLORS = ["#00FF66", "#00CFFF", "#FF9900", "#FF3388", "#B266FF", "#FFEE33", "#33FFDD"]
+COMPRESSED_EXTS = (".mp3", ".m4a", ".aac", ".ogg", ".opus", ".webm", ".wma", ".flac")
+
+
+def _probe_duration_sec(filepath):
+    """Best-effort container duration in seconds via ffprobe or soundfile.info, else None."""
+    ffprobe = shutil.which("ffprobe")
+    if ffprobe:
+        try:
+            r = subprocess.run(
+                [ffprobe, "-v", "error", "-show_entries", "format=duration",
+                 "-of", "default=noprint_wrappers=1:nokey=1", filepath],
+                capture_output=True, text=True, timeout=10,
+            )
+            if r.returncode == 0 and r.stdout.strip():
+                val = float(r.stdout.strip())
+                if math.isfinite(val) and val > 0.0:
+                    return val
+        except Exception:
+            pass
+    try:
+        import soundfile as sf
+        info = sf.info(filepath)
+        if getattr(info, "duration", 0.0) > 0.0:
+            return float(info.duration)
+    except Exception:
+        pass
+    return None
+
+
+def _decode_with_ffmpeg(filepath, target_sr):
+    """Decode any audio/video file to mono float32 directly at `target_sr` via ffmpeg."""
+    ffmpeg = shutil.which("ffmpeg")
+    if not ffmpeg:
+        return None
+    cmd = [
+        ffmpeg, "-v", "error", "-i", filepath,
+        "-vn", "-ac", "1", "-ar", str(int(target_sr)),
+        "-f", "f32le", "-acodec", "pcm_f32le", "pipe:1",
+    ]
+    r = subprocess.run(cmd, capture_output=True, timeout=120)
+    if r.returncode != 0:
+        err = r.stderr.decode("utf-8", errors="replace").strip()
+        raise RuntimeError(f"ffmpeg decode failed: {err or 'exit ' + str(r.returncode)}")
+    raw = r.stdout
+    # Trim any incomplete trailing sample bytes
+    n_bytes = (len(raw) // 4) * 4
+    if n_bytes == 0:
+        return np.zeros(0, dtype=np.float32)
+    return np.frombuffer(raw[:n_bytes], dtype="<f4").copy()
+
+
+def decode_audio_file(filepath, target_sr):
+    """Decode `filepath` to mono float32 at `target_sr`.
+
+    Returns `(data, info)` where `info` is a dict:
+        decoder, source_sr, target_sr, duration_sec, resampled, warnings.
+    Uses `ffmpeg` first for compressed formats (avoids VBR MP3 header skips in libsndfile),
+    and falls back cleanly to `soundfile`. Always resamples via anti-aliased `resample_buffer`.
+    """
+    target_sr = int(round(float(target_sr)))
+    ext = os.path.splitext(str(filepath))[1].lower()
+    warnings = []
+    expected_dur = _probe_duration_sec(filepath)
+
+    data = None
+    src_sr = None
+    decoder = "soundfile"
+    resampled = False
+
+    if ext in COMPRESSED_EXTS and shutil.which("ffmpeg"):
+        try:
+            data = _decode_with_ffmpeg(filepath, target_sr)
+            src_sr = target_sr
+            decoder = "ffmpeg"
+        except Exception as exc:
+            warnings.append(f"ffmpeg failed ({exc}); fell back to soundfile")
+            data = None
+
+    if data is None:
+        import soundfile as sf
+        raw, sr = sf.read(filepath, dtype="float32", always_2d=False)
+        if raw.ndim > 1:
+            raw = raw.mean(axis=1)
+        src_sr = int(round(float(sr)))
+        if src_sr != target_sr and len(raw) > 0:
+            data = resample_buffer(raw, src_sr, target_sr)
+            resampled = True
+        else:
+            data = np.asarray(raw, dtype=np.float32)
+        decoder = "soundfile"
+
+    if data.dtype != np.float32:
+        data = data.astype(np.float32)
+
+    dur = len(data) / float(target_sr) if target_sr > 0 else 0.0
+    if expected_dur is not None and expected_dur > 0.0 and dur > 0.0:
+        diff = abs(dur - expected_dur)
+        if diff > max(1.0, 0.01 * expected_dur):
+            warnings.append(
+                f"decoded duration {dur:.2f}s differs from container duration {expected_dur:.2f}s "
+                f"(possible VBR MP3 header issue; convert to 48 kHz WAV or install ffmpeg)"
+            )
+
+    info = {
+        "decoder": decoder,
+        "source_sr": src_sr,
+        "target_sr": target_sr,
+        "duration_sec": dur,
+        "expected_duration_sec": expected_dur,
+        "resampled": resampled,
+        "warnings": warnings,
+    }
+    return data, info
 
 
 class Track:
@@ -50,6 +168,7 @@ class Track:
         self.tail_samples_left = 0  # delay/reverb tail still ringing (audio thread)
         self.peaks_cache = None     # (num_px, min, max) cache for waveform drawing
         self.peak = 0.0             # post-fader level of the last block; the engine writes it (T014, T028)
+        self.last_import_info = None
 
     # ------------------------------------------------------------------ #
     # Basic properties
@@ -66,20 +185,34 @@ class Track:
         return self.length / float(self.sample_rate)
 
     # ------------------------------------------------------------------ #
+    # Sample-rate conversion (prevents speed/pitch drift on rate change)
+    # ------------------------------------------------------------------ #
+    def resample_to(self, new_sample_rate):
+        """Convert this track's audio buffer, offset, and FX chain to `new_sample_rate`."""
+        old_sr = int(round(float(self.sample_rate)))
+        new_sr = int(round(float(new_sample_rate)))
+        if old_sr <= 0 or new_sr <= 0 or old_sr == new_sr:
+            return False
+        if self.length > 0:
+            self.buffer = resample_buffer(self.buffer, old_sr, new_sr)
+        if self.offset != 0:
+            self.offset = int(round(self.offset * (float(new_sr) / float(old_sr))))
+        fx_state = self.effects.to_dict()
+        self.effects = EffectsChain(new_sr)
+        self.effects.from_dict(fx_state)
+        self.sample_rate = new_sr
+        self.peaks_cache = None
+        if hasattr(self, "_gain_smooth"):
+            self._gain_smooth = None
+        if hasattr(self, "_mono_smooth"):
+            self._mono_smooth = None
+        return True
+
+    # ------------------------------------------------------------------ #
     # Recording
     # ------------------------------------------------------------------ #
     def start_recording(self, at_sample, latency_samples=0):
-        """Begin a brand new recording for this track.
-
-        at_sample is the playhead position when RECORD was pressed.
-        latency_samples is the measured round-trip delay: the sound that
-        arrives at the input now was played that long ago, so the take is
-        anchored EARLIER on the timeline (offset = at_sample - latency).
-        If that would be before time 0, the head of the take is trimmed
-        instead (see feed_recording).
-
-        The whole recording buffer is allocated HERE (UI thread), so the
-        audio callback never allocates or concatenates."""
+        """Begin a brand new recording for this track."""
         latency_samples = max(0, int(latency_samples))
         offset = int(at_sample) - latency_samples
         self._rec_skip = 0
@@ -94,9 +227,7 @@ class Track:
         self.recording = True      # set last: the callback may see it at once
 
     def feed_recording(self, block):
-        """Called from the audio thread. Copies into the pre-allocated
-        buffer; no allocation unless the buffer is completely full (the UI
-        normally enlarges it earlier through ensure_capacity)."""
+        """Called from the audio thread. Copies into the pre-allocated buffer."""
         if self._rec_skip:
             k = min(self._rec_skip, len(block))
             self._rec_skip -= k
@@ -119,14 +250,12 @@ class Track:
         pos0 = self._rec_pos
         new[:pos0] = old[:pos0]
         self._rec_buf = new
-        # the audio thread may have written a block into `old` meanwhile
         pos1 = self._rec_pos
         if pos1 > pos0:
             new[pos0:pos1] = old[pos0:pos1]
 
     def ensure_capacity(self, seconds_ahead=60.0):
-        """UI-thread housekeeping: keep at least `seconds_ahead` of free
-        space by doubling the buffer, so the audio thread never has to."""
+        """UI-thread housekeeping: keep at least `seconds_ahead` of free space."""
         if not self.recording:
             return False
         free = len(self._rec_buf) - self._rec_pos
@@ -141,9 +270,9 @@ class Track:
         pos = self._rec_pos
         if pos > 0:
             if pos * 2 >= len(self._rec_buf):
-                self.buffer = self._rec_buf[:pos]          # cheap view
+                self.buffer = self._rec_buf[:pos]
             else:
-                self.buffer = self._rec_buf[:pos].copy()   # release the big block
+                self.buffer = self._rec_buf[:pos].copy()
         self._rec_buf = np.zeros(0, dtype=np.float32)
         self._rec_pos = 0
         self.peaks_cache = None
@@ -152,16 +281,12 @@ class Track:
     # Import
     # ------------------------------------------------------------------ #
     def import_audio(self, filepath, at_sample=0):
-        import soundfile as sf
-
-        data, sr = sf.read(filepath, dtype="float32", always_2d=False)
-        if data.ndim > 1:
-            data = data.mean(axis=1)
-        if sr != self.sample_rate:
-            data = _resample_linear(data, sr, self.sample_rate)
+        data, info = decode_audio_file(filepath, self.sample_rate)
         self.buffer = data.astype(np.float32)
-        self.offset = at_sample
+        self.offset = int(at_sample)
         self.peaks_cache = None
+        self.last_import_info = info
+        return info
 
     def load_from_array(self, array, offset):
         self.buffer = np.asarray(array, dtype=np.float32)
@@ -193,9 +318,7 @@ class Track:
         return out
 
     def read_into(self, timeline_pos, dst):
-        """Zero-allocation gather into pre-allocated 1D float32 `dst`.
-        Returns True if the clip overlapped `[timeline_pos, timeline_pos + n)`,
-        False if completely silent/out-of-range (caller can skip DSP)."""
+        """Zero-allocation gather into pre-allocated 1D float32 `dst`."""
         n = len(dst)
         blen = len(self.buffer)
         if blen == 0 or n == 0:
@@ -282,12 +405,45 @@ class Track:
             self.spatial.from_dict(d["spatial"])
 
 
+def resample_buffer(data, src_sr, dst_sr):
+    """High-quality anti-aliased polyphase resampler (`scipy.signal.resample_poly`).
+
+    Uses exact reduced integer ratios (e.g., 160/147 for 44.1 -> 48 kHz) so duration
+    and pitch remain exact with zero drift. Falls back to exact-ratio linear interpolation
+    if SciPy is unavailable.
+    """
+    arr = np.asarray(data, dtype=np.float32)
+    src_sr = int(round(float(src_sr)))
+    dst_sr = int(round(float(dst_sr)))
+    if src_sr <= 0 or dst_sr <= 0 or src_sr == dst_sr or arr.size == 0:
+        return arr.copy() if arr.dtype != np.float32 else arr
+
+    dst_len = max(1, int(round(arr.size * (float(dst_sr) / float(src_sr)))))
+    try:
+        from scipy.signal import resample_poly
+        g = math.gcd(dst_sr, src_sr)
+        up, down = dst_sr // g, src_sr // g
+        if up > 2000 or down > 2000:
+            frac = Fraction(dst_sr, src_sr).limit_denominator(1000)
+            up, down = frac.numerator, frac.denominator
+        y = resample_poly(arr.astype(np.float64), up, down, padtype="line").astype(np.float32)
+        if len(y) > dst_len:
+            y = y[:dst_len]
+        elif len(y) < dst_len:
+            y = np.pad(y, (0, dst_len - len(y)), mode="constant")
+        return y
+    except Exception:
+        return _resample_linear(arr, src_sr, dst_sr)
+
+
 def _resample_linear(data, src_sr, dst_sr):
-    """Lightweight dependency-free linear-interpolation resampler, used only
-    for imported files whose sample rate differs from the engine's rate."""
-    if src_sr == dst_sr or len(data) == 0:
-        return data
-    duration = len(data) / float(src_sr)
-    dst_len = int(round(duration * dst_sr))
-    src_idx = np.linspace(0, len(data) - 1, dst_len)
-    return np.interp(src_idx, np.arange(len(data)), data).astype(np.float32)
+    """Exact-ratio linear-interpolation resampler fallback (no endpoint skew)."""
+    arr = np.asarray(data, dtype=np.float32)
+    src_sr = float(src_sr)
+    dst_sr = float(dst_sr)
+    if src_sr <= 0 or dst_sr <= 0 or src_sr == dst_sr or len(arr) == 0:
+        return arr
+    dst_len = max(1, int(round(len(arr) * (dst_sr / src_sr))))
+    src_idx = np.arange(dst_len, dtype=np.float64) * (src_sr / dst_sr)
+    src_idx = np.minimum(src_idx, float(len(arr) - 1))
+    return np.interp(src_idx, np.arange(len(arr), dtype=np.float64), arr).astype(np.float32)

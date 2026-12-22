@@ -203,6 +203,10 @@ class SplitStream:
         return (li + self.prefill / float(self._in.samplerate), lo)
 
     @property
+    def samplerate(self):
+        return getattr(self._out, "samplerate", None)
+
+    @property
     def cpu_load(self):
         return max(float(self._in.cpu_load), float(self._out.cpu_load))
 

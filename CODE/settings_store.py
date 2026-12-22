@@ -19,6 +19,7 @@ from stream_config import (StreamConfig, WASAPI_NAME, SUPPORTED_RATES,
 BLOCK_SIZES = (32, 64, 128, 160, 256, 512)
 MAX_OFFSET_MS = 500.0
 UI_SCALE_MIN, UI_SCALE_MAX = 0.8, 2.0     # same range as ui_theme.set_scale
+NO_INPUT_LABEL = "None (output only)"     # Input Device choice for playback-only mode
 
 # AUTO / default block size. 128 is BAD on the test PC with split exclusive streams
 # (about 4000 clicks/min in split_test.py); 160 is the documented clean size.
@@ -213,17 +214,23 @@ def is_wasapi(driver):
 def build_config(driver, exclusive, rate, block, in_id, out_id, split=False,
                  out_channels=DEFAULT_OUT_CHANNELS):
     """Exclusive only exists on WASAPI; on any other driver it is forced off.
-    `out_channels` is 2 (stereo), 4 (quad) or 6 (hex); anything else becomes 2."""
+    `out_channels` is 2 (stereo), 4 (quad) or 6 (hex); anything else becomes 2.
+    When `in_id` is None, builds an output-only config (`channels_in=0`, `split=False`)."""
     try:
         oc = int(out_channels)
     except (TypeError, ValueError):
         oc = DEFAULT_OUT_CHANNELS
     if oc not in SUPPORTED_OUT_CHANNELS:
         oc = DEFAULT_OUT_CHANNELS
-    return StreamConfig(api=driver, exclusive=bool(exclusive) and is_wasapi(driver),
+    output_only = in_id is None
+    ch_in = 0 if output_only else 1
+    use_excl = bool(exclusive) and is_wasapi(driver)
+    use_split = bool(split) and use_excl and (not output_only)
+    return StreamConfig(api=driver, exclusive=use_excl,
                         sample_rate=int(rate), block_size=int(block),
-                        in_device=in_id, out_device=out_id, channels_out=oc,
-                        split=bool(split) and bool(exclusive) and is_wasapi(driver))
+                        in_device=in_id, out_device=out_id,
+                        channels_in=ch_in, channels_out=oc,
+                        split=use_split)
 
 
 def parse_offset_ms(text):

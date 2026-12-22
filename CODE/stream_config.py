@@ -44,9 +44,19 @@ class StreamConfig:
     channels_out: int = 2
     split: bool = False             # exclusive: separate input + output streams (see split_stream.py)
 
+    @property
+    def output_only(self) -> bool:
+        """True when the stream has no input channel (`channels_in == 0`)."""
+        return int(self.channels_in) <= 0
+
     def _channels_suffix(self) -> str:
-        """Empty for stereo so every old label and log line stays exactly as it was."""
-        return "" if self.channels_out == DEFAULT_OUT_CHANNELS else f" {self.channels_out}ch"
+        """Empty for stereo duplex so every old label and log line stays exactly as it was."""
+        parts = []
+        if self.channels_out != DEFAULT_OUT_CHANNELS:
+            parts.append(f"{self.channels_out}ch")
+        if self.output_only:
+            parts.append("out-only")
+        return (" " + " ".join(parts)) if parts else ""
 
     def mode_label(self) -> str:
         mode = "WASAPI EXCLUSIVE" if self.exclusive else "SHARED"
@@ -70,6 +80,9 @@ def build_ladder(cfg: StreamConfig, tracks_exist: bool,
                  current_rate: int) -> List[StreamConfig]:
     """Return the ordered, de-duplicated list of configs to try."""
     steps: List[StreamConfig] = []
+
+    if cfg.output_only and cfg.split:
+        cfg = replace(cfg, split=False)
 
     if cfg.exclusive:
         steps.append(cfg)
@@ -118,12 +131,16 @@ def check_same_hostapi(cfg: StreamConfig, devices, hostapis) -> Optional[str]:
         return hostapis[dev["hostapi"]]["name"]
 
     try:
-        in_api = api_of(cfg.in_device)
         out_api = api_of(cfg.out_device)
+        in_api = None if cfg.output_only else api_of(cfg.in_device)
     except Exception as e:  # unknown device index etc.
         return f"could not look up device host API ({e})"
 
-    if in_api != cfg.api or out_api != cfg.api:
+    if cfg.output_only:
+        if out_api != cfg.api:
+            return (f"exclusive mode needs the output device on '{cfg.api}', "
+                    f"but output is on '{out_api}'")
+    elif in_api != cfg.api or out_api != cfg.api:
         return (f"exclusive mode needs both devices on '{cfg.api}', but input is on "
                 f"'{in_api}' and output is on '{out_api}'")
     return None

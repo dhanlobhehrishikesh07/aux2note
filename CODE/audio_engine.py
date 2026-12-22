@@ -44,6 +44,7 @@ class AudioEngine:
 
         self.stream = None
         self.is_active = False
+        self._clock_warned = False
         self.active_config = None
         self.mode_name = "IDLE"
 
@@ -60,6 +61,8 @@ class AudioEngine:
 
         # Pre-allocated callback scratch arrays (re-made only if `frames` changes)
         self._scratch_frames = 0
+        # Output-only mode (no input device): reused silent mono buffer.
+        self._out_only_in = np.zeros((max(1, int(block_size)), 1), dtype=np.float32)
         self._mix_l = self._mix_r = self._in_buf = None
         self._room_l = self._room_r = None
         self.spatial_scene = SpatialScene()
@@ -113,6 +116,7 @@ class AudioEngine:
 
         # Phase 4a: plain-number counters, read by the GUI without a lock.
         self.telemetry = Telemetry()
+        self._clock_warned = False
 
         # Phase 5: calibration. `_calib` is set only while a measurement runs
         # (the callback then plays the chirp train instead of the looper mix).
@@ -211,11 +215,52 @@ class AudioEngine:
                                         sd.WasapiSettings(exclusive=True))
         return kwargs
 
+    def _build_output_stream_kwargs(self, cfg):
+        """Arguments for `sounddevice.OutputStream` when mounted output-only (no input)."""
+        kwargs = dict(
+            device=cfg.out_device,
+            samplerate=cfg.sample_rate,
+            blocksize=cfg.block_size,
+            channels=cfg.channels_out,
+            dtype="float32",
+            callback=self._out_only_callback,
+        )
+        if cfg.exclusive:
+            kwargs["latency"] = cfg.latency
+            kwargs["extra_settings"] = sd.WasapiSettings(exclusive=True)
+        return kwargs
+
+    def _out_only_callback(self, outdata, frames, time_info, status):
+        """Adapter for `sd.OutputStream`: supplies a reused zero input buffer."""
+        buf = self._out_only_in
+        if buf.shape[0] != frames:
+            buf = self._out_only_in = np.zeros((frames, 1), dtype=np.float32)
+        self._callback(buf, outdata, frames, time_info, status)
+
     def _apply_sample_rate(self, rate):
-        """Change the engine rate. Only legal when no tracks exist."""
-        if rate == self.sample_rate:
+        """Change the engine rate, resampling any existing tracks so speed & pitch stay exact."""
+        rate = int(round(float(rate)))
+        old_rate = int(round(float(self.sample_rate)))
+        if rate <= 0 or rate == old_rate:
             return
-        self._log(f"[AUDIO] Engine sample rate {self.sample_rate} -> {rate} Hz", "SYS")
+        self._log(f"[AUDIO] Engine sample rate {old_rate} -> {rate} Hz", "SYS")
+        ratio = float(rate) / float(old_rate) if old_rate > 0 else 1.0
+        resampled_count = 0
+        with self.lock:
+            for t in self._tracks_view:
+                if hasattr(t, "resample_to") and t.resample_to(rate):
+                    resampled_count += 1
+            if resampled_count:
+                self.playhead = int(round(self.playhead * ratio))
+                self.loop_start = int(round(self.loop_start * ratio))
+                self.loop_end = int(round(self.loop_end * ratio))
+                if self.loop_end == 0:
+                    self._recompute_loop_end()
+        if resampled_count:
+            self._log(
+                f"[AUDIO] Resampled {resampled_count} track(s) {old_rate} -> {rate} Hz "
+                "to prevent speed/pitch drift.", "SYS"
+            )
         old = self.master_fx_l.to_dict()
         self.sample_rate = rate
         self.master_fx_l = EffectsChain(rate)
@@ -240,7 +285,11 @@ class AudioEngine:
         self.close_stream()
         if cfg is None:
             cfg = StreamConfig(sample_rate=self.sample_rate, block_size=self.block_size)
-        cfg = replace(cfg, in_device=in_device, out_device=out_device)
+        output_only = (in_device is None) or (int(cfg.channels_in) <= 0)
+        if output_only:
+            cfg = replace(cfg, in_device=None, out_device=out_device, channels_in=0, split=False)
+        else:
+            cfg = replace(cfg, in_device=in_device, out_device=out_device)
 
         with self.lock:
             tracks_exist = len(self.tracks) > 0
@@ -288,7 +337,11 @@ class AudioEngine:
             try:
                 if step.sample_rate != self.sample_rate:
                     self._apply_sample_rate(step.sample_rate)
-                if step.exclusive and step.split:
+                if step.output_only:
+                    if self._out_only_in.shape[0] != step.block_size:
+                        self._out_only_in = np.zeros((step.block_size, 1), dtype=np.float32)
+                    stream = sd.OutputStream(**self._build_output_stream_kwargs(step))
+                elif step.exclusive and step.split:
                     stream = SplitStream(step.in_device, step.out_device, step.sample_rate,
                                          step.block_size, step.channels_out, self._callback,
                                          latency=step.latency, exclusive=True)
@@ -307,6 +360,21 @@ class AudioEngine:
                         pass
                 continue
 
+            actual_sr_raw = getattr(stream, "samplerate", None)
+            actual_sr = None
+            if isinstance(actual_sr_raw, (tuple, list)) and actual_sr_raw:
+                actual_sr_raw = actual_sr_raw[0]
+            if isinstance(actual_sr_raw, (int, float)) and not isinstance(actual_sr_raw, bool):
+                if actual_sr_raw == actual_sr_raw and actual_sr_raw > 0:
+                    actual_sr = int(round(float(actual_sr_raw)))
+            if actual_sr is not None and abs(actual_sr - int(step.sample_rate)) > 1:
+                self._log(
+                    f"[AUDIO] Driver opened at {actual_sr} Hz instead of requested {step.sample_rate} Hz; "
+                    "syncing engine & tracks to prevent speed/pitch drift.", "WARN"
+                )
+                self._apply_sample_rate(actual_sr)
+                step = replace(step, sample_rate=actual_sr)
+
             self.stream = stream
             self.sample_rate = step.sample_rate
             self.block_size = step.block_size
@@ -314,6 +382,7 @@ class AudioEngine:
             self.mode_name = step.mode_label()
             self.is_active = True
             self.telemetry.reset()
+            self._clock_warned = False
             self._log(f"[AUDIO] Trying {label} ... OK", "SUCCESS")
             self._log(f"[AUDIO] Running: {self.mode_name}", "SUCCESS")
             if step.channels_out < cfg.channels_out:
@@ -326,6 +395,9 @@ class AudioEngine:
                 self._log(f"[AUDIO] {step.channels_out}-channel output: FL FR SL SR RL RR on columns 0 - 5.", "SUCCESS")
             elif step.channels_out > 2:
                 self._log(f"[AUDIO] {step.channels_out}-channel output: FL FR RL RR on columns 0 - 3.", "SUCCESS")
+            if step.output_only:
+                self._log("[AUDIO] Output-only mode (no input device): playback works; "
+                          "recording and latency calibration are disabled.", "SYS")
             self._quad_state = None
             self.quad_sync(log_reason=step.channels_out >= cfg.channels_out)
             if not step.exclusive:
@@ -342,8 +414,8 @@ class AudioEngine:
         self.active_config = None
         self.mode_name = "NONE"
         hint = ("Close other programs that use the sound card (browsers, Teams, "
-                "music players), check that the selected input and output are the "
-                "WASAPI devices, then try again.")
+                "music players), check that the selected output (and input, if used) "
+                "belong to WASAPI, then try again.")
         raise RuntimeError(f"No audio mode could be opened. Last error: {last_error}. {hint}")
 
     def close_stream(self):
@@ -384,7 +456,10 @@ class AudioEngine:
         if self.stream is None:
             return 0.0
         try:
-            return (self.stream.latency[0] + self.stream.latency[1]) * 1000.0
+            lat = self.stream.latency
+            if isinstance(lat, (tuple, list)):
+                return (lat[0] + lat[1]) * 1000.0
+            return float(lat) * 1000.0
         except Exception:
             return 0.0
 
@@ -413,6 +488,8 @@ class AudioEngine:
         result is stored via set_calibration()."""
         if not self.is_active or self.stream is None:
             raise RuntimeError("Mount the audio engine before calibrating.")
+        if self.active_config is not None and self.active_config.output_only:
+            raise RuntimeError("Latency calibration needs an input device (currently mounted output-only).")
         if any(t.recording for t in self._tracks_view):
             raise RuntimeError("Stop recording before calibrating.")
         cal = latency_core.Calibrator(self.sample_rate, bursts, level)
@@ -714,6 +791,18 @@ class AudioEngine:
                 t.ensure_capacity()
         if self.is_active:
             self.quad_sync()
+            if not self._clock_warned:
+                cd = self.telemetry.clock_drift_info(self.sample_rate)
+                if (cd["measured_sr"] is not None
+                        and cd["elapsed_s"] >= 5.0
+                        and abs(cd["drift_pct"]) >= 1.5):
+                    self._clock_warned = True
+                    self._log(
+                        f"[CLOCK] Audio stream clock drift detected: nominal {self.sample_rate} Hz "
+                        f"vs measured {cd['measured_sr']} Hz ({cd['clock_ratio']}x, {cd['drift_pct']:+.2f}%). "
+                        "Playback speed will drift vs real time; switch driver/mode (e.g., Windows WASAPI Shared).",
+                        "WARN",
+                    )
 
     # ------------------------------------------------------------------ #
     # The real-time callback
@@ -1537,6 +1626,7 @@ class _LookaheadMixer:
         self._w = 0
         self._r = 0
         self._render_pos = 0
+        self._ring_start_pos = 0
         self._gen = 0
         self._seen_gen = -1
         self._running = False
@@ -1586,6 +1676,18 @@ class _LookaheadMixer:
             self._wake.set()
             return False
         r = self._r
+        # Guard against timeline position slip (seeks, loop wraps, driver jumps)
+        if not self.engine.loop_enabled:
+            if (self._ring_start_pos + r) != int(expected_pos):
+                self.invalidate()
+                return False
+        else:
+            region = max(1, int(self.engine.loop_end) - int(self.engine.loop_start))
+            ls = int(self.engine.loop_start)
+            want = ls + (((self._ring_start_pos + r) - ls) % region)
+            if want != int(expected_pos):
+                self.invalidate()
+                return False
         cap = self.RING_CAP
         pos_mod = r % cap
         first = min(frames, cap - pos_mod)
@@ -1606,7 +1708,7 @@ class _LookaheadMixer:
         chunk = self.CHUNK
         while self._running:
             if not (eng.is_active and eng.lookahead_enabled and eng.is_playing
-                    and not eng._quad_want
+                    and not eng._quad_want and not eng.loop_enabled
                     and len(eng._tracks_view) >= eng.lookahead_threshold):
                 self._avg_load = 0.0
                 self._wake.wait(timeout=0.05)
@@ -1618,6 +1720,7 @@ class _LookaheadMixer:
                 self._r = 0
                 self._w = 0
                 self._render_pos = int(eng.playhead)
+                self._ring_start_pos = self._render_pos
                 self._bank.reset()
                 self._room.reset()
                 self._seen_gen = cur_gen

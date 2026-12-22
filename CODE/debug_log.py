@@ -146,6 +146,7 @@ def engine_snapshot(engine):
         ("mode", engine.mode_name),
         ("config", str(cfg) if cfg is not None else "-"),
         ("sample rate / block", f"{engine.sample_rate} Hz / {engine.block_size}"),
+        ("measured clock", "-" if s.get("measured_sr") is None else f"{s['measured_sr']} Hz ({s['clock_ratio']}x, {s['clock_drift_pct']:+.2f}%)"),
         ("reported latency (ms)", _f(_safe(engine.latency_ms))),
         ("measured RTT (ms)", _f(engine.measured_rtt_ms())),
         ("record offset (samples)", engine.record_latency_samples),

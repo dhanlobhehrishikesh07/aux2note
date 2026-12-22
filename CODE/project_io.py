@@ -14,7 +14,7 @@ import zipfile
 import numpy as np
 import soundfile as sf
 
-from track import Track
+from track import Track, resample_buffer
 from effects import soft_limit
 from version import APP_VERSION
 from spatial_scene import SPATIAL_VERSION, SpatialSceneV2, migrate_v1_track_spatial
@@ -68,21 +68,37 @@ def save_project(path, engine):
         zf.writestr("project.json", json.dumps(data, indent=2))
 
 
-def load_project(path, sample_rate_hint=48000):
-    """Returns (tracks, transport_settings_dict)."""
+def load_project(path, sample_rate_hint=48000, target_sample_rate=None):
+    """Returns `(tracks, transport_settings_dict)`.
+
+    Every track WAV's actual `file_sr` is honored: if `file_sr` differs from `eff_sr`
+    (`target_sample_rate` when given, else project `sample_rate`), the track audio is
+    resampled cleanly with `resample_buffer` and offsets / loop markers are scaled so
+    there is zero speed or pitch drift.
+    """
     tracks = []
+    resampled_tracks = 0
     with zipfile.ZipFile(path, "r") as zf:
         data = json.loads(zf.read("project.json").decode("utf-8"))
-        sr = data.get("sample_rate", sample_rate_hint)
+        sr = int(round(float(data.get("sample_rate", sample_rate_hint))))
+        eff_sr = int(round(float(target_sample_rate))) if target_sample_rate else sr
+        meta_scale = (float(eff_sr) / float(sr)) if (sr > 0 and eff_sr != sr) else 1.0
 
         for meta in data["tracks"]:
-            t = Track(meta.get("name", "Track"), sr)
+            t = Track(meta.get("name", "Track"), eff_sr)
             wav_bytes = zf.read(meta["audio_file"])
             audio, file_sr = sf.read(io.BytesIO(wav_bytes), dtype="float32", always_2d=False)
             if audio.ndim > 1:
                 audio = audio.mean(axis=1)
-            t.buffer = audio.astype(np.float32)
+            audio = np.asarray(audio, dtype=np.float32)
+            file_sr_i = int(round(float(file_sr))) if file_sr else sr
+            if file_sr_i > 0 and file_sr_i != eff_sr and len(audio) > 0:
+                audio = resample_buffer(audio, file_sr_i, eff_sr)
+                resampled_tracks += 1
+            t.buffer = audio
             t.load_meta_dict(meta)
+            if meta_scale != 1.0 and t.offset != 0:
+                t.offset = int(round(t.offset * meta_scale))
             tracks.append(t)
 
     raw_scene = data.get("spatial_scene")
@@ -95,10 +111,16 @@ def load_project(path, sample_rate_hint=48000):
     else:
         migrated_scene = None
 
+    ls = data.get("loop_start", 0)
+    le = data.get("loop_end", 0)
+    if meta_scale != 1.0:
+        ls = int(round(ls * meta_scale))
+        le = int(round(le * meta_scale))
+
     transport = {
         "loop_enabled": data.get("loop_enabled", False),
-        "loop_start": data.get("loop_start", 0),
-        "loop_end": data.get("loop_end", 0),
+        "loop_start": ls,
+        "loop_end": le,
         "master_gain": data.get("master_gain", 1.0),
         "master_fx": data.get("master_fx"),
         "input_monitor_enabled": data.get("input_monitor_enabled", False),
@@ -106,7 +128,9 @@ def load_project(path, sample_rate_hint=48000):
         "monitor_gain": data.get("monitor_gain", 1.0),
         "spatial_version": int(raw_sp_ver) if raw_sp_ver is not None else 1,
         "spatial_scene": migrated_scene,
-        "sample_rate": sr,
+        "sample_rate": eff_sr,
+        "source_sample_rate": sr,
+        "resampled_tracks": resampled_tracks,
         # Phase 4b: old files have no "audio" section -> rate from the file,
         # block size left to the user's current setting ("present" False).
         "audio": {

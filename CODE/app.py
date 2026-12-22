@@ -677,19 +677,21 @@ class LiveLooperApp:
     def _mount(self):
         try:
             cfg = self.audio_panel.get_config()
-            if cfg.in_device is None or cfg.out_device is None:
-                self.log("Select both an input and output device first.", "ERROR")
+            if cfg.out_device is None:
+                self.log("Select an output device first.", "ERROR")
                 return
             self.engine.open_stream(cfg.in_device, cfg.out_device, cfg)
             self._last_xruns = self._last_overruns = 0
-            self.audio_panel.set_mounted(True)
-            self._restore_calibration()
+            out_only = (self.engine.active_config is not None and self.engine.active_config.output_only)
+            self.audio_panel.set_mounted(True, output_only=out_only)
+            if not out_only:
+                self._restore_calibration()
             self._applied_settings = self.audio_panel.get_settings()
             self.settings = dict(self._applied_settings)
             self._save_settings(self.settings)
             self.play_btn.config(state="normal", text="\u25B6 PLAY", style="Action.TButton")
             self.rewind_btn.config(state="normal")
-            self.rec_btn.config(state="normal")
+            self.rec_btn.config(state="disabled" if out_only else "normal")
             self.status_lbl.config(text="ENGINE RUNNING", fg=theme.PALETTE["accent"])
             self.log(f"Audio engine mounted ({self.engine.mode_name}). Press PLAY to start the transport.", "SUCCESS")
             if self.engine.active_config is not None and self.engine.active_config.exclusive:
@@ -701,7 +703,7 @@ class LiveLooperApp:
             self.log(f"Failed to mount audio engine: {e}", "CRIT")
             messagebox.showerror(
                 "Could not mount audio engine",
-                f"{e}\n\nCheck that the selected input/output devices support the "
+                f"{e}\n\nCheck that the selected output (and input, if used) support the "
                 "engine's sample rate and aren't already in use by another app.")
 
     # ------------------------------------------------------------------ #
@@ -722,6 +724,9 @@ class LiveLooperApp:
     def calibrate_latency(self):
         if not self.engine.is_active:
             self.log("Mount the audio engine before calibrating.", "WARN")
+            return
+        if self.engine.active_config is not None and self.engine.active_config.output_only:
+            self.log("Latency calibration needs an input device (currently output-only).", "WARN")
             return
         if any(t.recording for t in self.engine.tracks):
             self.log("Stop recording before calibrating.", "WARN")
@@ -803,6 +808,9 @@ class LiveLooperApp:
         self._set_time(sec)
 
     def toggle_record(self):
+        if self.engine.active_config is not None and self.engine.active_config.output_only:
+            self.log("Recording needs an input device. Choose an input in the Audio tab and remount.", "WARN")
+            return
         armed_tracks = [t for t in self.engine.tracks if t.armed]
         if not armed_tracks:
             self.log("Arm at least one track (checkbox 'ARM') before recording.", "WARN")
@@ -852,7 +860,7 @@ class LiveLooperApp:
     def import_audio(self):
         path = filedialog.askopenfilename(
             title="Import Audio",
-            filetypes=[("Audio files", "*.wav *.mp3 *.flac *.ogg *.aiff *.aif"), ("All files", "*.*")])
+            filetypes=[("Audio files", "*.wav *.mp3 *.m4a *.aac *.flac *.ogg *.opus *.webm *.wma *.aiff *.aif"), ("All files", "*.*")])
         if not path:
             return
         track = Track(os.path.splitext(os.path.basename(path))[0], self.engine.sample_rate)
@@ -864,7 +872,14 @@ class LiveLooperApp:
             return
         self.engine.add_track(track)
         self._add_track_strip(track)
-        self.log(f"Imported '{os.path.basename(path)}' as new track ({track.duration_sec():.2f}s).", "SUCCESS")
+        info = track.last_import_info or {}
+        dec = info.get("decoder", "soundfile")
+        extra = f", {dec}"
+        if info.get("resampled"):
+            extra += f", resampled {info.get('source_sr')} -> {info.get('target_sr')} Hz"
+        self.log(f"Imported '{os.path.basename(path)}' as new track ({track.duration_sec():.2f}s{extra}).", "SUCCESS")
+        for w in info.get("warnings") or ():
+            self.log(f"[IMPORT] {w}", "WARN")
 
     def remove_track(self, track):
         self.engine.remove_track(track)
@@ -1044,19 +1059,26 @@ class LiveLooperApp:
         if not path:
             return
         try:
-            tracks, transport = project_io.load_project(path, self.engine.sample_rate)
+            target_sr = self.engine.sample_rate if self.engine.is_active else None
+            tracks, transport = project_io.load_project(
+                path, self.engine.sample_rate, target_sample_rate=target_sr
+            )
         except Exception as e:
             messagebox.showerror("Load failed", str(e))
             self.log(f"Project load failed: {e}", "ERROR")
             return
 
         audio = transport.get("audio", {})
-        if audio.get("sample_rate") and audio["sample_rate"] != self.engine.sample_rate:
+        src_sr = transport.get("source_sample_rate", audio.get("sample_rate"))
+        if src_sr and src_sr != self.engine.sample_rate:
             if self.engine.is_active:
-                self.log(f"[AUDIO] Project is {audio['sample_rate']} Hz but the engine runs at "
-                         f"{self.engine.sample_rate} Hz. UNMOUNT and load again to switch.", "WARN")
+                n_res = transport.get("resampled_tracks", 0)
+                self.log(
+                    f"[AUDIO] Project was {src_sr} Hz; resampled {n_res} track(s) to "
+                    f"{self.engine.sample_rate} Hz to prevent speed/pitch drift.", "SYS"
+                )
             else:
-                self.engine._apply_sample_rate(audio["sample_rate"])
+                self.engine._apply_sample_rate(src_sr)
         if not self.engine.is_active:
             self.audio_panel.set_rate_block(audio.get("sample_rate"),
                                             audio.get("block_size") if audio.get("present") else None)

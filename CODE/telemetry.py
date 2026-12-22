@@ -37,6 +37,11 @@ class Telemetry:
         self.input_overflow = 0
         self.output_underflow = 0
         self.output_overflow = 0
+        # Real-time clock drift measurement (measured between block 0 end and block N end)
+        self._clock_t0 = None
+        self._clock_last_t = None
+        self._clock_frames = 0
+        self._nominal_sr = 0.0
 
     # ---- called from the audio thread --------------------------------- #
     def record(self, start, end, frames, sample_rate, status=None):
@@ -55,6 +60,16 @@ class Telemetry:
         self.history[self._idx] = dt
         self._idx = (self._idx + 1) % self.history_len
         self.blocks += 1
+        if frames > 0:
+            if sample_rate:
+                self._nominal_sr = float(sample_rate)
+            if self._clock_t0 is None:
+                self._clock_t0 = end
+                self._clock_last_t = end
+                self._clock_frames = 0
+            else:
+                self._clock_frames += frames
+                self._clock_last_t = end
         if block_s and dt > block_s:
             self.overruns += 1
 
@@ -92,7 +107,28 @@ class Telemetry:
         h = np.roll(self.history, -self._idx)
         return h / self.block_s
 
+    def clock_drift_info(self, nominal_sr=None):
+        """Measure actual callback sample rate vs `nominal_sr` using wall-clock elapsed time.
+
+        Needs >= 0.5 s of audio between block 0 and block N before reporting a rate.
+        """
+        nom = float(nominal_sr) if nominal_sr else float(self._nominal_sr)
+        if self._clock_t0 is None or self._clock_last_t is None or self._clock_frames <= 0:
+            return {"elapsed_s": 0.0, "measured_sr": None, "clock_ratio": None, "drift_pct": None}
+        elapsed = self._clock_last_t - self._clock_t0
+        if elapsed < 0.5 or nom <= 0.0:
+            return {"elapsed_s": max(0.0, elapsed), "measured_sr": None, "clock_ratio": None, "drift_pct": None}
+        msr = self._clock_frames / elapsed
+        ratio = msr / nom
+        return {
+            "elapsed_s": round(elapsed, 2),
+            "measured_sr": round(msr, 1),
+            "clock_ratio": round(ratio, 4),
+            "drift_pct": round((ratio - 1.0) * 100.0, 2),
+        }
+
     def summary(self):
+        cd = self.clock_drift_info()
         return {
             "blocks": self.blocks,
             "cpu_avg_pct": round(self.cpu_load() * 100.0, 1),
@@ -101,6 +137,9 @@ class Telemetry:
             "avg_ms": round(self.avg_s * 1000.0, 3),
             "max_ms": round(self.max_s * 1000.0, 3),
             "block_ms": round(self.block_s * 1000.0, 3),
+            "measured_sr": cd["measured_sr"],
+            "clock_ratio": cd["clock_ratio"],
+            "clock_drift_pct": cd["drift_pct"],
             "xruns": self.xruns,
             "overruns": self.overruns,
             "input_underflow": self.input_underflow,

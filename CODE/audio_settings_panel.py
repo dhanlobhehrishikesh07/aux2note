@@ -119,7 +119,8 @@ class AudioSettingsPanel(ttk.LabelFrame):
         self.offset_entry.bind("<Return>", lambda e: self._offset_changed())
 
         self.driver_combo.bind("<<ComboboxSelected>>", lambda e: self._driver_changed())
-        for cb in (self.rate_combo, self.block_combo, self.in_combo, self.out_combo,
+        self.in_combo.bind("<<ComboboxSelected>>", lambda e: self._input_changed())
+        for cb in (self.rate_combo, self.block_combo, self.out_combo,
                    self.channels_combo):
             cb.bind("<<ComboboxSelected>>", lambda e: self._changed())
 
@@ -154,25 +155,32 @@ class AudioSettingsPanel(ttk.LabelFrame):
         drv = self.driver_var.get()
         self._shown_in = ss.filter_by_driver(self._all_in, drv)
         self._shown_out = ss.filter_by_driver(self._all_out, drv)
-        self.in_combo["values"] = [l for _, l in self._shown_in]
+        self.in_combo["values"] = [ss.NO_INPUT_LABEL] + [l for _, l in self._shown_in]
         self.out_combo["values"] = [l for _, l in self._shown_out]
-        for combo, var, shown, name, key in (
-                (self.in_combo, self.in_var, self._shown_in, in_name, "is_default_in"),
-                (self.out_combo, self.out_var, self._shown_out, out_name, "is_default_out")):
-            var.set("")
-            if not shown:
-                continue
-            i = ss.index_by_name(shown, name)
+
+        if in_name == ss.NO_INPUT_LABEL or not self._shown_in:
+            self.in_combo.current(0)
+        else:
+            i = ss.index_by_name(self._shown_in, in_name)
             if i is None:
-                i = ss.preferred_index(shown, self._rows, key)
-            combo.current(i)
+                i = ss.preferred_index(self._shown_in, self._rows, "is_default_in")
+            self.in_combo.current(i + 1)
+
+        self.out_var.set("")
+        if self._shown_out:
+            i = ss.index_by_name(self._shown_out, out_name)
+            if i is None:
+                i = ss.preferred_index(self._shown_out, self._rows, "is_default_out")
+            self.out_combo.current(i)
 
     def _update_mode_state(self):
         wasapi = ss.is_wasapi(self.driver_var.get())
         if not wasapi:
             self.exclusive_var.set(False)
-        state = "normal" if wasapi else "disabled"
-        self.excl_radio.config(state=state)
+        self.excl_radio.config(state="normal" if wasapi else "disabled")
+        in_id, _ = self.device_ids()
+        no_in = in_id is None
+        self.split_check.config(state="disabled" if no_in else "normal")
 
     # ---------------- events ---------------- #
     def _driver_changed(self):
@@ -184,6 +192,12 @@ class AudioSettingsPanel(ttk.LabelFrame):
             self._update_mode_state()
         finally:
             self._busy = False
+        self._changed()
+
+    def _input_changed(self):
+        if self._busy:
+            return
+        self._update_mode_state()
         self._changed()
 
     def _changed(self):
@@ -236,10 +250,10 @@ class AudioSettingsPanel(ttk.LabelFrame):
     def set_rate_locked(self, locked):
         self.rate_combo.config(state="disabled" if locked else "readonly")
 
-    def set_mounted(self, mounted):
+    def set_mounted(self, mounted, output_only=False):
         self.mount_btn.config(text="UNMOUNT AUDIO ENGINE" if mounted else "MOUNT AUDIO ENGINE",
                               style="Stop.TButton" if mounted else "Action.TButton")
-        self.calib_btn.config(state="normal" if mounted else "disabled")
+        self.calib_btn.config(state="normal" if (mounted and not output_only) else "disabled")
 
     def set_calibration(self, cal):
         """cal = {"rtt_ms", "key"} or None. Updates the label; the record
@@ -257,12 +271,20 @@ class AudioSettingsPanel(ttk.LabelFrame):
         return 0.0 if v is None else v
 
     def device_ids(self):
-        """(in_id, out_id) or (None, None) if nothing is selected."""
+        """(in_id, out_id); `in_id` is None when input is blank or 'None (output only)'."""
+        in_txt = (self.in_var.get() or "").strip()
+        if not in_txt or in_txt == ss.NO_INPUT_LABEL:
+            in_id = None
+        else:
+            try:
+                in_id = ss.parse_device_id(in_txt)
+            except Exception:
+                in_id = None
         try:
-            return (ss.parse_device_id(self.in_var.get()),
-                    ss.parse_device_id(self.out_var.get()))
+            out_id = ss.parse_device_id(self.out_var.get())
         except Exception:
-            return None, None
+            out_id = None
+        return in_id, out_id
 
     def out_channels(self):
         """2 or 4 from the Output channels drop-down."""
@@ -279,6 +301,7 @@ class AudioSettingsPanel(ttk.LabelFrame):
         return dict(driver=cfg.api, exclusive=cfg.exclusive, split=cfg.split, sample_rate=cfg.sample_rate,
                     block_size=cfg.block_size, out_channels=cfg.channels_out,
                     record_offset_ms=self.record_offset_ms(),
-                    in_device=ss.name_of(self.in_var.get()) if self.in_var.get() else "",
+                    in_device=(ss.NO_INPUT_LABEL if self.in_var.get() == ss.NO_INPUT_LABEL
+                               else (ss.name_of(self.in_var.get()) if self.in_var.get() else "")),
                     out_device=ss.name_of(self.out_var.get()) if self.out_var.get() else "",
                     calibration=self.calibration)

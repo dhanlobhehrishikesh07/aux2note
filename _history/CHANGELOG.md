@@ -1,5 +1,11 @@
 # Change log (reconstructed from saved folders)
 
+## M40a
+
+v070 output-only listening mode and v071 speed and drift fixes; also holds the StemLab plan (documents only).
+
+[Details](versions/M40a.md)
+
 ## M39b
 
 Variant of M39: same code, with differences in documents or data
