@@ -42,6 +42,12 @@ class Telemetry:
         self._clock_last_t = None
         self._clock_frames = 0
         self._nominal_sr = 0.0
+        self.usb_state = "IDLE"; self.usb_ppm = self.usb_align_err_ms = self.usb_fill_ms = 0.0; self.usb_xruns = 0
+        self._usb_hist_len = 300
+        self._usb_ppm_hist = np.zeros(self._usb_hist_len, dtype=np.float32)
+        self._usb_err_hist = np.zeros(self._usb_hist_len, dtype=np.float32)
+        self._usb_fill_hist = np.zeros(self._usb_hist_len, dtype=np.float32)
+        self._usb_hist_i = self._usb_hist_n = 0
 
     # ---- called from the audio thread --------------------------------- #
     def record(self, start, end, frames, sample_rate, status=None):
@@ -127,6 +133,26 @@ class Telemetry:
             "drift_pct": round((ratio - 1.0) * 100.0, 2),
         }
 
+    def record_usb_stats(self, stats):
+        if not stats:
+            self.usb_state = "IDLE"; self.usb_ppm = self.usb_align_err_ms = self.usb_fill_ms = 0.0; self.usb_xruns = 0; return
+        self.usb_state = str(stats.get("state", "IDLE")); self.usb_ppm = float(stats.get("ppm", 0.0))
+        self.usb_align_err_ms = float(stats.get("align_err_ms", 0.0)); self.usb_fill_ms = float(stats.get("fill_ms", 0.0))
+        self.usb_xruns = int(stats.get("xruns", int(stats.get("underruns", 0)) + int(stats.get("overruns", 0))))
+        i = self._usb_hist_i
+        self._usb_ppm_hist[i] = self.usb_ppm; self._usb_err_hist[i] = self.usb_align_err_ms; self._usb_fill_hist[i] = self.usb_fill_ms
+        self._usb_hist_i = (i + 1) % self._usb_hist_len
+        if self._usb_hist_n < self._usb_hist_len: self._usb_hist_n += 1
+
+    def usb_history(self):
+        n = self._usb_hist_n
+        if n == 0: z = np.zeros(0, dtype=np.float32); return z, z, z
+        if n < self._usb_hist_len: return self._usb_ppm_hist[:n].copy(), self._usb_err_hist[:n].copy(), self._usb_fill_hist[:n].copy()
+        i = self._usb_hist_i
+        return (np.concatenate((self._usb_ppm_hist[i:], self._usb_ppm_hist[:i])),
+                np.concatenate((self._usb_err_hist[i:], self._usb_err_hist[:i])),
+                np.concatenate((self._usb_fill_hist[i:], self._usb_fill_hist[:i])))
+
     def summary(self):
         cd = self.clock_drift_info()
         return {
@@ -142,6 +168,8 @@ class Telemetry:
             "clock_drift_pct": cd["drift_pct"],
             "xruns": self.xruns,
             "overruns": self.overruns,
+            "usb_state": self.usb_state, "usb_ppm": round(self.usb_ppm, 2),
+            "usb_align_err_ms": round(self.usb_align_err_ms, 3), "usb_fill_ms": round(self.usb_fill_ms, 2), "usb_xruns": self.usb_xruns,
             "input_underflow": self.input_underflow,
             "input_overflow": self.input_overflow,
             "output_underflow": self.output_underflow,

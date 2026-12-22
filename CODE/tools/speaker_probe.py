@@ -890,3 +890,55 @@ def main(argv=None) -> int:
 
 if __name__ == "__main__":
     sys.exit(main())
+
+
+# PLAN_612 Phase P08b: 8-speaker (6.1.2) phone delay calibration
+SPEAKERS_612 = ("FL", "FR", "SL", "SR", "RL", "RR", "TL", "TR")
+
+
+def build_delay_train_612(sr: int, settings: Optional["ProbeSettings"] = None):
+    s = settings or ProbeSettings(); sw = make_sweep(sr, s); n_sw = len(sw)
+    first_s = LEAD_S + HEADER_GAP_S + FIRST_SLOT_S; n_sweeps = int(s.rounds) * 8
+    train = np.zeros((int(math.ceil((first_s + n_sweeps * s.period_s + TAIL_S) * sr)), 8), dtype=np.float32)
+    for h in (LEAD_S, LEAD_S + HEADER_GAP_S):
+        i = int(round(h * sr))
+        for c in range(8): train[i:i + n_sw, c] = sw
+    for m in range(n_sweeps):
+        i = int(round((first_s + m * s.period_s) * sr)); train[i:i + n_sw, m % 8] = sw
+    return train, {"first_s": first_s, "n_sweeps": n_sweeps, "speakers": SPEAKERS_612}
+
+
+def analyze_hex612_delays(recording: np.ndarray, sr: int, settings: Optional["ProbeSettings"] = None) -> Dict[str, object]:
+    s = settings or ProbeSettings(); rec = np.asarray(recording, dtype=np.float64)
+    if rec.ndim > 1: rec = rec.mean(axis=1)
+    sw = make_sweep(sr, s).astype(np.float64)
+    corr = sps.fftconvolve(rec, sw[::-1], mode="full")[len(sw) - 1:]; env = np.abs(sps.hilbert(corr))
+    peak0 = int(np.argmax(env[:min(len(env), int((LEAD_S + 8.0) * sr))]))
+    gap_samp = int(round(HEADER_GAP_S * sr)); tol_samp = int(round(HEADER_TOL_S * sr))
+    p2_lo, p2_hi = max(0, peak0 + gap_samp - tol_samp), min(len(env), peak0 + gap_samp + tol_samp)
+    p1_lo, p1_hi = max(0, peak0 - gap_samp - tol_samp), min(len(env), peak0 - gap_samp + tol_samp)
+    marker1 = (p1_lo + int(np.argmax(env[p1_lo:p1_hi]))) if (float(np.max(env[p1_lo:p1_hi])) if p1_hi > p1_lo else 0.0) > (float(np.max(env[p2_lo:p2_hi])) if p2_hi > p2_lo else 0.0) else peak0
+    first_slot = marker1 + int(round((HEADER_GAP_S + FIRST_SLOT_S) * sr)); n_sweeps = int(s.rounds) * 8; win = int(round(SLOT_TOL_S * sr))
+    obs_n, obs_k, obs_t = [], [], []
+    for m in range(n_sweeps):
+        center = first_slot + int(round(m * s.period_s * sr)); lo, hi = max(0, center - win), min(len(env), center + win)
+        if hi <= lo + 4: continue
+        seg = env[lo:hi]; pk = int(np.argmax(seg)); delta = 0.0
+        if 0 < pk < len(seg) - 1:
+            y0, y1, y2 = float(seg[pk - 1]), float(seg[pk]), float(seg[pk + 1]); denom = y0 - 2.0 * y1 + y2
+            if abs(denom) > 1e-12: delta = max(-0.5, min(0.5, 0.5 * (y0 - y2) / denom))
+        obs_n.append(m); obs_k.append(m % 8); obs_t.append((lo + pk + delta) / float(sr))
+    if len(obs_t) < 16: raise ValueError("Too few sweeps detected for 8-speaker 6.1.2 fit.")
+    M = len(obs_t); A = np.zeros((M, 9), dtype=np.float64); y = np.zeros(M, dtype=np.float64)
+    for ri, (m, k, tm) in enumerate(zip(obs_n, obs_k, obs_t)):
+        A[ri, 0] = 1.0; A[ri, 1] = m * s.period_s
+        if k > 0: A[ri, 1 + k] = 1.0
+        y[ri] = tm - m * s.period_s
+    coef, _, _, _ = np.linalg.lstsq(A, y, rcond=None)
+    eps = float(coef[1]); tau = np.zeros(8, dtype=np.float64); tau[1:] = coef[2:]; tau_ms = tau * 1000.0; max_tau = float(np.max(tau_ms))
+    return {
+        "delay_ms": {SPEAKERS_612[k]: round(max_tau - float(tau_ms[k]), 3) for k in range(8)},
+        "arrival_ms": {SPEAKERS_612[k]: round(float(tau_ms[k] - np.min(tau_ms)), 3) for k in range(8)},
+        "D_ms": round(max(0.0, float(np.mean(tau_ms[6:8])) - float(np.median(tau_ms[:6]))), 3),
+        "clock_ppm": round(eps * 1e6, 2), "sweeps_used": M,
+    }

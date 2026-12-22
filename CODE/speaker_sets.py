@@ -395,15 +395,20 @@ def build_desk_hex_612_layout(
     listener_pos=(0.0, 0.0, 0.0),
     params: Optional[ParameterSet] = None,
     auto_align: bool = False,
+    height_az_deg: Optional[float] = None,
 ) -> List[SpeakerSpec]:
-    """Eight `SpeakerSpec` for 6.1.2 dome: FL, FR, SL, SR, RL, RR at 0 deg + TL, TR at +height_elev_deg."""
+    """Eight `SpeakerSpec` for 6.1.2 dome: FL, FR, SL, SR, RL, RR at 0 deg + TL, TR at ±height_az_deg, +height_elev_deg."""
     r = float(PARAM_BY_KEY["dh_radius_m"].validate(radius_m, strict=False))
     el = float(PARAM_BY_KEY["dh_height_elev_deg"].validate(height_elev_deg, strict=False))
+    az_src = (params["dh_height_az_deg"] if (height_az_deg is None and isinstance(params, ParameterSet) and "dh_height_az_deg" in params) else (90.0 if height_az_deg is None else height_az_deg))
+    haz = float(PARAM_BY_KEY["dh_height_az_deg"].validate(az_src, strict=False))
     lx, ly, lz = float(listener_pos[0]), float(listener_pos[1]), float(listener_pos[2])
     spks: List[SpeakerSpec] = []
     for sid, az_deg in HEX612_SET.default_azimuths:
-        sp_el = el if sid in ("TL", "TR") else 0.0
-        dx, dy, dz = sm.spherical_to_cartesian(az_deg, sp_el, r)
+        if sid == "TL": sp_az, sp_el = -haz, el
+        elif sid == "TR": sp_az, sp_el = +haz, el
+        else: sp_az, sp_el = az_deg, 0.0
+        dx, dy, dz = sm.spherical_to_cartesian(sp_az, sp_el, r)
         sp = SpeakerSpec(sid, lx + dx, ly + dy, lz + dz, small=False)
         sp.aim_at((lx, ly, lz))
         spks.append(sp)
@@ -418,6 +423,14 @@ def build_desk_hex_612_layout(
     return spks
 
 
+def hex612_levels_readout(params) -> str:
+    c, f, s, r, h = (params["dh_level_common_db"], params["dh_level_front_db"], params["dh_level_side_db"], params["dh_level_rear_db"], params["dh_level_height_db"])
+    sub = float(params["dh_sub_tap_db"])
+    sub_txt = "OFF" if sub <= -60.0 else f"{sub:+.0f} dB"
+    ef, es, er, eh = hex612_effective_db(c, f, s, r, h)
+    return f"F {ef:+.1f} | S {es:+.1f} | R {er:+.1f} | H {eh:+.1f} dB | Sub {sub_txt}"
+
+
 def make_desk_hex_612_preset(
     params: Optional[ParameterSet] = None,
     listener_pos=(0.0, 0.0, 0.0),
@@ -426,4 +439,5 @@ def make_desk_hex_612_preset(
     return build_desk_hex_612_layout(
         ps["dh_radius_m"], ps["dh_height_elev_deg"],
         listener_pos=listener_pos, params=ps, auto_align=False,
+        height_az_deg=ps["dh_height_az_deg"],
     )

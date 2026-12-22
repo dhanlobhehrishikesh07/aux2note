@@ -47,6 +47,7 @@ EXPORT_FORMATS = (
     ("laptop_mp3", "3D Laptop-Speaker MP3 (Normal Laptop)", "_3D_laptop.mp3"),
     ("laptop_wav", "3D Laptop-Speaker WAV 24-bit (Normal Laptop)", "_3D_laptop.wav"),
     ("atmos_adm", "Dolby Atmos ADM BWF (.wav, Dynamic 3D Objects)", "_DolbyAtmos_ADM.wav"),
+    ("bed_612", "6.1.2 Dome Bed WAV (8-ch FL FR SL SR RL RR TL TR)", "_6.1.2_DomeBed.wav"),
     ("bed_714", "7.1.4 Surround Bed WAV (12-ch Atmos Bed)", "_7.1.4_AtmosBed.wav"),
     ("surround_51", "5.1 Surround WAV (6-ch Home Theater)", "_5.1_Surround.wav"),
     ("ambix_foa", "Ambisonics AmbiX FOA WAV (4-ch Order 1)", "_Ambisonics_FOA.wav"),
@@ -782,6 +783,25 @@ def render_hex_bed(
         use_quad_xover=False,
     )
 
+
+def render_hex612_bed(
+    tracks, sample_rate, scene=None, speakers=None, limiter=False,
+    loop_count=1, master_gain=1.0, extra_tail_sec=1.5, progress_cb=None, block_size=RENDER_BLOCK,
+):
+    """Offline 8-speaker 6.1.2 dome render: float32 (frames, 8) in logical order FL FR SL SR RL RR TL TR (C13/P13a)."""
+    if speakers is None and (scene is None or len(getattr(scene, "speakers", ())) != 8):
+        import speaker_sets as ssets
+        ps = getattr(scene, "params", None) if scene is not None else None
+        speakers = ssets.make_desk_hex_612_preset(params=ps)
+    return _render_speaker_bed(
+        tracks, sample_rate, n_channels=8, expected_label="FL FR SL SR RL RR TL TR",
+        scene=scene, speakers=speakers, limiter=limiter, loop_count=loop_count,
+        master_gain=master_gain, extra_tail_sec=extra_tail_sec, progress_cb=progress_cb,
+        block_size=block_size, fold=False, fold_gain_db=None, xover_hz=None,
+        whole_sample_delay=True, use_quad_xover=False,
+    )
+
+
 def render_ambix(
     tracks, sample_rate, scene=None, order=1, loop_count=1,
     master_gain=1.0, extra_tail_sec=1.5, progress_cb=None, room_free=False,
@@ -1369,7 +1389,7 @@ def export_batch(
     if lp_keys:
         jobs.append(("stereo", "laptop", lp_keys))
     for k in fmts:
-        if k in ("atmos_adm", "bed_714", "surround_51", "ambix_foa", "ambix_soa", "ambix_toa"):
+        if k in ("atmos_adm", "bed_612", "bed_714", "surround_51", "ambix_foa", "ambix_soa", "ambix_toa"):
             jobs.append((k, k, [k]))
 
     prog_lock = threading.Lock()
@@ -1425,6 +1445,13 @@ def export_batch(
                 programme_name=base_name,
                 progress_cb=lambda f: _report(j_idx, f, f"Rendering {flab}..."),
             )
+        elif kind == "bed_612":
+            multi = render_hex612_bed(
+                tracks, sample_rate, scene=scene, limiter=True, loop_count=loop_count,
+                master_gain=master_gain, extra_tail_sec=extra_tail_sec,
+                progress_cb=lambda f: _report(j_idx, f * 0.9, f"Rendering {flab}..."),
+            )
+            write_wav_pcm24(out_path, multi, sample_rate)
         elif kind in ("bed_714", "surround_51"):
             lname = "7.1.4" if kind == "bed_714" else "5.1"
             multi = render_surround_bed(

@@ -112,6 +112,39 @@ def setup_hex(eng, rate, block, n_tracks, fx):
     eng.is_playing = True
 
 
+def setup_hex612(eng, rate, block, n_tracks, fx, latency_mode="aligned", delay_ms=25.0):
+    import types, speaker_sets as ssets, audio_engine as _ae
+    from stream_config import StreamConfig
+    from track import Track
+    sc = eng.spatial_scene
+    sc.params["output_mode"] = "multi_speakers"; sc.params["panner"] = "vbap"
+    sc.params["dh612_latency_mode"] = str(latency_mode); sc.params["dh612_align_delay_ms"] = float(delay_ms)
+    sc.layout_preset = "desk_hex_612"; sc.speakers = ssets.make_desk_hex_612_preset(sc.params)
+    eng.active_config = StreamConfig(sample_rate=rate, block_size=block, channels_out=6)
+    eng.is_active = True; eng.lookahead_enabled = False
+    class _FakeOut:
+        def __init__(self, **kw): self.samplerate = float(kw.get("samplerate", rate)); self.latency = 0.012
+        def start(self): pass
+        def stop(self): pass
+        def close(self): pass
+    orig_sd = _ae.sd
+    _ae.sd = types.SimpleNamespace(OutputStream=_FakeOut, query_devices=lambda: [{"name": "Fake USB", "hostapi": 0, "max_output_channels": 2}], query_hostapis=lambda: [{"name": "Windows WASAPI"}])
+    try: eng.set_secondary_output(0, device_name="Fake USB")
+    finally: _ae.sd = orig_sd
+    n = rate * 30; t_ax = np.arange(n) / float(rate)
+    for i in range(n_tracks):
+        t = Track(f"Hex612 {i + 1}", rate); t.load_from_array((0.004 * np.sin(2 * np.pi * (150.0 + 11 * i) * t_ax)).astype(np.float32), 0)
+        t.spatial.enabled = True; t.spatial.elevation_deg = 25.0 * ((i % 3) - 1)
+        if i % 20 == 0: t.spatial.mode = "orbit_cw"; t.spatial.speed_rpm = 30.0 + i; t.spatial.orbit_radius = 1.5
+        else: t.spatial.mode = "static"; t.spatial.azimuth_deg, t.spatial.distance = -170.0 + 3.5 * (i % 100), 1.0 + 0.02 * (i % 20)
+        eng.add_track(t)
+    if fx:
+        for name in ("compressor", "reverb"): getattr(eng.master_fx_l, name).enabled = True
+        for band in eng.master_fx_l.eq.bands: band.gain_db = 2.0
+        eng.sync_master_fx()
+    eng.quad_sync(); eng.is_playing = True
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--block", type=int, default=128)
@@ -119,6 +152,8 @@ def main():
     ap.add_argument("--minutes", type=float, default=2.0)
     ap.add_argument("--nogc", action="store_true", help="switch Python garbage collection off")
     ap.add_argument("--quad", action="store_true", help="profile the 4-speaker (desk quad) callback")
+    ap.add_argument("--hex612", action="store_true", help="profile 8-speaker 6.1.2")
+    ap.add_argument("--latency-mode", default="aligned", choices=("aligned", "live"))
     ap.add_argument("--hex", action="store_true", help="profile the 6-speaker (desk hex) callback")
     ap.add_argument("--quad-tracks", type=int, default=100, help="tracks in --quad / --hex mode (default 100)")
     ap.add_argument("--quad-fx", action="store_true", help="--quad / --hex: master compressor, reverb and EQ on")
@@ -156,8 +191,8 @@ def main():
         eng._callback(sig.reshape(-1, 1), out, block, None, None)
         times[b] = time.perf_counter() - t0
 
-    if a.quad or a.hex:
-        mode_lbl = "hex" if a.hex else "quad"
+    if a.quad or a.hex or a.hex612:
+        mode_lbl = "hex612" if a.hex612 else ("hex" if a.hex else "quad")
         print(f"{mode_lbl} mode: {'ON' if eng._quad is not None else 'OFF (' + str(eng._quad_state) + ')'}, "
               f"{len(eng._tracks_view)} tracks, master FX {'busy' if a.quad_fx else 'flat'}")
         print(f"median {100 * np.median(times) / bt:.1f} %  mean {100 * times.mean() / bt:.1f} %  "

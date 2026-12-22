@@ -17,10 +17,11 @@ LEVEL_KEYS = dq.LEVEL_KEYS
 HEX_LEVEL_KEYS = ssets.HEX_LEVEL_KEYS
 HEX612_LEVEL_KEYS = ssets.HEX612_LEVEL_KEYS
 LIVE_KEYS = frozenset(
-    (AMBIENCE_KEY, HEX_AMBIENCE_KEY, "dh_column_map", "dh_sub_tap_db", "dh_sub_xover_hz")
-    + tuple(LEVEL_KEYS)
-    + tuple(HEX_LEVEL_KEYS)
-    + tuple(HEX612_LEVEL_KEYS)
+    (
+        AMBIENCE_KEY, HEX_AMBIENCE_KEY, "dh_column_map",
+        "dh_sub_tap_db", "dh_sub_xover_hz", "dh_sub_sum_mode", "dh_sub_polarity", "dh_usb_trim_db",
+        "dh612_latency_mode", "dh612_live_heights", "dh612_align_delay_ms",
+    ) + tuple(LEVEL_KEYS) + tuple(HEX_LEVEL_KEYS) + tuple(HEX612_LEVEL_KEYS)
 )
 LIMITER_KNEE = 0.8
 
@@ -47,11 +48,15 @@ def active_speaker_set(scene, channels_out):
     is_612_preset = ssets.HEX612_SET.matches_preset(preset)
     is_612_custom = (preset == "custom") and ssets.HEX612_SET.matches_speakers(spks)
     if is_612_preset or is_612_custom:
-        if ch < 8:
-            return None, ("6.1.2 needs 6ch Realtek + 2ch USB dongle (select Secondary USB Output in Audio tab)")
-        if not ssets.HEX612_SET.matches_speakers(spks):
-            return None, "the desk_hex_612 layout needs exactly FL FR SL SR RL RR TL TR"
-        return ssets.HEX612_SET, None
+        if ch >= 8:
+            if not ssets.HEX612_SET.matches_speakers(spks):
+                return None, "the desk_hex_612 layout needs exactly FL FR SL SR RL RR TL TR"
+            return ssets.HEX612_SET, None
+        if ch >= 6:
+            ear_spks = [s for s in spks if str(s.id).strip().upper() in ssets.HEX_SET.column_of]
+            if ssets.HEX_SET.matches_speakers(ear_spks): return ssets.HEX_SET, None
+            return None, "the desk_hex_612 layout needs ear speakers FL FR SL SR RL RR for 6.0 fallback"
+        return None, ("the stream has %d output channel(s), 6 are needed for 6.0 / 6.1.2" % ch)
 
     is_hex_preset = ssets.HEX_SET.matches_preset(preset)
     is_hex_custom = (preset == "custom") and ssets.HEX_SET.matches_speakers(spks)
@@ -88,7 +93,12 @@ def levels_active(scene, channels_out, stream_active=True, speaker_set=None):
 
 
 def hex_levels_active(scene, channels_out, stream_active=True):
-    return levels_active(scene, channels_out, stream_active=stream_active, speaker_set=ssets.HEX_SET)
+    return (levels_active(scene, channels_out, stream_active=stream_active, speaker_set=ssets.HEX_SET)
+            or levels_active(scene, channels_out, stream_active=stream_active, speaker_set=ssets.HEX612_SET))
+
+
+def hex612_levels_active(scene, channels_out, stream_active=True):
+    return levels_active(scene, channels_out, stream_active=stream_active, speaker_set=ssets.HEX612_SET)
 
 
 def quad_levels_active(scene, channels_out, stream_active=True):
@@ -216,9 +226,16 @@ class QuadMixer:
     def build(cls, scene, sig, sample_rate, block_size):
         mb = max(MIN_MAX_BLOCK, int(block_size))
         ps = scene.params.clone()
-        sset = ssets.speaker_set_for_speakers(scene.speakers)
+        want_name = sig[0] if (isinstance(sig, tuple) and sig) else None
+        if want_name == ssets.HEX_SET.name and ssets.HEX612_SET.matches_speakers(scene.speakers):
+            sset = ssets.HEX_SET
+            by_id = {str(s.id).strip().upper(): s for s in scene.speakers}
+            speakers_use = [by_id[sid] for sid in ssets.HEX_SET.speaker_ids]
+        else:
+            sset = ssets.speaker_set_for_speakers(scene.speakers)
+            speakers_use = scene.speakers
         rend = LiveSpeakerRenderer(
-            scene.speakers,
+            speakers_use,
             sample_rate,
             params=ps,
             max_block=mb,
@@ -242,7 +259,12 @@ class QuadMixer:
         key = id(track) * 4 + kind
         hit = self._slots.get(key)
         if hit is not None:
-            return hit[0]
+            slot = hit[0]
+            if self.n_channels >= 8 and kind in (KIND_L, KIND_R):
+                want_h = 0.5 if getattr(track, "send_to_heights", False) else 0.0
+                col_h = 6 if kind == KIND_L else 7
+                if self._gains[col_h, slot] != want_h: self._gains[col_h, slot] = want_h
+            return slot
         return self._allocate(key, track, kind)
 
     def _allocate(self, key, track, kind):
@@ -259,16 +281,14 @@ class QuadMixer:
         self._hi = max(s for s, _ in self._slots.values()) + 1
         self.renderer.reset_source(slot)
         if kind == KIND_L:
-            self._gains[:, slot] = 0.0
-            self._gains[0, slot] = 1.0
-            for c in self._amb_l:
-                self._gains[c, slot] = self._amb
+            self._gains[:, slot] = 0.0; self._gains[0, slot] = 1.0
+            for c in self._amb_l: self._gains[c, slot] = self._amb
+            if self.n_channels >= 8 and getattr(track, "send_to_heights", False): self._gains[6, slot] = 0.5
             self._have[slot] = True
         elif kind == KIND_R:
-            self._gains[:, slot] = 0.0
-            self._gains[1, slot] = 1.0
-            for c in self._amb_r:
-                self._gains[c, slot] = self._amb
+            self._gains[:, slot] = 0.0; self._gains[1, slot] = 1.0
+            for c in self._amb_r: self._gains[c, slot] = self._amb
+            if self.n_channels >= 8 and getattr(track, "send_to_heights", False): self._gains[7, slot] = 0.5
             self._have[slot] = True
         else:
             self._have[slot] = False

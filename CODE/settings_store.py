@@ -42,6 +42,12 @@ DEFAULT_SETTINGS = {
     "out_device": "",
     "calibration": None,  # {"rtt_ms": float, "key": "WASAPI EXCL 48000/64"} or None
     "ui_scale": 1.0,      # GUI scale factor 0.8-2.0 (Ctrl +, Ctrl -, Ctrl 0)
+    "usb_enabled": False,
+    "usb_device": "",
+    "usb_hostapi": "",
+    "dh612_latency_mode": "aligned",
+    "dh612_align_delay_ms": 0.0,
+    "usb_ratio_cache": {},
 }
 
 
@@ -90,7 +96,33 @@ def sanitize(data):
             and isinstance(c.get("rtt_ms"), (int, float)) and not isinstance(c.get("rtt_ms"), bool)
             and 0.0 < c["rtt_ms"] <= MAX_OFFSET_MS):
         out["calibration"] = {"rtt_ms": float(c["rtt_ms"]), "key": c["key"]}
+    if isinstance(d.get("usb_enabled"), bool): out["usb_enabled"] = d["usb_enabled"]
+    for k in ("usb_device", "usb_hostapi"):
+        if isinstance(d.get(k), str): out[k] = d[k]
+    if d.get("dh612_latency_mode") in ("aligned", "live"): out["dh612_latency_mode"] = d["dh612_latency_mode"]
+    ad = d.get("dh612_align_delay_ms")
+    if isinstance(ad, (int, float)) and not isinstance(ad, bool) and 0.0 <= ad <= 150.0: out["dh612_align_delay_ms"] = float(ad)
+    rc = d.get("usb_ratio_cache")
+    if isinstance(rc, dict):
+        out["usb_ratio_cache"] = {rk: float(rv) for rk, rv in rc.items() if isinstance(rk, str) and isinstance(rv, (int, float)) and not isinstance(rv, bool) and 0.995 <= float(rv) <= 1.005}
     return out
+
+
+def find_usb_device_id(devices, hostapis, device_name, hostapi_name="", exclude_id=None):
+    want_name = (device_name or "").strip().lower(); want_api = (hostapi_name or "").strip().lower()
+    if not want_name: return None
+    best = None
+    for idx, dev in enumerate(devices):
+        if exclude_id is not None and idx == exclude_id: continue
+        if int(dev.get("max_output_channels", 0)) < 2: continue
+        dname = str(dev.get("name", "")).strip(); ha_idx = int(dev.get("hostapi", -1))
+        ha_name = str(hostapis[ha_idx].get("name", "")) if 0 <= ha_idx < len(hostapis) else ""
+        if dname.lower() == want_name:
+            if want_api and ha_name.lower() == want_api: return idx
+            if best is None: best = idx
+        elif want_name in dname.lower() and best is None:
+            if not want_api or want_api in ha_name.lower(): best = idx
+    return best
 
 
 def load_settings(path=None):

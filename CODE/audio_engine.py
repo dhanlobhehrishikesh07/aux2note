@@ -22,11 +22,11 @@ from telemetry import Telemetry, short_mode
 import latency_core
 from split_stream import SplitStream
 from debug_log import TestSignal
-from speaker_test import MultiChannelTestSignal, TEST_INFO as SPEAKER_TEST_INFO
+from speaker_test import MultiChannelTestSignal, SingleSpeakerToneSignal, TEST_INFO as SPEAKER_TEST_INFO
 from desk_quad import casio_column_map, ORIENT_BACK
 from output_router import OutputRouter
 from spatial_params import PARAM_BY_KEY
-from dual_output import DualOutputBridge, LR4SubTap
+from dual_output import DualOutputBridge, EarAlignmentDelay, LR4SubTap
 from quad_mixer import (QuadMixer, active_speaker_set, quad_decision, quad_reason,
                         KIND_3D, KIND_L, KIND_R, AMBIENCE_KEY, LEVEL_KEYS)
 from spatial_audio import SpatialPanner, SpatialRoomFX, DelayBankSpatialMixer
@@ -45,9 +45,6 @@ class AudioEngine:
         self._log = log or (lambda *a, **k: None)
 
         self.stream = None
-        if getattr(self, "dual_bridge", None) is not None:
-            self.dual_bridge.stop()
-            self.dual_bridge = None
         self.is_active = False
         self._clock_warned = False
         self.active_config = None
@@ -162,9 +159,16 @@ class AudioEngine:
         self.capture = None
         # v072 (6.1.2): Optional secondary 2ch USB output bridge (AB17X USB Audio -> Altec VS4121)
         self.dual_bridge = None
+        self._usb_cfg = {"enabled": False, "device_name": "", "hostapi": "", "ratio_cache": {}}
+        self.usb_reconnect_needed = False
         self._sub_tap = LR4SubTap(fc_hz=80.0, sample_rate=float(sample_rate), max_block=max(2048, int(block_size)))
+        self._ear_delay = EarAlignmentDelay(sample_rate=float(sample_rate), max_ms=200.0, n_channels=6, max_block=max(2048, int(block_size)))
+        self._height_smooth = ParamSmoother(sample_rate, 10.0); self._height_smooth.reset(1.0)
         self._q612_buf = np.zeros((max(2048, int(block_size)), 8), dtype=np.float32)
         self._usb_buf = np.zeros((max(2048, int(block_size)), 2), dtype=np.float32)
+        self._usb_zero = np.zeros((max(2048, int(block_size)), 2), dtype=np.float32)
+        self._spktest_8ch = np.zeros((max(2048, int(block_size)), 8), dtype=np.float32)
+        self._usb_pushed_this_block = False; self._cb_perf_start = 0.0; self._cb_dac_minus_cur = float("nan"); self._cb_status_flag = 0
 
     # ------------------------------------------------------------------ #
     # Device / stream lifecycle
@@ -288,6 +292,10 @@ class AudioEngine:
         self._xtc_sig = None
         self._lookahead.invalidate()
 
+        self._sub_tap = LR4SubTap(fc_hz=self._sub_tap.fc_hz, sample_rate=float(rate), max_block=max(2048, int(self.block_size)))
+        self._ear_delay = EarAlignmentDelay(sample_rate=float(rate), max_ms=200.0, n_channels=6, max_block=max(2048, int(self.block_size)))
+        self._height_smooth = ParamSmoother(rate, 10.0)
+
     def open_stream(self, in_device, out_device, cfg=None):
         """Open the audio stream, walking the fallback ladder.
         Raises RuntimeError (clear message) if every step fails.
@@ -408,6 +416,18 @@ class AudioEngine:
             if step.output_only:
                 self._log("[AUDIO] Output-only mode (no input device): playback works; "
                           "recording and latency calibration are disabled.", "SYS")
+            if not step.output_only and step.in_device is not None and step.out_device is not None:
+                try:
+                    devs = sd.query_devices()
+                    in_nm = str(devs[step.in_device].get("name", "")).lower(); out_nm = str(devs[step.out_device].get("name", "")).lower()
+                    in_tok = "realtek" if "realtek" in in_nm else in_nm.split("(")[-1].split(")")[0]
+                    out_tok = "realtek" if "realtek" in out_nm else out_nm.split("(")[-1].split(")")[0]
+                    if in_tok and out_tok and in_tok != out_tok and self._usb_cfg.get("enabled"):
+                        self._log(f"[6.1.2] Warning (C19): input '{devs[step.in_device]['name']}' differs from primary output '{devs[step.out_device]['name']}'; a third audio clock has no input drift correction.", "WARN")
+                except Exception: pass
+            if step.channels_out >= 6 and self._usb_cfg.get("enabled") and self._usb_cfg.get("device_name"):
+                self._open_configured_usb(step)
+            self._ear_delay.reset()
             self._quad_state = None
             self.quad_sync(log_reason=step.channels_out >= cfg.channels_out)
             if not step.exclusive:
@@ -429,6 +449,12 @@ class AudioEngine:
         raise RuntimeError(f"No audio mode could be opened. Last error: {last_error}. {hint}")
 
     def close_stream(self):
+        self._save_locked_usb_ratio()
+        if getattr(self, "dual_bridge", None) is not None:
+            try: self.dual_bridge.stop()
+            except Exception: pass
+            self.dual_bridge = None; self.telemetry.record_usb_stats(None)
+            self._log("[6.1.2] Secondary USB output stopped.", "SYS")
         if self.stream is not None:
             try:
                 self.stream.stop()
@@ -587,19 +613,18 @@ class AudioEngine:
         if casio_orientation is not None:
             casio_column_map(casio_orientation)          # raises ValueError for a bad value
             self.set_casio_orientation(casio_orientation)
-        from speaker_sets import HEX_SET, QUAD_SET
-        n_out = getattr(self.active_config, "channels_out", 2) if self.is_active else 2
+        from speaker_sets import HEX612_SET, HEX_SET, QUAD_SET
+        n_out = self._stream_channels_out() if self.is_active else 2
         if "speaker_set" not in options and "n_channels" not in options:
-            if n_out >= 6:
-                options["speaker_set"] = HEX_SET
+            if n_out >= 8: options["speaker_set"] = HEX612_SET
+            elif n_out >= 6: options["speaker_set"] = HEX_SET
         sig = MultiChannelTestSignal(test_id, self.sample_rate, level_dbfs=level_dbfs, **options)
-        self._test = None                      # one test signal at a time
-        self.test_signal_name = None
-        self.speaker_test_name = f"{test_id} {sig.title} @ {sig.effective_level_dbfs:.1f} dBFS"
-        self._speaker_test = sig
+        self._test = None; self.test_signal_name = None
+        self.speaker_test_name = f"{test_id} {sig.title} @ {sig.effective_level_dbfs:.1f} dBFS"; self._speaker_test = sig
         sset = sig.speaker_set
-        if sset.n_channels == 6:
-            cmap = self.router.column_map(self._hex_column_map(), n_channels=6)
+        if sset.n_channels >= 6:
+            c6 = self.router.column_map(self._hex_column_map(), n_channels=6)
+            cmap = c6 + (6, 7) if sset.n_channels == 8 else c6
         else:
             cmap = self.router.column_map(self._casio_orientation(), n_channels=4)
         col_of = sset.column_of
@@ -611,10 +636,13 @@ class AudioEngine:
         return sig
 
     def set_speaker_test_orientation(self, orientation):
-        """Change the Casio orientation (the project setting); applies from the next block,
-        also while a speaker test plays."""
-        casio_column_map(orientation)                    # raises ValueError for a bad value
-        self.set_casio_orientation(orientation)
+        casio_column_map(orientation); self.set_casio_orientation(orientation)
+
+    def start_single_speaker_test(self, code, freq_hz=None, duration_s=None, amp=None):
+        sig = SingleSpeakerToneSignal(code, sample_rate=self.sample_rate, freq_hz=freq_hz, duration_s=duration_s, amp=amp)
+        self._test = None; self.test_signal_name = None; self.speaker_test_name = f"{sig.code} tone"; self._speaker_test = sig
+        self._log(f"[SPKTEST] Playing single-speaker tone: {sig.code}", "SYS")
+        return sig
 
     # ---- Phase 10 (T020): raw capture tap (UI thread only) ------------- #
     def start_capture(self, max_seconds=120, capture_output=False,
@@ -775,7 +803,7 @@ class AudioEngine:
         the timeline."""
         with self.lock:
             self.is_playing = True
-            lat = max(0, int(self.record_latency_samples))
+            lat = max(0, int(self.record_latency_samples)) + self.active_ear_delay_samples()
             pos = self.playhead
             started = False
             for t in self._tracks_view:
@@ -800,6 +828,17 @@ class AudioEngine:
             if t.recording:
                 t.ensure_capacity()
         if self.is_active:
+            bridge = getattr(self, "dual_bridge", None)
+            if bridge is not None:
+                if bridge.is_stalled(timeout_s=1.5):
+                    self._log("[6.1.2] USB dongle lost or unplugged; falling back to 6.0 hex (ear speakers uninterrupted).", "WARN")
+                    try: bridge.stop()
+                    except Exception: pass
+                    self.dual_bridge = None; self.usb_reconnect_needed = True
+                    self.telemetry.record_usb_stats({"state": "LOST", "lost": True})
+                else:
+                    st = bridge.stats(); self.telemetry.record_usb_stats(st)
+                    if st.get("state") == "LOCKED": self._save_locked_usb_ratio()
             self.quad_sync()
             if not self._clock_warned:
                 cd = self.telemetry.clock_drift_info(self.sample_rate)
@@ -826,21 +865,36 @@ class AudioEngine:
             self._in_buf = np.zeros(frames, dtype=np.float32)
             self._scratch_frames = frames
 
+    def _push_usb_block(self, stereo_2ch, frames):
+        bridge = getattr(self, "dual_bridge", None)
+        if bridge is not None and bridge.is_active and frames > 0:
+            bridge.push(stereo_2ch, frames=frames, perf_t=self._cb_perf_start,
+                        dac_minus_cur=self._cb_dac_minus_cur, status_flag=self._cb_status_flag)
+            self._usb_pushed_this_block = True
+
+    def _push_usb_silence(self, frames):
+        bridge = getattr(self, "dual_bridge", None)
+        if bridge is not None and bridge.is_active and frames > 0 and not self._usb_pushed_this_block:
+            if self._usb_zero.shape[0] < frames: self._usb_zero = np.zeros((frames, 2), dtype=np.float32)
+            self._push_usb_block(self._usb_zero[:frames], frames)
+
     def _callback(self, indata, outdata, frames, time_info, status):
-        """Thin wrapper (T020): runs the real body, then hands the untouched
-        input and the block timing to the capture tap when one is active. The
-        body never modifies `indata`, so the tap sees the raw sound card data."""
         t_start = time.perf_counter()
+        self._cb_perf_start = t_start; self._cb_status_flag = 1 if status else 0; self._usb_pushed_this_block = False
+        dmc = float("nan")
+        if time_info is not None:
+            try:
+                dac_t = float(time_info.outputBufferDacTime); cur_t = float(time_info.currentTime)
+                if dac_t > 0.0 and cur_t > 0.0: dmc = dac_t - cur_t
+            except Exception: pass
+        self._cb_dac_minus_cur = dmc
         self._callback_body(indata, outdata, frames, time_info, status)
+        self._push_usb_silence(frames)
         n_cols = outdata.shape[1]
-        if n_cols >= 6:              # 6-channel stream: logical FL FR SL SR RL RR -> physical columns
-            self.router.route(outdata, frames, self._hex_column_map(), n_channels=6, clear_unused=True)
-        elif n_cols > 3:             # 4-channel stream: logical FL FR RL RR -> physical columns
-            self.router.route(outdata, frames, self._casio_orientation(), n_channels=4)
+        if n_cols >= 6: self.router.route(outdata, frames, self._hex_column_map(), n_channels=6, clear_unused=True)
+        elif n_cols > 3: self.router.route(outdata, frames, self._casio_orientation(), n_channels=4)
         cap = self.capture
-        if cap is not None:
-            cap.feed(indata, outdata, frames, time_info, status,
-                     t_start, time.perf_counter())
+        if cap is not None: cap.feed(indata, outdata, frames, time_info, status, t_start, time.perf_counter())
 
     def _callback_body(self, indata, outdata, frames, time_info, status):
         t_start = time.perf_counter()
@@ -859,8 +913,16 @@ class AudioEngine:
                                   self.sample_rate, status)
             return
         st = self._speaker_test
-        if st is not None:           # Desk Quad speaker test: its own columns, no mix
-            pk = st.process(outdata, frames)
+        if st is not None:
+            if getattr(st, "n_channels", 4) == 8:
+                if self._spktest_8ch.shape[0] < frames: self._spktest_8ch = np.zeros((frames, 8), dtype=np.float32)
+                buf8 = self._spktest_8ch[:frames]; pk = st.process(buf8, frames)
+                n_real = min(6, outdata.shape[1]); np.copyto(outdata[:frames, :n_real], buf8[:, :n_real])
+                if outdata.shape[1] > n_real: outdata[:frames, n_real:] = 0.0
+                if self._usb_buf.shape[0] < frames: self._usb_buf = np.zeros((frames, 2), dtype=np.float32)
+                np.copyto(self._usb_buf[:frames, :2], buf8[:, 6:8]); self._push_usb_block(self._usb_buf[:frames, :2], frames)
+            else:
+                pk = st.process(outdata, frames)
             self.peak_l = self.peak_r = pk
             self.input_peak = float(np.max(np.abs(indata[:, 0]))) if indata.shape[1] > 0 and frames else 0.0
             if st.finished:          # faded out after set_speaker_test(None)
@@ -933,9 +995,12 @@ class AudioEngine:
             existing_mono = None
         elif quad is None:
             existing_mono = (mix_l + mix_r) * 0.5
-        else:                                   # quad: mix_l / mix_r are empty here
+        else:
             qo = quad.out[:frames]
-            existing_mono = (qo[:, 0] + qo[:, 1] + qo[:, 2] + qo[:, 3]) * 0.5
+            if quad.n_channels == 4:
+                existing_mono = (qo[:, 0] + qo[:, 1] + qo[:, 2] + qo[:, 3]) * 0.5
+            else:
+                existing_mono = np.sum(qo[:, :quad.n_channels], axis=1, dtype=np.float32) * np.float32(1.0 / math.sqrt(float(quad.n_channels)))
 
         for t in armed_recording:
             capture = input_signal
@@ -1016,19 +1081,76 @@ class AudioEngine:
     # ------------------------------------------------------------------ #
     # Desk Quad Phase D2a: live 4-speaker mode
     # ------------------------------------------------------------------ #
-    def set_secondary_output(self, device_id):
-        """Attach or detach the secondary 2ch USB dongle (AB17X USB Audio -> Altec VS4121)."""
+    def _usb_pair_key(self):
+        cfg = self.active_config; b = getattr(self, "dual_bridge", None)
+        if b is None: return None
+        out_name = ""
+        if cfg is not None and cfg.out_device is not None:
+            try: out_name = str(sd.query_devices()[cfg.out_device].get("name", ""))
+            except Exception: out_name = str(cfg.out_device)
+        return f"{out_name}||{b.device_name or b.device_id}"
+
+    def _save_locked_usb_ratio(self):
+        b = getattr(self, "dual_bridge", None)
+        if b is None or not b.is_active: return
+        st = b.stats()
+        if st.get("state") == "LOCKED":
+            key = self._usb_pair_key(); ratio = float(st.get("ratio", 1.0))
+            if key and 0.995 <= ratio <= 1.005: self._usb_cfg.setdefault("ratio_cache", {})[key] = ratio
+
+    def configure_secondary_output(self, enabled=False, device_name="", hostapi="", ratio_cache=None):
+        self._usb_cfg["enabled"] = bool(enabled); self._usb_cfg["device_name"] = str(device_name or ""); self._usb_cfg["hostapi"] = str(hostapi or "")
+        if isinstance(ratio_cache, dict): self._usb_cfg["ratio_cache"] = dict(ratio_cache)
+
+    def _open_configured_usb(self, step):
+        from settings_store import find_usb_device_id
+        try: devs = sd.query_devices(); apis = sd.query_hostapis()
+        except Exception as e: self._log(f"[6.1.2] Could not query devices for USB dongle: {e}", "WARN"); return False
+        want_api = self._usb_cfg.get("hostapi") or getattr(step, "api", "")
+        uid = find_usb_device_id(devs, apis, self._usb_cfg.get("device_name", ""), want_api, exclude_id=step.out_device)
+        if uid is None:
+            self._log(f"[6.1.2] Configured USB dongle '{self._usb_cfg.get('device_name', '')}' not found; running 6.0 hex.", "WARN")
+            self.usb_reconnect_needed = True; return False
+        try:
+            return self.set_secondary_output(uid, device_name=str(devs[uid].get("name", "")), hostapi_name=want_api, exclusive=bool(getattr(step, "exclusive", False)))
+        except Exception as e:
+            self._log(f"[6.1.2] USB dongle open failed ({e}); running 6.0 hex.", "WARN"); self.usb_reconnect_needed = True; return False
+
+    def reconnect_secondary_output(self):
+        if not self.is_active or self.active_config is None or self.active_config.channels_out < 6: return False
+        ok = self._open_configured_usb(self.active_config)
+        if ok: self.usb_reconnect_needed = False; self.quad_sync()
+        return ok
+
+    def set_secondary_output(self, device_id, device_name="", hostapi_name="", latency="low", exclusive=False):
+        self._save_locked_usb_ratio()
         if getattr(self, "dual_bridge", None) is not None:
-            self.dual_bridge.stop()
-            self.dual_bridge = None
+            self.dual_bridge.stop(); self.dual_bridge = None; self.telemetry.record_usb_stats(None)
         if device_id is None:
-            self._log("[6.1.2] Secondary USB output detached (running 6.0 / stereo).", "SYS")
-            return False
-        bridge = DualOutputBridge(int(device_id), sample_rate=self.sample_rate, block_size=self.block_size)
-        bridge.start(sd)
-        self.dual_bridge = bridge
-        self._log(f"[6.1.2] Secondary USB output active: device ID {device_id} @ {self.sample_rate} Hz (PI Lagrange-3 drift sync ON).", "SUCCESS")
+            self.usb_reconnect_needed = False; self._log("[6.1.2] Secondary USB output detached (running 6.0 / stereo).", "SYS"); return False
+        init_ratio = 1.0
+        if not device_name:
+            try: device_name = str(sd.query_devices()[int(device_id)].get("name", ""))
+            except Exception: device_name = ""
+        cache = self._usb_cfg.get("ratio_cache", {})
+        if cache and device_name:
+            for k, v in cache.items():
+                if k.endswith("||" + device_name) and 0.995 <= float(v) <= 1.005: init_ratio = float(v); break
+        bridge = DualOutputBridge(int(device_id), sample_rate=self.sample_rate, block_size=self.block_size, latency=latency,
+                                  exclusive=bool(exclusive), device_name=device_name, hostapi_name=hostapi_name, initial_ratio=init_ratio)
+        bridge.start(sd); self.dual_bridge = bridge; self.usb_reconnect_needed = False; self._height_smooth.reset(0.0)
+        self._log(f"[6.1.2] Secondary USB output active: [{device_id}] {device_name or 'USB'} @ {bridge.actual_samplerate:.0f} Hz, latency={bridge.actual_latency_ms:.1f} ms (DLL+PI drift sync ON, init_ratio={init_ratio:.6f}).", "SUCCESS")
         return True
+
+    def active_ear_delay_samples(self):
+        if self._stream_channels_out() < 8: return 0
+        ps = getattr(self.spatial_scene, "params", None)
+        if ps is None or str(ps["dh612_latency_mode"]) != "aligned": return 0
+        d_ms = float(ps["dh612_align_delay_ms"])
+        return int(round(d_ms * float(self.sample_rate) / 1000.0)) if d_ms > 0.0 else 0
+
+    @property
+    def heard_playhead(self): return max(0, int(self.playhead) - self.active_ear_delay_samples())
 
     def dual_stats(self):
         b = getattr(self, "dual_bridge", None)
@@ -1135,68 +1257,64 @@ class AudioEngine:
         return q
 
     def _quad_output(self, quad, outdata, frames, mix_l, mix_r, mg):
-        """N-speaker output stage (4 quad / 6 hex): monitors onto FL and FR, smoothed group
-        level gains, N independent master FX chains, master gain, ONE linked limiter, peaks,
-        then unused columns cleared. No allocation in steady state."""
-        n_ch = quad.n_channels
-        q = quad.out[:frames]
-        q[:, 0] += mix_l
-        q[:, 1] += mix_r
-        ps = self.spatial_scene.params
-        quad.set_levels_from_params(ps)
-        quad.apply_levels(q, frames)
+        n_ch = quad.n_channels; q = quad.out[:frames]; ps = self.spatial_scene.params
+        is_612 = (n_ch == 8); lat_mode = str(ps["dh612_latency_mode"]) if is_612 else "live"
+        aligned_mode = is_612 and (lat_mode == "aligned")
+        if not aligned_mode: q[:, 0] += mix_l; q[:, 1] += mix_r
+        quad.set_levels_from_params(ps); quad.apply_levels(q, frames)
         fx = self._quad_fx
         if fx is not None and len(fx) == n_ch:
             buf = quad.fxbuf
             for ch in range(n_ch):
                 chain = fx[ch]
                 if not chain.is_bypassed():
-                    b = buf[ch, :frames]
-                    np.copyto(b, q[:, ch])
-                    q[:, ch] = chain.process(b)
+                    b = buf[ch, :frames]; np.copyto(b, q[:, ch]); q[:, ch] = chain.process(b)
             self._quad_fx_flush += 1
             if self._quad_fx_flush >= 16:
                 self._quad_fx_flush = 0
-                for chain in fx:
-                    chain.flush_denormals()
+                for chain in fx: chain.flush_denormals()
         if _scalar_float(mg):
-            if mg != 1.0:
-                np.multiply(q, mg, out=q)
+            if mg != 1.0: np.multiply(q, mg, out=q)
         else:
             np.multiply(q, mg[:frames, None], out=q)
-        # v072 (6.1.2): LR4 bass-sum tap from ear-level 6ch (FL..RR) sent ONLY to Altec VS4121 USB dongle!
-        bridge = getattr(self, "dual_bridge", None)
-        has_usb = (n_ch == 8 and bridge is not None and bridge.is_active)
-        if has_usb and frames:
+        bridge = getattr(self, "dual_bridge", None); has_usb = (is_612 and bridge is not None and bridge.is_active)
+        if is_612 and frames:
             sub_db = float(ps["dh_sub_tap_db"])
             if sub_db > -60.0:
-                self._sub_tap.set_cutoff(float(ps["dh_sub_xover_hz"]))
+                self._sub_tap.set_cutoff(float(ps["dh_sub_xover_hz"])); self._sub_tap.set_sum_mode(str(ps["dh_sub_sum_mode"])); self._sub_tap.set_polarity(str(ps["dh_sub_polarity"]))
                 sub = self._sub_tap.process_ear_level(q, frames)
-                sg = float(10.0 ** (sub_db / 20.0))
-                q[:, 6] += (sub * sg).astype(np.float32)
-                q[:, 7] += (sub * sg).astype(np.float32)
-        lim = quad.limiter
-        lim.apply(q)
-        if n_ch == 8:
-            # First 6 channels -> Realtek 5.1 rear jacks (unfiltered full-range)
-            n_real = min(6, outdata.shape[1])
-            np.copyto(outdata[:frames, :n_real], q[:, :n_real])
-            if outdata.shape[1] > 6:
-                np.copyto(outdata[:frames, 6:min(8, outdata.shape[1])], q[:, 6:min(8, outdata.shape[1])])
-            # Channels 6..7 (TL, TR + .1 Sub) -> AB17X USB Audio dongle
+                sub_f32 = (sub * np.float32(10.0 ** (sub_db / 20.0))).astype(np.float32)
+                q[:, 6] += sub_f32; q[:, 7] += sub_f32
+            usb_trim = float(ps["dh_usb_trim_db"])
+            if usb_trim != 0.0:
+                ug = np.float32(10.0 ** (usb_trim / 20.0)); q[:, 6] *= ug; q[:, 7] *= ug
+            live_mute_heights = (lat_mode == "live" and str(ps["dh612_live_heights"]) == "mute")
+            hg = self._height_smooth.step(0.0 if live_mute_heights else 1.0, frames)
+            if _scalar_float(hg):
+                if hg == 0.0: q[:, 6] = 0.0; q[:, 7] = 0.0
+                elif hg != 1.0: q[:, 6] *= np.float32(hg); q[:, 7] *= np.float32(hg)
+            else:
+                q[:, 6] *= hg; q[:, 7] *= hg
+            self._ear_delay.set_delay_ms(float(ps["dh612_align_delay_ms"]) if aligned_mode else 0.0)
+            self._ear_delay.process_inplace(q, frames)
+            if aligned_mode:
+                fg = np.float32(10.0 ** (float(quad.front_db) / 20.0))
+                if _scalar_float(mg):
+                    mon_g = np.float32(float(mg) * float(fg)); q[:, 0] += mix_l * mon_g; q[:, 1] += mix_r * mon_g
+                else:
+                    mon_g = mg[:frames] * fg; q[:, 0] += mix_l * mon_g; q[:, 1] += mix_r * mon_g
+        lim = quad.limiter; lim.apply(q)
+        if is_612:
+            n_real = min(6, outdata.shape[1]); np.copyto(outdata[:frames, :n_real], q[:, :n_real])
+            if outdata.shape[1] > 6: np.copyto(outdata[:frames, 6:min(8, outdata.shape[1])], q[:, 6:min(8, outdata.shape[1])])
             if has_usb and frames:
-                if self._usb_buf.shape[0] < frames:
-                    self._usb_buf = np.zeros((frames, 2), dtype=np.float32)
-                np.copyto(self._usb_buf[:frames, :2], q[:, 6:8])
-                bridge.push(self._usb_buf[:frames, :2], frames=frames)
+                if self._usb_buf.shape[0] < frames: self._usb_buf = np.zeros((frames, 2), dtype=np.float32)
+                np.copyto(self._usb_buf[:frames, :2], q[:, 6:8]); self._push_usb_block(self._usb_buf[:frames, :2], frames)
         else:
             np.copyto(outdata[:frames, :n_ch], q)
-            if outdata.shape[1] > n_ch:
-                outdata[:, n_ch:] = 0.0
+            if outdata.shape[1] > n_ch: outdata[:, n_ch:] = 0.0
         if frames:
-            pk = lim.column_peaks(q)
-            self.peak_l = float(np.max(pk[0::2]))
-            self.peak_r = float(np.max(pk[1::2]))
+            pk = lim.column_peaks(q); self.peak_l = float(np.max(pk[0::2])); self.peak_r = float(np.max(pk[1::2])); self.channel_peaks = pk.copy()
         else:
             self.peak_l = self.peak_r = 0.0
 

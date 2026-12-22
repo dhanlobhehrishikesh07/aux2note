@@ -583,11 +583,11 @@ class Tab(BaseTab):
         # ---- Hex levels: Front, Side, Rear, Common (Desk Hex Phase H8) ---- #
         ttk.Separator(insp, orient="horizontal").grid(row=r, column=0, columnspan=2, sticky="ew", padx=6, pady=6)
         r += 1
-        tk.Label(insp, text="HEX LEVELS (DESK HEX)", bg=p["bg"], fg=p["accent"],
+        tk.Label(insp, text="HEX / 6.1.2 LEVELS", bg=p["bg"], fg=p["accent"],
                  font=theme.font("UI_BOLD")).grid(row=r, column=0, columnspan=2, sticky="w", padx=6, pady=(2, 2))
         r += 1
         self.hex_level_vars = {}
-        for key, name in ssets.HEX_LEVEL_SLIDERS:
+        for key, name in ssets.HEX612_LEVEL_SLIDERS:
             spec = sp_reg.PARAM_BY_KEY[key]
             name_cell = tk.Frame(insp, bg=p["bg"])
             name_cell.grid(row=r, column=0, sticky="w", padx=6, pady=2)
@@ -1337,7 +1337,7 @@ class Tab(BaseTab):
                 self.scene.layout_preset, params=self.scene.params, listener_pos=self.scene.listener.position
             )
             sl.apply_auto_alignment(self.scene.speakers, self.scene.listener, self.scene.params, aim_to_listener=True)
-        if key in ("dh_radius_m", "dh_height_elev_deg") and str(self.scene.layout_preset) in ("desk_hex", "desk_hex_612"):
+        if key in ("dh_radius_m", "dh_height_elev_deg", "dh_height_az_deg") and str(self.scene.layout_preset) in ("desk_hex", "desk_hex_612"):
             self.scene.speakers = sl.make_preset_layout(
                 self.scene.layout_preset, params=self.scene.params, listener_pos=self.scene.listener.position
             )
@@ -1384,18 +1384,16 @@ class Tab(BaseTab):
         self._mirror_levels_to_mixer()
 
     def _update_hex_level_label(self):
-        self.hex_level_lbl.config(text=ssets.hex_levels_readout(self.scene.params))
-        e = self.engine
-        on = quad_mixer.hex_levels_active(
-            self.scene,
-            e._stream_channels_out() if hasattr(e, "_stream_channels_out") else 2,
-            bool(getattr(e, "is_active", False)),
-        )
+        e = self.engine; ch = e._stream_channels_out() if hasattr(e, "_stream_channels_out") else 2; act = bool(getattr(e, "is_active", False))
+        on612 = quad_mixer.hex612_levels_active(self.scene, ch, act); on6 = quad_mixer.hex_levels_active(self.scene, ch, act)
+        if ch >= 8 or str(getattr(self.scene, "layout_preset", "")) == "desk_hex_612":
+            self.hex_level_lbl.config(text=ssets.hex612_levels_readout(self.scene.params))
+        else:
+            self.hex_level_lbl.config(text=ssets.hex_levels_readout(self.scene.params))
         p = theme.PALETTE
         self.hex_level_status_lbl.config(
-            text="active: all six speakers" if on else
-            "stored only (needs Desk Hex on a running 6-channel stream)",
-            fg=p["accent"] if on else p["muted"],
+            text=("active: 6.1.2 (8 speakers + sub)" if on612 else ("active: 6.0 hex (6 ear speakers)" if on6 else "stored only (needs Desk Hex / 6.1.2 on a running 6/8-channel stream)")),
+            fg=p["accent"] if (on612 or on6) else p["muted"],
         )
 
     def _reset_hex_level(self, key):
@@ -1404,7 +1402,7 @@ class Tab(BaseTab):
         self._mirror_levels_to_mixer()
 
     def _reset_hex_levels(self):
-        for key in ssets.HEX_LEVEL_KEYS:
+        for key in ssets.HEX612_LEVEL_KEYS + ("dh_sub_tap_db",):
             self.scene.params.set(key, sp_reg.PARAM_BY_KEY[key].default, strict=False)
         self.refresh_all(run_diagnostics=False)
         self._mirror_levels_to_mixer()

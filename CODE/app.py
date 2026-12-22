@@ -1161,12 +1161,24 @@ class LiveLooperApp:
             self.export_in_progress = False
 
     # ------------------------------------------------------------------ #
+    def save_usb_612_settings(self, enabled=None, device_name=None, hostapi=None, latency_mode=None, align_delay_ms=None):
+        cur = settings_store.load_settings()
+        if hasattr(self, "audio_panel"): cur.update(self.audio_panel.get_settings())
+        if enabled is not None: cur["usb_enabled"] = bool(enabled)
+        if device_name is not None: cur["usb_device"] = str(device_name)
+        if hostapi is not None: cur["usb_hostapi"] = str(hostapi)
+        if latency_mode in ("aligned", "live"): cur["dh612_latency_mode"] = latency_mode
+        if align_delay_ms is not None: cur["dh612_align_delay_ms"] = float(align_delay_ms)
+        rc = getattr(self.engine, "_usb_cfg", {}).get("ratio_cache")
+        if isinstance(rc, dict) and rc: cur["usb_ratio_cache"] = dict(rc)
+        settings_store.save_settings(cur)
+
     def on_close(self):
         self.cancel_timers()
         if getattr(self, "_prewarmer", None) is not None:
             self._prewarmer.stop()
         theme.remove_scale_listener(self._on_ui_scale)
-        self._save_settings(self.audio_panel.get_settings())
         self.engine.close_stream()
+        self.save_usb_612_settings()
         self.dlog.close()
         self.root.destroy()

@@ -44,8 +44,11 @@ class Hex612LayoutTests(unittest.TestCase):
         sc.layout_preset = "desk_hex_612"
         sc.speakers = sl.make_preset_layout("desk_hex_612", params=sc.params)
         s6, r6 = active_speaker_set(sc, 6)
-        self.assertIsNone(s6)
-        self.assertIsNotNone(r6)
+        self.assertIs(s6, ssets.HEX_SET)
+        self.assertIsNone(r6)
+        s4, r4 = active_speaker_set(sc, 4)
+        self.assertIsNone(s4)
+        self.assertIsNotNone(r4)
         s8, r8 = active_speaker_set(sc, 8)
         self.assertIs(s8, ssets.HEX612_SET)
         self.assertIsNone(r8)

@@ -1,5 +1,13 @@
 # Changelog
 
+## v080 Full 6.1.2 Integration (PLAN_612 P00a..P14 + basic 8-ch calibration)
+- **Full 6.1.2 end-to-end integration (22 Dec 2026):**
+  - **Probe & Calibration (P00a, P08b):** Added `tools/probe_612.py`, `run_probe_612.bat`, `docs/PLAN_612/MEASUREMENTS_612.md`, and 8-speaker matched-filter phone delay calibration (`build_delay_train_612`, `analyze_hex612_delays`) in `tools/speaker_probe.py`.
+  - **Two-clock Drift Sync & Lock-Free Ring (P03a, P03b, C6, C7, C20):** Added `drift_sync.py` (`ClockDLL` anchored to `perf_counter` + critically damped presentation-time PI loop with `ACQUIRE/LOCKED/HOLD/LOST` states and slew limit); rewrote `DriftCompensatedRing` in `dual_output.py` as strict SPSC lock-free with preallocated Lagrange-3 scratch arrays; replaced per-sample Python biquads in `LR4SubTap` with C-speed `scipy.signal.sosfilt` + power-sum (`1/sqrt(6)`) and polarity options.
+  - **Engine Lifecycle, Safety, Alignment & Modes (P01, P02a/b, P04a/b, P05a/b, P07, P08a, C1, C3-C5, C8, C11, C16-C19):** Fixed `close_stream()` USB shutdown (C3), `desk_hex_612` 6.0 hex fallback when dongle absent/lost (C4), unplug watchdog + Reconnect (P02b), USB persisted by name + Host API + cached ratio (C10), explicit low-latency open & sample-rate check (C17), 3rd-clock input warning (C19), USB fed on every callback path (C5), `02_DESIGN.md` output stage order with `EarAlignmentDelay` `D` (`aligned` vs `live` mode, C1/C18), overdub record offset `+D` (P05b), full-channel outline loopback (C16), and 8-speaker + SUB 60 Hz identification tones played through the running engine with no second stream (C8/C11).
+  - **Symmetric 3D Height Panning (P06, C2):** Added virtual zenith + coplanar upper-facet center triangulation in `VBAPPanner` (strictly for 1-2 height-speaker domes; stereo/quad/hex/5.1/7.1.4 unchanged) plus `dh_height_az_deg` setting in `spatial_params.py` / `speaker_sets.py`.
+  - **Export, Projects, Bridge & UI (P09a-P14, C9, C12-C14):** Added `render_hex612_bed` + `bed_612` 8-ch WAV export (C13), `Track.send_to_heights` & machine-param stripping on project save (P11b/P13b), deduplicated `hex_612_bridge.py` onto `dual_output.py` with `ears_only` + `align_delay_ms` + feedback guard (C14/P14), added `--hex612` to `tools/profile_callback.py` (P09a), preserved user `dh_column_map` on Attach (C12), and updated `tab_audio.py`, `tab_mixer.py`, `tab_layout.py`, `telemetry.py`, and `app.py` (C9/P10-P12).
+
 - 6.0 wiring default: dh_column_map is now 2,3,0,1,4,5 (front = pink, side = green, rear = blue) in the app, speaker_test_cli --hex and hex_test.py. Not heard on real hardware.
 
 ## v071 Speed/drift fixes (import, resampling, rate sync & clock monitor)

@@ -823,6 +823,48 @@ PARAM_REGISTRY = (
         description="Elevation angle of the Altec Lansing VS4121 overhead satellites (TL/TR) above the ear-level plane in desk_hex_612.",
         math_note="TL/TR placed at (+/-90 deg azimuth, +dh_height_elev_deg elevation, dh_radius_m distance).",
     ),
+    ParamSpec(
+        key="dh_height_az_deg", group="Desk Hex", label="Height Speaker Azimuth (±)", unit="deg",
+        kind="float", default=90.0, min=15.0, max=150.0,
+        description="Left/right azimuth angle of the overhead height pair (TL at -az, TR at +az; 90 deg = sides, 30-45 deg = front-high).",
+        math_note="TL placed at (-dh_height_az_deg, +dh_height_elev_deg), TR at (+dh_height_az_deg, +dh_height_elev_deg).",
+    ),
+    ParamSpec(
+        key="dh612_latency_mode", group="Desk Hex", label="6.1.2 Latency Mode", unit="",
+        kind="choice", default="aligned", choices=("aligned", "live"),
+        description="aligned delays ear speakers (0..5) by D so ears, heights, and sub arrive together; live sets D=0 for lowest recording latency.",
+        math_note="aligned: delay_ear = dh612_align_delay_ms; live: delay_ear = 0 ms.",
+    ),
+    ParamSpec(
+        key="dh612_live_heights", group="Desk Hex", label="6.1.2 Live Mode Heights/Sub", unit="",
+        kind="choice", default="mute", choices=("mute", "play"),
+        description="In live mode (D=0), mute heights/sub (default, avoids late arrival) or leave them playing.",
+        math_note="Applied only when dh612_latency_mode == 'live'; mute scales USB feed (ch 6,7) by 0.",
+    ),
+    ParamSpec(
+        key="dh612_align_delay_ms", group="Desk Hex", label="6.1.2 Ear Alignment Delay (D)", unit="ms",
+        kind="float", default=0.0, min=0.0, max=150.0,
+        description="Extra delay D applied to the 6 Realtek ear speakers in aligned mode to match the USB dongle + ring buffer latency.",
+        math_note="delay_samples = round(dh612_align_delay_ms * sr / 1000); applied to ch 0..5 after sub tap and before live monitor.",
+    ),
+    ParamSpec(
+        key="dh_sub_sum_mode", group="Desk Hex", label="Subwoofer Tap Sum Law", unit="",
+        kind="choice", default="power", choices=("power", "mean"),
+        description="power sums 6 ear channels by 1/sqrt(6) so single-speaker bass is full; mean divides by 6 (legacy v072).",
+        math_note="power: sub_in = sum(FL..RR)/sqrt(6); mean: sub_in = sum(FL..RR)/6.",
+    ),
+    ParamSpec(
+        key="dh_sub_polarity", group="Desk Hex", label="Subwoofer Tap Polarity", unit="",
+        kind="choice", default="normal", choices=("normal", "invert"),
+        description="Polarity of the LR4 sub tap fed to the Altec floor subwoofer (invert if phase cancels with ear speakers at crossover).",
+        math_note="Multiplies sub tap by +1 (normal) or -1 (invert).",
+    ),
+    ParamSpec(
+        key="dh_usb_trim_db", group="Desk Hex", label="USB Dongle Path Trim", unit="dB",
+        kind="float", default=0.0, min=-24.0, max=6.0,
+        description="Overall gain trim applied to the USB dongle stereo output (TL/TR + Sub) to match Altec amplifier gain to Realtek.",
+        math_note="usb_out *= 10^(dh_usb_trim_db / 20) prior to the linked 8-channel limiter.",
+    ),
     # ---- Speaker Test (Desk Quad Phase B, plan section 8) ---- #
     ParamSpec(
         key="spk_test_level_dbfs", group="Speaker Test", label="Test Level (RMS)", unit="dBFS",

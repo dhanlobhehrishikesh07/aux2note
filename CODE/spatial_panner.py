@@ -174,9 +174,15 @@ class VBAPPanner:
             virt_indices.append(len(verts))
             verts.append(np.array([0.0, 0.0, -1.0], dtype=np.float64))
 
-        if float(np.max(U[:, 2])) < 0.05:
+        hi_idx = [i for i in range(m) if float(U[i, 2]) > 0.05]
+        need_sparse_height_sym = (1 <= len(hi_idx) <= 2 and float(np.max(U[:, 2])) < 0.92)
+        v_nadir_idx = virt_indices[0] if self.has_imaginary_nadir else -1
+        v_zenith_idx = -1
+
+        if float(np.max(U[:, 2])) < 0.05 or need_sparse_height_sym:
             self.has_imaginary_zenith = True
-            virt_indices.append(len(verts))
+            v_zenith_idx = len(verts)
+            virt_indices.append(v_zenith_idx)
             verts.append(np.array([0.0, 0.0, +1.0], dtype=np.float64))
 
         V = np.asarray(verts, dtype=np.float64)
@@ -187,18 +193,47 @@ class VBAPPanner:
             return
 
         for v_idx in virt_indices:
-            neighbors = set()
-            for simp in hull.simplices:
-                if v_idx in simp:
-                    for u in simp:
-                        if int(u) < m:
-                            neighbors.add(int(u))
-            nb = sorted(neighbors) if neighbors else list(range(m))
+            if need_sparse_height_sym and v_idx == v_zenith_idx:
+                nb = hi_idx
+            else:
+                neighbors = set()
+                for simp in hull.simplices:
+                    if v_idx in simp:
+                        for u in simp:
+                            if int(u) < m:
+                                neighbors.add(int(u))
+                nb = sorted(neighbors) if neighbors else list(range(m))
             w = np.zeros(m, dtype=np.float64)
             inv_n = 1.0 / float(len(nb))
             for u in nb:
                 w[u] = inv_n
             self.virt_weights[v_idx] = w
+
+        if need_sparse_height_sym:
+            groups = []
+            for s_idx, eq in enumerate(hull.equations):
+                nrm = eq[:3]; placed = False
+                for g_nrm, g_list in groups:
+                    if float(np.dot(g_nrm, nrm)) > 1.0 - 1e-5:
+                        g_list.append(s_idx); placed = True; break
+                if not placed:
+                    groups.append((nrm, [s_idx]))
+            added_center = False
+            for _, s_list in groups:
+                if len(s_list) < 2: continue
+                vset = sorted(set(int(v) for si in s_list for v in hull.simplices[si]))
+                if v_nadir_idx in vset or len([v for v in vset if v < m]) < 3: continue
+                center = sm.normalize(np.mean(V[vset], axis=0))
+                v_new = len(verts); verts.append(center)
+                w = np.zeros(m, dtype=np.float64); inv_k = 1.0 / float(len(vset))
+                for v in vset:
+                    if v < m: w[v] += inv_k
+                    else: w += self.virt_weights[v] * inv_k
+                self.virt_weights[v_new] = w; added_center = True
+            if added_center:
+                V = np.asarray(verts, dtype=np.float64)
+                try: hull = ConvexHull(V)
+                except QhullError: self.mode = "degenerate"; return
 
         triplets = []
         for simp in hull.simplices:

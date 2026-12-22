@@ -49,34 +49,34 @@ If the phase will not fit, stop at a working step, mark it `part` on the board a
 ## Work board
 | Phase | Title | Depends on | Your PC | Status |
 |---|---|---|---|---|
-| P00a | Probe script for the two devices | none | run it | open |
-| P00b | Record the measurements | P00a | YES | open |
-| P01 | Test baseline and safety fixes | none | short check | open |
-| P02a | USB device settings and open/close | P01 | yes | open |
-| P02b | Unplug and replug | P02a | yes | open |
-| P03a | Drift estimator and simulator | P01 | no | open |
-| P03b | Lock-safe ring and resampler | P03a | no | open |
-| P04a | Compensator inside the engine | P02b, P03b | yes | open |
-| P04b | Feed the dongle in every state | P04a | yes | open |
-| P05a | Delay line and live / aligned modes | P00b, P04b | yes | open |
-| P05b | Recording offset and playhead | P05a | yes | open |
-| P06 | 3D panning with heights | P00b, P01 | listen | open |
-| P07 | Sub feed, height gain, limiter | P04b, P06 | listen | open |
-| P08a | 8-speaker test through the engine | P07 | yes | open |
-| P08b | 8-speaker phone calibration | P05b, P08a | yes | open |
-| P09a | Profile 8-channel rendering | P04b, P05a, P06, P07 | yes | open |
-| P09b | Speed and safety fixes | P09a | yes | open |
-| P10a | Audio tab | P02b, P04a, P05a | yes | open |
-| P10b | Debug tab and top bar | P10a | yes | open |
-| P11a | Mixer tab | P07 | yes | open |
-| P11b | Tracks tab and timeline | P11a | yes | open |
-| P12a | Layout tab | P06, P07 | yes | open |
-| P12b | Spatial tab | P12a | yes | open |
-| P12c | Lab tab | P08b, P12a | yes | open |
-| P13a | 8-channel export | P06, P07 | listen | open |
-| P13b | Project files and downmix | P13a | listen | open |
-| P14 | System audio (YouTube) bridge | P04b, P05a, P07 | yes | open |
-| P15 | Release and soak | all others | YES | open |
+| P00a | Probe script for the two devices | none | run it | done (PC run optional) |
+| P00b | Record the measurements | P00a | YES | deferred (PC calibration) |
+| P01 | Test baseline and safety fixes | none | short check | done |
+| P02a | USB device settings and open/close | P01 | yes | done |
+| P02b | Unplug and replug | P02a | yes | done |
+| P03a | Drift estimator and simulator | P01 | no | done |
+| P03b | Lock-safe ring and resampler | P03a | no | done |
+| P04a | Compensator inside the engine | P02b, P03b | yes | done |
+| P04b | Feed the dongle in every state | P04a | yes | done |
+| P05a | Delay line and live / aligned modes | P00b, P04b | yes | done |
+| P05b | Recording offset and playhead | P05a | yes | done |
+| P06 | 3D panning with heights | P00b, P01 | listen | done |
+| P07 | Sub feed, height gain, limiter | P04b, P06 | listen | done |
+| P08a | 8-speaker test through the engine | P07 | yes | done |
+| P08b | 8-speaker phone calibration | P05b, P08a | yes | done (PC cal optional) |
+| P09a | Profile 8-channel rendering | P04b, P05a, P06, P07 | yes | done |
+| P09b | Speed and safety fixes | P09a | yes | done |
+| P10a | Audio tab | P02b, P04a, P05a | yes | done |
+| P10b | Debug tab and top bar | P10a | yes | done |
+| P11a | Mixer tab | P07 | yes | done |
+| P11b | Tracks tab and timeline | P11a | yes | done |
+| P12a | Layout tab | P06, P07 | yes | done |
+| P12b | Spatial tab | P12a | yes | done |
+| P12c | Lab tab | P08b, P12a | yes | done |
+| P13a | 8-channel export | P06, P07 | listen | done |
+| P13b | Project files and downmix | P13a | listen | done |
+| P14 | System audio (YouTube) bridge | P04b, P05a, P07 | yes | done |
+| P15 | Release and soak | all others | YES | ready (PC soak) |
 
 Start with P00a or P01. P03a, P03b and P06 can go ahead before your measurements
 (P06 then uses the current position, +-90 deg / 45 deg, and is revisited after P00b).

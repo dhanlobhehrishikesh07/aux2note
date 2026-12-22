@@ -76,8 +76,8 @@ def _resolve_set(speaker_set: Optional[SpeakerSet] = None,
         return speaker_set_for_channels(n_channels)
     if targets is not None:
         tset = set(targets)
-        if tset - set(QUAD_SET.speaker_ids) and tset.issubset(set(HEX_SET.speaker_ids)):
-            return HEX_SET
+        if tset - set(HEX_SET.speaker_ids) and tset.issubset(set(HEX612_SET.speaker_ids)): return HEX612_SET
+        if tset - set(QUAD_SET.speaker_ids) and tset.issubset(set(HEX_SET.speaker_ids)): return HEX_SET
     return QUAD_SET
 
 
@@ -142,10 +142,9 @@ def circle_gains(azimuth_deg: np.ndarray, speaker_az_deg: Dict[str, float],
     At a speaker's own azimuth only that speaker is non-zero.
     """
     if speaker_set is None:
-        if len(speaker_az_deg) == 6 and set(HEX_SET.speaker_ids).issubset(speaker_az_deg.keys()):
-            speaker_set = HEX_SET
-        else:
-            speaker_set = QUAD_SET
+        if len(speaker_az_deg) == 8 and set(HEX612_SET.speaker_ids).issubset(speaker_az_deg.keys()): speaker_set = HEX612_SET
+        elif len(speaker_az_deg) == 6 and set(HEX_SET.speaker_ids).issubset(speaker_az_deg.keys()): speaker_set = HEX_SET
+        else: speaker_set = QUAD_SET
     sids = speaker_set.speaker_ids
     col_of = speaker_set.column_of
     n_spk = speaker_set.n_channels
@@ -440,3 +439,43 @@ class MultiChannelTestSignal:
         if self._stopping and g1 == 0.0:
             self.finished = True
         return self._peak_unit * max(g0, g1)
+
+
+class SingleSpeakerToneSignal:
+    """One-shot identification tone played through the running AudioEngine (C11/P08a)."""
+    __test__ = False
+
+    TONE_MAP = {
+        "FL": ((0,), 440.0, 0.65, 0.22), "FR": ((1,), 505.0, 0.65, 0.22),
+        "SL": ((2,), 570.0, 0.65, 0.22), "SR": ((3,), 635.0, 0.65, 0.22),
+        "RL": ((4,), 700.0, 0.65, 0.22), "RR": ((5,), 765.0, 0.65, 0.22),
+        "SUB": ((6, 7), 60.0, 1.00, 0.35), "TL": ((6,), 880.0, 0.65, 0.22), "TR": ((7,), 1060.0, 0.65, 0.22),
+    }
+
+    def __init__(self, code: str, sample_rate: float = 48000.0, freq_hz: Optional[float] = None,
+                 duration_s: Optional[float] = None, amp: Optional[float] = None):
+        c = str(code).strip().upper()
+        if c not in self.TONE_MAP: raise ValueError(f"Unknown speaker code {code!r}")
+        cols, def_f, def_d, def_a = self.TONE_MAP[c]
+        self.code = c; self.speaker_set = HEX612_SET; self.n_channels = 8
+        self.title = f"Single {c}"; self.active_speakers = ("TL", "TR") if c == "SUB" else (c,)
+        self.cols = cols; self.sr = float(sample_rate)
+        f = float(def_f if freq_hz is None else freq_hz); dur = float(def_d if duration_s is None else duration_s); a = float(def_a if amp is None else amp)
+        n = max(64, int(round(self.sr * dur))); t = np.arange(n, dtype=np.float32) / np.float32(self.sr)
+        env = np.minimum(1.0, np.minimum(t / 0.015, (dur - t) / 0.015)).astype(np.float32)
+        self._buf = (a * np.sin(2.0 * math.pi * f * t) * env).astype(np.float32)
+        self._pos = 0; self.finished = False; self.effective_level_dbfs = 20.0 * math.log10(max(1e-6, a))
+
+    def stop(self): self.finished = True
+
+    def process(self, outdata: np.ndarray, frames: int) -> float:
+        outdata.fill(0.0)
+        if self.finished or frames <= 0: return 0.0
+        rem = len(self._buf) - self._pos
+        if rem <= 0: self.finished = True; return 0.0
+        n = min(int(frames), rem); seg = self._buf[self._pos:self._pos + n]
+        for col in self.cols:
+            if col < outdata.shape[1]: outdata[:n, col] = seg
+        self._pos += n
+        if self._pos >= len(self._buf): self.finished = True
+        return float(np.max(np.abs(seg))) if n > 0 else 0.0

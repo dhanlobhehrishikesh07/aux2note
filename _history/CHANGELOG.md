@@ -1,5 +1,11 @@
 # Change log (reconstructed from saved folders)
 
+## M46
+
+v080: full 6.1.2 integration with device probe, clock drift sync and basic eight-channel calibration.
+
+[Details](versions/M46.md)
+
 ## M45d
 
 Variant of M45: same code, with differences in documents or data

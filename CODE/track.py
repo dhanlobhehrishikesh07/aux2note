@@ -160,6 +160,7 @@ class Track:
 
         self.effects = EffectsChain(sample_rate)
         self.spatial = SpatialConfig()
+        self.send_to_heights = False
         self._spatial_panner = None
 
         self._rec_buf = np.zeros(0, dtype=np.float32)   # pre-allocated take buffer
@@ -387,9 +388,11 @@ class Track:
             "color": self.color,
             "effects": self.effects.to_dict(),
             "spatial": self.spatial.to_dict(),
+            "send_to_heights": bool(self.send_to_heights),
         }
 
     def load_meta_dict(self, d):
+        self.send_to_heights = bool(d.get("send_to_heights", False))
         self.id = d.get("id", self.id)
         self.name = d.get("name", self.name)
         self.offset = d.get("offset", 0)

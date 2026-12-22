@@ -81,305 +81,29 @@ def db_to_lin(db: float) -> float:
 # --------------------------------------------------------------------------- #
 # DSP: 4th-order Linkwitz-Riley (LR4) Low-Pass & 2nd-order High-Pass Filters
 # --------------------------------------------------------------------------- #
-class _BiquadMono:
-    """Direct Form II Transposed biquad in float64 (zero allocation)."""
-
-    def __init__(self, b0=1.0, b1=0.0, b2=0.0, a1=0.0, a2=0.0):
-        self.b0 = float(b0)
-        self.b1 = float(b1)
-        self.b2 = float(b2)
-        self.a1 = float(a1)
-        self.a2 = float(a2)
-        self.z1 = 0.0
-        self.z2 = 0.0
-
-    def set_butterworth_lp(self, fc_hz: float, sr: float, q: float = 0.7071067811865476):
-        fc = max(15.0, min(float(fc_hz), 0.45 * float(sr)))
-        w0 = 2.0 * math.pi * fc / float(sr)
-        cw = math.cos(w0)
-        alpha = math.sin(w0) / (2.0 * float(q))
-        a0 = 1.0 + alpha
-        self.b0 = (1.0 - cw) * 0.5 / a0
-        self.b1 = (1.0 - cw) / a0
-        self.b2 = (1.0 - cw) * 0.5 / a0
-        self.a1 = (-2.0 * cw) / a0
-        self.a2 = (1.0 - alpha) / a0
-
-    def set_butterworth_hp(self, fc_hz: float, sr: float, q: float = 0.7071067811865476):
-        fc = max(15.0, min(float(fc_hz), 0.45 * float(sr)))
-        w0 = 2.0 * math.pi * fc / float(sr)
-        cw = math.cos(w0)
-        alpha = math.sin(w0) / (2.0 * float(q))
-        a0 = 1.0 + alpha
-        self.b0 = (1.0 + cw) * 0.5 / a0
-        self.b1 = -(1.0 + cw) / a0
-        self.b2 = (1.0 + cw) * 0.5 / a0
-        self.a1 = (-2.0 * cw) / a0
-        self.a2 = (1.0 - alpha) / a0
-
-    def reset(self):
-        self.z1 = 0.0
-        self.z2 = 0.0
-
-    def process_block(self, x: np.ndarray, out: np.ndarray):
-        b0, b1, b2, a1, a2 = self.b0, self.b1, self.b2, self.a1, self.a2
-        z1, z2 = self.z1, self.z2
-        for i in range(len(x)):
-            xi = float(x[i])
-            yi = b0 * xi + z1
-            z1 = b1 * xi - a1 * yi + z2
-            z2 = b2 * xi - a2 * yi
-            out[i] = yi
-        self.z1 = z1 if abs(z1) > 1e-24 else 0.0
-        self.z2 = z2 if abs(z2) > 1e-24 else 0.0
+from dual_output import _BiquadMono, DriftCompensatedRing as DriftCompensatedStereoRing, EarAlignmentDelay, HighPassStereo, LR4SubTap
 
 
 class LR4LowPassMono:
-    """Two cascaded 2nd-order Butterworth LPFs -> LR4 (-24 dB/oct, -6 dB at fc)."""
-
     def __init__(self, fc_hz: float, sr: float, max_block: int = 4096):
-        self.sr = float(sr)
-        self.fc_hz = float(fc_hz)
-        self._s1 = _BiquadMono()
-        self._s2 = _BiquadMono()
-        self._tmp = np.zeros(max_block, dtype=np.float64)
-        self.set_cutoff(fc_hz)
-
-    def set_cutoff(self, fc_hz: float):
-        fc = max(30.0, min(float(fc_hz), 250.0))
-        self.fc_hz = fc
-        self._s1.set_butterworth_lp(fc, self.sr)
-        self._s2.set_butterworth_lp(fc, self.sr)
-
-    def reset(self):
-        self._s1.reset()
-        self._s2.reset()
-
+        self._tap = LR4SubTap(fc_hz=fc_hz, sample_rate=sr, max_block=max_block)
+    def set_cutoff(self, fc_hz: float): self._tap.set_cutoff(fc_hz)
+    def reset(self): self._tap.reset()
     def process(self, x: np.ndarray, out: np.ndarray):
-        n = len(x)
-        if n > len(self._tmp):
-            self._tmp = np.zeros(n, dtype=np.float64)
-        t = self._tmp[:n]
-        self._s1.process_block(x, t)
-        self._s2.process_block(t, out)
+        y = self._tap.process_mono(x, len(x)); np.copyto(out[:len(x)], y[:len(x)])
 
 
-class HighPassStereo:
-    """Gentle 2nd-order Butterworth HPF for overhead height air/ambience."""
-
-    def __init__(self, fc_hz: float, sr: float):
-        self.sr = float(sr)
-        self.fc_hz = float(fc_hz)
-        self._l = _BiquadMono()
-        self._r = _BiquadMono()
-        self.set_cutoff(fc_hz)
-
-    def set_cutoff(self, fc_hz: float):
-        self.fc_hz = float(fc_hz)
-        self._l.set_butterworth_hp(fc_hz, self.sr)
-        self._r.set_butterworth_hp(fc_hz, self.sr)
-
-    def reset(self):
-        self._l.reset()
-        self._r.reset()
-
-    def process(self, xl: np.ndarray, xr: np.ndarray, ol: np.ndarray, or_: np.ndarray):
-        self._l.process_block(xl, ol)
-        self._r.process_block(xr, or_)
+def validate_loopback_source(capture_name: str, primary_name: str, usb_name: str, is_loopback_device: bool = True) -> Optional[str]:
+    cap = (capture_name or "").strip().lower()
+    if not cap: return "No capture source selected."
+    if not is_loopback_device:
+        for nm in (primary_name, usb_name):
+            n = (nm or "").strip().lower()
+            if n and (n in cap or cap in n):
+                return f"Feedback risk: capture device '{capture_name}' matches output '{nm}' without loopback isolation."
+    return None
 
 
-# --------------------------------------------------------------------------- #
-# PI-Controlled Dynamic Fractional Resampling Ring Buffer (Zero Clock Drift)
-# --------------------------------------------------------------------------- #
-class DriftCompensatedStereoRing:
-    """
-    Single-producer / single-consumer stereo ring buffer with PI-controlled
-    4-point Lagrange-3 cubic fractional resampling.
-
-    Tuned as a critically-damped 2nd-order ASRC DLL (kp=8e-7, ki=3e-8,
-    err_tau=2.0 s) so WASAPI burst jitter (+/-3 ms) produces <35 ppm peak
-    ripple (completely inaudible) while locking accurately onto +/-1000+ ppm
-    crystal clock drift with zero underruns or overruns.
-    """
-
-    def __init__(
-        self,
-        sample_rate: float = 48000.0,
-        target_ms: float = 48.0,
-        capacity_ms: float = 280.0,
-        kp: float = 8.0e-7,
-        ki: float = 3.0e-8,
-        err_tau_s: float = 2.0,
-        max_ppm: float = 5000.0,
-    ):
-        self.sr = float(sample_rate)
-        self.target_frames = max(256.0, float(target_ms) * self.sr / 1000.0)
-        cap = max(int(self.target_frames * 4), int(round(capacity_ms * self.sr / 1000.0)))
-        self.cap = cap
-        self._buf = np.zeros((cap, 2), dtype=np.float32)
-
-        self._w = 0
-        self._r = 0.0
-        self._primed = False
-
-        self.kp = float(kp)
-        self.ki = float(ki)
-        self.err_tau_s = float(err_tau_s)
-        self.max_delta = float(max_ppm) * 1e-6
-        self._integrator = 0.0
-        self._err_ema = 0.0
-        self._ratio = 1.0
-        self._ratio_ema = 1.0
-
-        self.pushed_frames = 0
-        self.pulled_frames = 0
-        self.underruns = 0
-        self.overruns = 0
-        self.resets = 0
-        self._t0 = None
-        self._last_fill = 0.0
-
-    def reset(self):
-        self._buf.fill(0.0)
-        self._w = 0
-        self._r = 0.0
-        self._primed = False
-        self._integrator = 0.0
-        self._err_ema = 0.0
-        self._ratio = 1.0
-        self._ratio_ema = 1.0
-        self._t0 = None
-        self._last_fill = 0.0
-        self.resets += 1
-
-    def prime_silence(self):
-        """Optional helper: pre-fill `target_frames` of silence so pulls start immediately."""
-        self._buf.fill(0.0)
-        self._w = int(round(self.target_frames))
-        self._r = 0.0
-        self._primed = True
-        self._last_fill = float(self._w)
-
-    def push(self, block_2ch: np.ndarray):
-        """Producer thread (master clock): enqueue `(frames, 2)` float32."""
-        n = int(block_2ch.shape[0])
-        if n <= 0:
-            return
-        if self._t0 is None:
-            self._t0 = time.perf_counter()
-
-        w = self._w
-        cap = self.cap
-        avail = w - self._r
-        if self._primed and (avail + n) >= (cap - 64):
-            self.overruns += 1
-            self._r = float(w) - self.target_frames
-            self._integrator *= 0.5
-        elif self._primed and avail < -float(self.cap // 2):
-            self._r = float(w) - self.target_frames
-
-        pos = w % cap
-        first = min(n, cap - pos)
-        self._buf[pos:pos + first] = block_2ch[:first]
-        if first < n:
-            rem = n - first
-            self._buf[:rem] = block_2ch[first:n]
-        self._w = w + n
-        self.pushed_frames += n
-
-        if not self._primed and (self._w - self._r) >= self.target_frames:
-            self._r = float(self._w) - self.target_frames
-            self._primed = True
-
-    def pull(self, out_2ch: np.ndarray, frames: int):
-        """Consumer thread (USB clock): fill `out_2ch[:frames, :2]` via cubic Hermite interp."""
-        n = int(frames)
-        if n <= 0:
-            return
-        out = out_2ch[:n]
-        if not self._primed:
-            out.fill(0.0)
-            return
-
-        w = self._w
-        r = self._r
-        avail = float(w) - r
-        self._last_fill = avail
-
-        need_min = (n * (1.0 + self.max_delta)) + 4.0
-        if avail < need_min:
-            self.underruns += 1
-            out.fill(0.0)
-            self._primed = False
-            self._r = max(0.0, float(w) - self.target_frames)
-            return
-
-        err = avail - self.target_frames
-        dt_block = n / self.sr
-        alpha_err = min(1.0, dt_block / max(self.err_tau_s, dt_block))
-        self._err_ema = (1.0 - alpha_err) * self._err_ema + alpha_err * err
-        self._integrator += err * dt_block
-        max_int = self.max_delta / max(self.ki, 1e-12)
-        self._integrator = max(-max_int, min(max_int, self._integrator))
-
-        delta = self.kp * self._err_ema + self.ki * self._integrator
-        delta = max(-self.max_delta, min(self.max_delta, delta))
-        ratio = 1.0 + delta
-        self._ratio = ratio
-        self._ratio_ema = 0.99 * self._ratio_ema + 0.01 * ratio
-
-        cap = self.cap
-        buf = self._buf
-        pos_arr = r + np.arange(n, dtype=np.float64) * ratio
-        i0 = np.floor(pos_arr).astype(np.int64)
-        mu = (pos_arr - i0).astype(np.float32)
-
-        idx_m1 = (i0 - 1) % cap
-        idx_0 = i0 % cap
-        idx_p1 = (i0 + 1) % cap
-        idx_p2 = (i0 + 2) % cap
-
-        y0 = buf[idx_m1]
-        y1 = buf[idx_0]
-        y2 = buf[idx_p1]
-        y3 = buf[idx_p2]
-
-        # 4-point Lagrange-3 cubic interpolation (~106 dB SNR at 1 kHz / 48 kHz)
-        m = mu[:, None]
-        w0 = -m * (m - 1.0) * (m - 2.0) * (1.0 / 6.0)
-        w1 = (m + 1.0) * (m - 1.0) * (m - 2.0) * 0.5
-        w2 = -(m + 1.0) * m * (m - 2.0) * 0.5
-        w3 = (m + 1.0) * m * (m - 1.0) * (1.0 / 6.0)
-        np.copyto(out, w0 * y0 + w1 * y1 + w2 * y2 + w3 * y3)
-
-        self._r = r + n * ratio
-        self.pulled_frames += n
-
-    def stats(self) -> Dict[str, float]:
-        fill_ms = (self._last_fill / self.sr) * 1000.0 if self.sr > 0 else 0.0
-        target_ms = (self.target_frames / self.sr) * 1000.0 if self.sr > 0 else 0.0
-        ppm = (self._ratio_ema - 1.0) * 1e6
-        ms_per_min = (self._ratio_ema - 1.0) * 60000.0
-        elapsed = (time.perf_counter() - self._t0) if self._t0 is not None else 0.0
-        return {
-            "ratio": float(self._ratio_ema),
-            "ppm": float(ppm),
-            "ms_per_min": float(ms_per_min),
-            "fill_ms": float(fill_ms),
-            "target_ms": float(target_ms),
-            "underruns": int(self.underruns),
-            "overruns": int(self.overruns),
-            "resets": int(self.resets),
-            "pushed_frames": int(self.pushed_frames),
-            "pulled_frames": int(self.pulled_frames),
-            "elapsed_s": float(elapsed),
-            "primed": bool(self._primed),
-        }
-
-
-# --------------------------------------------------------------------------- #
-# 6.1.2 Upmixer + Bass-Sum Tap Engine
-# --------------------------------------------------------------------------- #
 class Hex612Processor:
     """Converts stereo input `(frames, 2)` into:
       * 6ch ear-level Realtek `(frames, 6)` routed via `column_map` (unfiltered!)
@@ -402,10 +126,9 @@ class Hex612Processor:
         self.mute_front = False
         self.mute_side = False
         self.mute_rear = False
-        self.mute_height = False
-        self.mute_sub = False
-
+        self.mute_height = False; self.mute_sub = False; self.ears_only = False; self.align_delay_ms = 0.0
         self._sub_lp = LR4LowPassMono(self.sub_xover_hz, self.sr, max_block=max_block)
+        self._ear_delay = EarAlignmentDelay(sample_rate=float(self.sr), max_ms=200.0, n_channels=6, max_block=max_block)
         self._ht_hp = HighPassStereo(250.0, self.sr)
         self._mono_sum = np.zeros(max_block, dtype=np.float64)
         self._sub_out = np.zeros(max_block, dtype=np.float64)
@@ -421,6 +144,7 @@ class Hex612Processor:
     def reset(self):
         self._sub_lp.reset()
         self._ht_hp.reset()
+        self._ear_delay.reset()
 
     def process(self, in_stereo: np.ndarray, out_realtek6: np.ndarray, out_usb2: np.ndarray):
         n = in_stereo.shape[0]
@@ -480,9 +204,13 @@ class Hex612Processor:
                 return res
             return arr
 
-        # Soft-knee limit combined USB output (heights + .1 sub) and Realtek 6ch
-        out_usb2[:n, 0] = _soft_lim(hl * g_h + sub * g_sub).astype(np.float32)
-        out_usb2[:n, 1] = _soft_lim(hr * g_h + sub * g_sub).astype(np.float32)
+        if self.ears_only:
+            out_usb2[:n, :] = 0.0
+        else:
+            out_usb2[:n, 0] = _soft_lim(hl * g_h + sub * g_sub).astype(np.float32)
+            out_usb2[:n, 1] = _soft_lim(hr * g_h + sub * g_sub).astype(np.float32)
+        self._ear_delay.set_delay_ms(self.align_delay_ms)
+        self._ear_delay.process_inplace(out_realtek6, n)
         np.copyto(out_realtek6[:n, :6], _soft_lim(out_realtek6[:n, :6].astype(np.float64)).astype(np.float32))
 
 

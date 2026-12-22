@@ -26,6 +26,16 @@ RENDER_BLOCK = 2048
 # --------------------------------------------------------------------------- #
 # Project save / load
 # --------------------------------------------------------------------------- #
+MACHINE_ONLY_PARAMS = ("dh612_align_delay_ms", "dh612_latency_mode")
+
+
+def _project_scene_dict(scene):
+    d = scene.to_dict(); params = d.get("params")
+    if isinstance(params, dict):
+        for k in MACHINE_ONLY_PARAMS: params.pop(k, None)
+    return d
+
+
 def save_project(path, engine):
     """Snapshots engine state under the engine lock before writing to disk,
     so a save can never race against the realtime callback mutating tracks
@@ -46,7 +56,7 @@ def save_project(path, engine):
             "record_with_output_enabled": engine.record_with_output_enabled,
             "monitor_gain": engine.monitor_gain,
             "spatial_version": SPATIAL_VERSION,
-            "spatial_scene": engine.spatial_scene.to_dict() if hasattr(engine, "spatial_scene") else None,
+            "spatial_scene": _project_scene_dict(engine.spatial_scene) if hasattr(engine, "spatial_scene") else None,
             "tracks": [],
         }
         track_audio = []
