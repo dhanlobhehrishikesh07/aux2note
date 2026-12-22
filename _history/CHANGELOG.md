@@ -1,5 +1,11 @@
 # Change log (reconstructed from saved folders)
 
+## M40c
+
+Variant of M40: same code, with differences in documents or data
+
+[Details](versions/M40c.md)
+
 ## M40b
 
 Variant of M40: same code, with differences in documents or data
