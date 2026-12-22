@@ -1,0 +1,14 @@
+{
+  "driver": "Windows DirectSound",
+  "exclusive": false,
+  "audio_defaults": 2,
+  "split": true,
+  "sample_rate": 48000,
+  "block_size": 256,
+  "out_channels": 6,
+  "record_offset_ms": 0.0,
+  "in_device": "Headset Microphone (AB17X USB Audio)",
+  "out_device": "Headset Earphone (AB17X USB Audio)",
+  "calibration": null,
+  "ui_scale": 1.0
+}
