@@ -15,10 +15,12 @@ HEX_AMBIENCE_KEY = "dh_rear_ambience_db"
 AMBIENCE_OFF_DB = -24.0
 LEVEL_KEYS = dq.LEVEL_KEYS
 HEX_LEVEL_KEYS = ssets.HEX_LEVEL_KEYS
+HEX612_LEVEL_KEYS = ssets.HEX612_LEVEL_KEYS
 LIVE_KEYS = frozenset(
-    (AMBIENCE_KEY, HEX_AMBIENCE_KEY, "dh_column_map")
+    (AMBIENCE_KEY, HEX_AMBIENCE_KEY, "dh_column_map", "dh_sub_tap_db", "dh_sub_xover_hz")
     + tuple(LEVEL_KEYS)
     + tuple(HEX_LEVEL_KEYS)
+    + tuple(HEX612_LEVEL_KEYS)
 )
 LIMITER_KNEE = 0.8
 
@@ -41,6 +43,15 @@ def active_speaker_set(scene, channels_out):
     ch = int(channels_out)
     preset = str(getattr(scene, "layout_preset", "")).strip().lower()
     spks = scene.speakers
+
+    is_612_preset = ssets.HEX612_SET.matches_preset(preset)
+    is_612_custom = (preset == "custom") and ssets.HEX612_SET.matches_speakers(spks)
+    if is_612_preset or is_612_custom:
+        if ch < 8:
+            return None, ("6.1.2 needs 6ch Realtek + 2ch USB dongle (select Secondary USB Output in Audio tab)")
+        if not ssets.HEX612_SET.matches_speakers(spks):
+            return None, "the desk_hex_612 layout needs exactly FL FR SL SR RL RR TL TR"
+        return ssets.HEX612_SET, None
 
     is_hex_preset = ssets.HEX_SET.matches_preset(preset)
     is_hex_custom = (preset == "custom") and ssets.HEX_SET.matches_speakers(spks)
@@ -307,8 +318,34 @@ class QuadMixer:
             dq.db_to_gain(r_db),
         ))
 
+    def set_hex612_levels(self, common_db, front_db, side_db, rear_db, height_db):
+        lv = self._lv
+        if (lv is not None and len(lv) == 5
+                and lv[0] == common_db and lv[1] == front_db
+                and lv[2] == side_db and lv[3] == rear_db and lv[4] == height_db):
+            return
+        self._lv = (common_db, front_db, side_db, rear_db, height_db)
+        f_db, s_db, r_db, h_db = ssets.hex612_group_gains_db(
+            common_db, front_db, side_db, rear_db, height_db
+        )
+        self.front_db, self.side_db, self.rear_db, self.height_db = f_db, s_db, r_db, h_db
+        self.groups.set_group_gains((
+            dq.db_to_gain(f_db),
+            dq.db_to_gain(s_db),
+            dq.db_to_gain(r_db),
+            dq.db_to_gain(h_db),
+        ))
+
     def set_levels_from_params(self, ps):
-        if self.speaker_set is ssets.HEX_SET:
+        if self.speaker_set is ssets.HEX612_SET:
+            self.set_hex612_levels(
+                ps["dh_level_common_db"],
+                ps["dh_level_front_db"],
+                ps["dh_level_side_db"],
+                ps["dh_level_rear_db"],
+                ps["dh_level_height_db"],
+            )
+        elif self.speaker_set is ssets.HEX_SET:
             self.set_hex_levels(
                 ps["dh_level_common_db"],
                 ps["dh_level_front_db"],

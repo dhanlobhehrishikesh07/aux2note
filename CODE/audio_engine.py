@@ -25,6 +25,7 @@ from debug_log import TestSignal
 from speaker_test import MultiChannelTestSignal, TEST_INFO as SPEAKER_TEST_INFO
 from desk_quad import casio_column_map, ORIENT_BACK
 from output_router import OutputRouter
+from dual_output import DualOutputBridge, LR4SubTap
 from quad_mixer import (QuadMixer, active_speaker_set, quad_decision, quad_reason,
                         KIND_3D, KIND_L, KIND_R, AMBIENCE_KEY, LEVEL_KEYS)
 from spatial_audio import SpatialPanner, SpatialRoomFX, DelayBankSpatialMixer
@@ -43,6 +44,9 @@ class AudioEngine:
         self._log = log or (lambda *a, **k: None)
 
         self.stream = None
+        if getattr(self, "dual_bridge", None) is not None:
+            self.dual_bridge.stop()
+            self.dual_bridge = None
         self.is_active = False
         self._clock_warned = False
         self.active_config = None
@@ -155,6 +159,11 @@ class AudioEngine:
         # Phase 10 (T020): raw capture tap. None, or a CaptureRecorder fed by
         # the callback wrapper. Set and cleared only from the UI thread.
         self.capture = None
+        # v072 (6.1.2): Optional secondary 2ch USB output bridge (AB17X USB Audio -> Altec VS4121)
+        self.dual_bridge = None
+        self._sub_tap = LR4SubTap(fc_hz=80.0, sample_rate=float(sample_rate), max_block=max(2048, int(block_size)))
+        self._q612_buf = np.zeros((max(2048, int(block_size)), 8), dtype=np.float32)
+        self._usb_buf = np.zeros((max(2048, int(block_size)), 2), dtype=np.float32)
 
     # ------------------------------------------------------------------ #
     # Device / stream lifecycle
@@ -1006,9 +1015,30 @@ class AudioEngine:
     # ------------------------------------------------------------------ #
     # Desk Quad Phase D2a: live 4-speaker mode
     # ------------------------------------------------------------------ #
+    def set_secondary_output(self, device_id):
+        """Attach or detach the secondary 2ch USB dongle (AB17X USB Audio -> Altec VS4121)."""
+        if getattr(self, "dual_bridge", None) is not None:
+            self.dual_bridge.stop()
+            self.dual_bridge = None
+        if device_id is None:
+            self._log("[6.1.2] Secondary USB output detached (running 6.0 / stereo).", "SYS")
+            return False
+        bridge = DualOutputBridge(int(device_id), sample_rate=self.sample_rate, block_size=self.block_size)
+        bridge.start(sd)
+        self.dual_bridge = bridge
+        self._log(f"[6.1.2] Secondary USB output active: device ID {device_id} @ {self.sample_rate} Hz (PI Lagrange-3 drift sync ON).", "SUCCESS")
+        return True
+
+    def dual_stats(self):
+        b = getattr(self, "dual_bridge", None)
+        return b.stats() if b is not None else None
+
     def _stream_channels_out(self):
         cfg = self.active_config
-        return int(getattr(cfg, "channels_out", 2)) if cfg is not None else 2
+        base = int(getattr(cfg, "channels_out", 2)) if cfg is not None else 2
+        if base >= 6 and getattr(self, "dual_bridge", None) is not None and self.dual_bridge.is_active:
+            return 8
+        return base
 
     def quad_sync(self, log_reason=True):
         """UI thread (mount, then `housekeeping`): decide whether Desk Quad (4 ch) or Desk Hex
@@ -1051,7 +1081,10 @@ class AudioEngine:
         self._quad_want = True
         on_state = "on_" + sset.name
         if self._quad_state != on_state:
-            if n_ch == 6:
+            if n_ch == 8:
+                self._log("[6.1.2] 8-speaker dome mode on: FL FR SL SR RL RR (Realtek 6ch, unfiltered) + "
+                          "TL TR + LR4 Sub (AB17X USB Altec VS4121). PI drift sync active.", "SUCCESS")
+            elif n_ch == 6:
                 self._log("[HEX] 6-speaker mode on: live renderer for FL FR SL SR RL RR "
                           "(whole-sample delay, no filter). Look-ahead mixing is off in this mode; "
                           "master FX run on all six channels and one linked limiter protects them.",
@@ -1130,11 +1163,35 @@ class AudioEngine:
                 np.multiply(q, mg, out=q)
         else:
             np.multiply(q, mg[:frames, None], out=q)
+        # v072 (6.1.2): LR4 bass-sum tap from ear-level 6ch (FL..RR) sent ONLY to Altec VS4121 USB dongle!
+        bridge = getattr(self, "dual_bridge", None)
+        has_usb = (n_ch == 8 and bridge is not None and bridge.is_active)
+        if has_usb and frames:
+            sub_db = float(ps["dh_sub_tap_db"])
+            if sub_db > -60.0:
+                self._sub_tap.set_cutoff(float(ps["dh_sub_xover_hz"]))
+                sub = self._sub_tap.process_ear_level(q, frames)
+                sg = float(10.0 ** (sub_db / 20.0))
+                q[:, 6] += (sub * sg).astype(np.float32)
+                q[:, 7] += (sub * sg).astype(np.float32)
         lim = quad.limiter
         lim.apply(q)
-        np.copyto(outdata[:frames, :n_ch], q)
-        if outdata.shape[1] > n_ch:
-            outdata[:, n_ch:] = 0.0
+        if n_ch == 8:
+            # First 6 channels -> Realtek 5.1 rear jacks (unfiltered full-range)
+            n_real = min(6, outdata.shape[1])
+            np.copyto(outdata[:frames, :n_real], q[:, :n_real])
+            if outdata.shape[1] > 6:
+                np.copyto(outdata[:frames, 6:min(8, outdata.shape[1])], q[:, 6:min(8, outdata.shape[1])])
+            # Channels 6..7 (TL, TR + .1 Sub) -> AB17X USB Audio dongle
+            if has_usb and frames:
+                if self._usb_buf.shape[0] < frames:
+                    self._usb_buf = np.zeros((frames, 2), dtype=np.float32)
+                np.copyto(self._usb_buf[:frames, :2], q[:, 6:8])
+                bridge.push(self._usb_buf[:frames, :2], frames=frames)
+        else:
+            np.copyto(outdata[:frames, :n_ch], q)
+            if outdata.shape[1] > n_ch:
+                outdata[:, n_ch:] = 0.0
         if frames:
             pk = lim.column_peaks(q)
             self.peak_l = float(np.max(pk[0::2]))

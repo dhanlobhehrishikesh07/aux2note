@@ -154,6 +154,7 @@ def engine_snapshot(engine):
         ("CPU (PortAudio)", _f(engine.pa_cpu_load(), 100, " %")),
         ("xruns / overruns", f"{tel.xruns} / {tel.overruns}"),
         ("split stream", split_text(engine, long=True)),
+        ("USB drift (6.1.2)", (lambda ds: "-" if ds is None else f"{ds['ppm']:+.1f} ppm ({ds['ms_per_min']:+.2f} ms/min) | fill {ds['fill_ms']:.1f} ms | xruns {ds['underruns']}u/{ds['overruns']}o")(getattr(engine, "dual_stats", lambda: None)())), 
         ("blocks processed", s["blocks"]),
         ("tracks", len(engine.tracks)),
         ("playhead (s)", f"{engine.playhead / float(engine.sample_rate):.2f}"),

@@ -1,5 +1,11 @@
 # Change log (reconstructed from saved folders)
 
+## M41a
+
+First 6.1.2 output through a second USB audio device. Taken from the code.
+
+[Details](versions/M41a.md)
+
 ## M40c
 
 Variant of M40: same code, with differences in documents or data

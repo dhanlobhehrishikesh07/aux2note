@@ -509,6 +509,10 @@ class Tab(BaseTab):
             "dh_radius_m",
             "dh_column_map",
             "dh_rear_ambience_db",
+            # Desk Hex 6.1.2 (Altec VS4121 heights + floor sub via AB17X USB Audio)
+            "dh_height_elev_deg",
+            "dh_sub_tap_db",
+            "dh_sub_xover_hz",
         )
         for key in reg_keys:
             spec = sp_reg.PARAM_BY_KEY[key]
@@ -1333,9 +1337,9 @@ class Tab(BaseTab):
                 self.scene.layout_preset, params=self.scene.params, listener_pos=self.scene.listener.position
             )
             sl.apply_auto_alignment(self.scene.speakers, self.scene.listener, self.scene.params, aim_to_listener=True)
-        if key == "dh_radius_m" and str(self.scene.layout_preset) == "desk_hex":
+        if key in ("dh_radius_m", "dh_height_elev_deg") and str(self.scene.layout_preset) in ("desk_hex", "desk_hex_612"):
             self.scene.speakers = sl.make_preset_layout(
-                "desk_hex", params=self.scene.params, listener_pos=self.scene.listener.position
+                self.scene.layout_preset, params=self.scene.params, listener_pos=self.scene.listener.position
             )
             sl.apply_auto_alignment(self.scene.speakers, self.scene.listener, self.scene.params, aim_to_listener=True)
         self.engine.invalidate_lookahead()

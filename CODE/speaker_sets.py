@@ -160,13 +160,76 @@ HEX_SET = SpeakerSet(
     windows_names=("Front L", "Front R", "Center", "LFE", "Rear L", "Rear R"),
 )
 
+PRESET_HEX_612 = "desk_hex_612"
+HEX612_LEVEL_KEYS = (
+    "dh_level_common_db",
+    "dh_level_front_db",
+    "dh_level_side_db",
+    "dh_level_rear_db",
+    "dh_level_height_db",
+)
+HEX612_LEVEL_SLIDERS = (
+    ("dh_level_front_db", "Front (FL/FR, Pink)"),
+    ("dh_level_side_db", "Side (SL/SR, Green)"),
+    ("dh_level_rear_db", "Rear (RL/RR, Blue)"),
+    ("dh_level_height_db", "Heights (TL/TR, USB)"),
+    ("dh_sub_tap_db", "Sub Tap -> Altec USB"),
+    ("dh_level_common_db", "Common (all 8)"),
+)
+
+HEX612_SET = SpeakerSet(
+    name="hex612",
+    n_channels=8,
+    speaker_ids=("FL", "FR", "SL", "SR", "RL", "RR", "TL", "TR"),
+    ring=("FL", "FR", "SR", "RR", "RL", "SL"),
+    default_azimuths=(
+        ("FL", -30.0),
+        ("FR", 30.0),
+        ("SL", -90.0),
+        ("SR", 90.0),
+        ("RL", -150.0),
+        ("RR", 150.0),
+        ("TL", -90.0),
+        ("TR", 90.0),
+    ),
+    preset_prefix="desk_hex_612",
+    full_range=True,
+    whole_sample_delay=True,
+    common_level_key="dh_level_common_db",
+    level_groups=(
+        ("front", "dh_level_front_db", "Front (FL/FR)", (0, 1)),
+        ("side", "dh_level_side_db", "Side (SL/SR)", (2, 3)),
+        ("rear", "dh_level_rear_db", "Rear (RL/RR)", (4, 5)),
+        ("height", "dh_level_height_db", "Heights (TL/TR, USB)", (6, 7)),
+    ),
+    level_sliders=HEX612_LEVEL_SLIDERS,
+    ambience_key="dh_rear_ambience_db",
+    ambience_left_cols=(2, 4),
+    ambience_right_cols=(3, 5),
+    column_map_key="dh_column_map",
+    beep_order=("FL", "FR", "SL", "SR", "RL", "RR", "TL", "TR"),
+    pairs=(
+        ("FL", "FR"),
+        ("SL", "SR"),
+        ("RL", "RR"),
+        ("TL", "TR"),
+        ("FL", "SL"),
+        ("FR", "SR"),
+        ("SL", "RL"),
+        ("SR", "RR"),
+    ),
+    windows_names=("Front L", "Front R", "Center", "LFE", "Rear L", "Rear R", "Top L (USB)", "Top R (USB)"),
+)
+
 SPEAKER_SETS: Dict[str, SpeakerSet] = {
     QUAD_SET.name: QUAD_SET,
     HEX_SET.name: HEX_SET,
+    HEX612_SET.name: HEX612_SET,
 }
 SPEAKER_SET_BY_CHANNELS: Dict[int, SpeakerSet] = {
     4: QUAD_SET,
     6: HEX_SET,
+    8: HEX612_SET,
 }
 
 
@@ -314,3 +377,53 @@ def make_desk_hex_preset(
     """Build the `desk_hex` preset using `dh_radius_m` from the registry."""
     ps = params if isinstance(params, ParameterSet) else ParameterSet()
     return build_desk_hex_layout(ps["dh_radius_m"], listener_pos=listener_pos, params=ps, auto_align=False)
+
+
+def hex612_group_gains_db(common_db, front_db, side_db, rear_db, height_db) -> Tuple[float, float, float, float]:
+    """Effective `(front_db, side_db, rear_db, height_db)` from the Desk Hex 6.1.2 sliders."""
+    c = _clamp_param("dh_level_common_db", common_db)
+    f = _clamp_param("dh_level_front_db", front_db)
+    s = _clamp_param("dh_level_side_db", side_db)
+    r = _clamp_param("dh_level_rear_db", rear_db)
+    h = _clamp_param("dh_level_height_db", height_db)
+    return (c + f, c + s, c + r, c + h)
+
+
+def build_desk_hex_612_layout(
+    radius_m: float = 1.0,
+    height_elev_deg: float = 45.0,
+    listener_pos=(0.0, 0.0, 0.0),
+    params: Optional[ParameterSet] = None,
+    auto_align: bool = False,
+) -> List[SpeakerSpec]:
+    """Eight `SpeakerSpec` for 6.1.2 dome: FL, FR, SL, SR, RL, RR at 0 deg + TL, TR at +height_elev_deg."""
+    r = float(PARAM_BY_KEY["dh_radius_m"].validate(radius_m, strict=False))
+    el = float(PARAM_BY_KEY["dh_height_elev_deg"].validate(height_elev_deg, strict=False))
+    lx, ly, lz = float(listener_pos[0]), float(listener_pos[1]), float(listener_pos[2])
+    spks: List[SpeakerSpec] = []
+    for sid, az_deg in HEX612_SET.default_azimuths:
+        sp_el = el if sid in ("TL", "TR") else 0.0
+        dx, dy, dz = sm.spherical_to_cartesian(az_deg, sp_el, r)
+        sp = SpeakerSpec(sid, lx + dx, ly + dy, lz + dz, small=False)
+        sp.aim_at((lx, ly, lz))
+        spks.append(sp)
+    if auto_align:
+        import spatial_layout as sl
+        lis = ListenerSpec()
+        lis.position = (lx, ly, lz)
+        sl.apply_auto_alignment(
+            spks, lis, params if isinstance(params, ParameterSet) else ParameterSet(),
+            aim_to_listener=True,
+        )
+    return spks
+
+
+def make_desk_hex_612_preset(
+    params: Optional[ParameterSet] = None,
+    listener_pos=(0.0, 0.0, 0.0),
+) -> List[SpeakerSpec]:
+    ps = params if isinstance(params, ParameterSet) else ParameterSet()
+    return build_desk_hex_612_layout(
+        ps["dh_radius_m"], ps["dh_height_elev_deg"],
+        listener_pos=listener_pos, params=ps, auto_align=False,
+    )

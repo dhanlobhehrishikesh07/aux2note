@@ -799,6 +799,30 @@ PARAM_REGISTRY = (
         description="Maps logical speakers (FL, FR, SL, SR, RL, RR) to Windows 5.1 output columns 0..5. Edit if a jack pair is swapped.",
         math_note="Logical column i is written to physical output column map[i]; must be a permutation of 0..5.",
     ),
+    ParamSpec(
+        key="dh_level_height_db", group="Desk Hex", label="Level: Heights (TL/TR, USB)", unit="dB",
+        kind="float", default=0.0, min=-40.0, max=0.0,
+        description="Level trim of the overhead height pair (Altec Lansing VS4121 satellites via AB17X USB Audio).",
+        math_note="height_db = dh_level_common_db + dh_level_height_db; gain = 10^(height_db / 20).",
+    ),
+    ParamSpec(
+        key="dh_sub_tap_db", group="Desk Hex", label="Subwoofer Tap -> Altec USB (dB)", unit="dB",
+        kind="float", default=-6.0, min=-60.0, max=0.0,
+        description="Level of the LR4 bass-sum tap fed ONLY to the Altec Lansing VS4121 floor subwoofer via AB17X USB Audio. -60 dB is OFF.",
+        math_note="sub_tap = LP_LR4(mean(FL..RR), dh_sub_xover_hz) * 10^(dh_sub_tap_db / 20); added ONLY to TL/TR USB channels.",
+    ),
+    ParamSpec(
+        key="dh_sub_xover_hz", group="Desk Hex", label="Subwoofer Tap Crossover", unit="Hz",
+        kind="float", default=80.0, min=40.0, max=160.0,
+        description="LR4 low-pass cutoff for the subwoofer bass-sum tap sent exclusively to the Altec VS4121 USB dongle. The 6 Chandan ear-level speakers stay 100% unfiltered.",
+        math_note="Two cascaded 2nd-order Butterworth LPFs (-24 dB/oct, -6 dB at cutoff).",
+    ),
+    ParamSpec(
+        key="dh_height_elev_deg", group="Desk Hex", label="Height Elevation (TL/TR)", unit="deg",
+        kind="float", default=45.0, min=15.0, max=75.0,
+        description="Elevation angle of the Altec Lansing VS4121 overhead satellites (TL/TR) above the ear-level plane in desk_hex_612.",
+        math_note="TL/TR placed at (+/-90 deg azimuth, +dh_height_elev_deg elevation, dh_radius_m distance).",
+    ),
     # ---- Speaker Test (Desk Quad Phase B, plan section 8) ---- #
     ParamSpec(
         key="spk_test_level_dbfs", group="Speaker Test", label="Test Level (RMS)", unit="dBFS",

@@ -1,8 +1,5 @@
 # Changelog
 
-## v072 StemLab plan added (docs only)
-- Added `START_HERE_STEMLAB.md`, `docs/STEMLAB_PLAN.md` and `docs/HANDOFF_stemlab_plan.md`. No code changed.
-
 ## v071 Speed/drift fixes (import, resampling, rate sync & clock monitor)
 - **Fixed all possible speed/drift paths (22 Dec 2026):** Added `track.decode_audio_file()` (uses `ffmpeg` when installed for compressed formats to avoid VBR MP3 header skips, falls back to `soundfile`, warns on decoded vs container duration mismatch) and anti-aliased `resample_buffer()` (`scipy.signal.resample_poly`, exact rational ratio, zero endpoint skew fallback); added `Track.resample_to()`. `project_io.load_project()` now honors WAV `file_sr` and accepts `target_sample_rate` (auto-resampling projects opened while mounted at a different rate). `AudioEngine._apply_sample_rate()` now resamples existing tracks and scales playhead/loop markers; `open_stream()` verifies actual `stream.samplerate` (including `SplitStream.samplerate`); `Telemetry` measures live callback clock rate (`measured_sr`, `clock_ratio`, `clock_drift_pct`) and logs a `[CLOCK]` warning if drift >= 1.5%; `_LookaheadMixer` validates `expected_pos` on every read and pauses lookahead while `loop_enabled`.
 

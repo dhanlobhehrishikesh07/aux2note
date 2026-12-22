@@ -20,7 +20,7 @@ import numpy as np
 
 import desk_quad
 from desk_quad import casio_column_map, ORIENT_BACK
-from speaker_sets import HEX_SET, QUAD_SET, SpeakerSet, speaker_set_for_channels
+from speaker_sets import HEX612_SET, HEX_SET, QUAD_SET, SpeakerSet, speaker_set_for_channels
 from spatial_params import PARAM_BY_KEY
 
 # --------------------------------------------------------------------------- #
@@ -331,7 +331,7 @@ class MultiChannelTestSignal:
         if test_id not in TEST_INFO:
             raise ValueError(f"unknown test {test_id!r}; use one of {TEST_IDS}")
         if speaker_set is None and n_channels is None and column_map is not None:
-            if len(column_map) in (4, 6):
+            if len(column_map) in (4, 6, 8):
                 n_channels = len(column_map)
         self.speaker_set = _resolve_set(speaker_set=speaker_set, n_channels=n_channels,
                                         targets=options.get("targets"))
