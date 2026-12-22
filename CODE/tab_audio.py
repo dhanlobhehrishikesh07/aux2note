@@ -9,7 +9,9 @@ section so you can:
     (`TL`, `TR` -> Altec USB only)** individually!
 """
 
+import json
 import math
+import os
 import threading
 import tkinter as tk
 from tkinter import ttk
@@ -34,6 +36,8 @@ INDIVIDUAL_TEST_BUTTONS = (
     ("TR (Height R)", "TR", "usb_height", 1, 1060.0),
 )
 
+
+FILE_612 = os.path.join(os.path.dirname(os.path.abspath(__file__)), "usb612.json")
 
 class AudioTab(ttk.Frame):
     """Audio devices, calibration, 6.1.2 USB dongle hookup, and individual speaker tests."""
@@ -116,8 +120,40 @@ class AudioTab(ttk.Frame):
                 pady=2,
             ).pack(side="left", padx=(0, 3))
 
+        saved = self._load_612()
+        self._align_var = tk.DoubleVar(value=saved.get("align_ms", 0.0))
+        tk.Scale(box, from_=0, to=250, resolution=1, orient="horizontal", variable=self._align_var,
+                 command=self._on_align, bg=p["surface"], fg=p["text"], highlightthickness=0,
+                 label="Basic calibration: delay ear speakers (ms) until heights click together"
+                 ).grid(row=3, column=0, columnspan=3, sticky="ew")
+
         self.refresh_usb_devices()
+        for lbl in self._usb_labels:                   # match by name: IDs change on replug
+            if saved.get("usb_name") and lbl.split(": ", 1)[-1] == saved["usb_name"]:
+                self._usb_var.set(lbl)
         self.after(300, self._tick_drift)
+
+    def _load_612(self):
+        try:
+            with open(FILE_612, encoding="utf-8") as f:
+                return json.load(f)
+        except (OSError, ValueError):
+            return {}
+
+    def _save_612(self):
+        data = {"align_ms": float(self._align_var.get()),
+                "usb_name": self._usb_var.get().split(": ", 1)[-1]}
+        try:
+            with open(FILE_612, "w", encoding="utf-8") as f:
+                json.dump(data, f)
+        except OSError as exc:
+            self.app.log(f"[6.1.2] Could not save settings: {exc}", "WARN")
+
+    def _on_align(self, _value=None):
+        eng = getattr(self.app, "engine", None)
+        if eng is not None:
+            eng.usb_align_ms = float(self._align_var.get())
+        self._save_612()
 
     def refresh_usb_devices(self):
         labels = ["None (6.0 only)"]
@@ -163,16 +199,17 @@ class AudioTab(ttk.Frame):
             sc = getattr(eng, "spatial_scene", None)
             if sc is not None:
                 sc.params["output_mode"] = "multi_speakers"
-                sc.params["dh_column_map"] = "2,3,0,1,5,4"
                 if str(sc.layout_preset) != "desk_hex_612":
                     import spatial_layout as sl
                     sc.layout_preset = "desk_hex_612"
                     sc.speakers = sl.make_preset_layout("desk_hex_612", params=sc.params,
                                                         listener_pos=sc.listener.position)
             eng.set_secondary_output(usb_id)
+            eng.usb_align_ms = float(self._align_var.get())
+            self._save_612()
             if hasattr(eng, "quad_sync"):
                 eng.quad_sync()
-            self.app.log(f"[6.1.2] Attached USB ID {usb_id} + desk_hex_612 (map 2,3,0,1,5,4, sub tap -> USB only).", "SUCCESS")
+            self.app.log(f"[6.1.2] Attached USB ID {usb_id} + desk_hex_612 (your column map kept, sub tap -> USB only).", "SUCCESS")
         except Exception as exc:
             self.app.log(f"[6.1.2] Failed to attach USB dongle: {exc}", "ERROR")
 
@@ -180,6 +217,12 @@ class AudioTab(ttk.Frame):
         eng = getattr(self.app, "engine", None)
         if eng is not None and hasattr(eng, "set_secondary_output"):
             eng.set_secondary_output(None)
+            sc = getattr(eng, "spatial_scene", None)
+            if sc is not None and str(sc.layout_preset) == "desk_hex_612":   # fall back to 6.0
+                import spatial_layout as sl
+                sc.layout_preset = "desk_hex"
+                sc.speakers = sl.make_preset_layout("desk_hex", params=sc.params,
+                                                    listener_pos=sc.listener.position)
             if hasattr(eng, "quad_sync"):
                 eng.quad_sync()
 

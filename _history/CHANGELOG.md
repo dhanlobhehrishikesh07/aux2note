@@ -1,5 +1,11 @@
 # Change log (reconstructed from saved folders)
 
+## I01
+
+First 6.1.2 attempt: speaker probe tool and channel alignment
+
+[Details](versions/I01.md)
+
 ## M45d
 
 Variant of M45: same code, with differences in documents or data

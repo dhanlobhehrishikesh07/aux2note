@@ -49,9 +49,9 @@ If the phase will not fit, stop at a working step, mark it `part` on the board a
 ## Work board
 | Phase | Title | Depends on | Your PC | Status |
 |---|---|---|---|---|
-| P00a | Probe script for the two devices | none | run it | open |
+| P00a | Probe script for the two devices | none | run it | done (PC run pending) |
 | P00b | Record the measurements | P00a | YES | open |
-| P01 | Test baseline and safety fixes | none | short check | open |
+| P01 | Test baseline and safety fixes | none | short check | part |
 | P02a | USB device settings and open/close | P01 | yes | open |
 | P02b | Unplug and replug | P02a | yes | open |
 | P03a | Drift estimator and simulator | P01 | no | open |

@@ -1,5 +1,7 @@
 # Changelog
 
+- 6.1.2 integration pass: unmount frees the dongle; manual ear-speaker delay (basic calibration, saved with dongle name in usb612.json); Attach keeps your column map; Detach falls back to 6.0 hex; outline recording includes rears and heights. Not run on hardware.
+- P00a (6.1.2): added tools/probe_612.py, run_probe_612.bat and MEASUREMENTS_612.md. Not run on real hardware.
 - 6.0 wiring default: dh_column_map is now 2,3,0,1,4,5 (front = pink, side = green, rear = blue) in the app, speaker_test_cli --hex and hex_test.py. Not heard on real hardware.
 
 ## v071 Speed/drift fixes (import, resampling, rate sync & clock monitor)

@@ -45,10 +45,11 @@ class AudioEngine:
         self._log = log or (lambda *a, **k: None)
 
         self.stream = None
-        if getattr(self, "dual_bridge", None) is not None:
-            self.dual_bridge.stop()
-            self.dual_bridge = None
         self.is_active = False
+        # 6.1.2 basic calibration: delay on the six Realtek channels so TL/TR/sub line up
+        self.usb_align_ms = 0.0
+        self._align_buf = np.zeros((96000, 6), dtype=np.float32)   # 0.5 s at 192 kHz
+        self._align_w = 0
         self._clock_warned = False
         self.active_config = None
         self.mode_name = "IDLE"
@@ -428,7 +429,24 @@ class AudioEngine:
                 "belong to WASAPI, then try again.")
         raise RuntimeError(f"No audio mode could be opened. Last error: {last_error}. {hint}")
 
+    def _align_ears(self, q):
+        """Delay columns 0-5 of `q` in place by `usb_align_ms` (ring write, then delayed read)."""
+        buf, size, n, w = self._align_buf, len(self._align_buf), len(q), self._align_w
+        d = min(int(self.usb_align_ms * self.sample_rate / 1000.0 + 0.5), size - n)
+        first = min(n, size - w)
+        buf[w:w + first] = q[:first, :6]
+        buf[:n - first] = q[first:, :6]
+        r = (w - d) % size
+        first_r = min(n, size - r)
+        q[:first_r, :6] = buf[r:r + first_r]
+        q[first_r:, :6] = buf[:n - first_r]
+        self._align_w = (w + n) % size
+
     def close_stream(self):
+        if getattr(self, "dual_bridge", None) is not None:   # free the USB dongle too
+            self.dual_bridge.stop()
+            self.dual_bridge = None
+        self._align_buf.fill(0.0)
         if self.stream is not None:
             try:
                 self.stream.stop()
@@ -933,6 +951,8 @@ class AudioEngine:
             existing_mono = None
         elif quad is None:
             existing_mono = (mix_l + mix_r) * 0.5
+        elif quad.n_channels > 4:               # hex / 6.1.2: rears and heights too
+            existing_mono = quad.out[:frames].sum(axis=1) * 0.5
         else:                                   # quad: mix_l / mix_r are empty here
             qo = quad.out[:frames]
             existing_mono = (qo[:, 0] + qo[:, 1] + qo[:, 2] + qo[:, 3]) * 0.5
@@ -1175,6 +1195,8 @@ class AudioEngine:
                 sg = float(10.0 ** (sub_db / 20.0))
                 q[:, 6] += (sub * sg).astype(np.float32)
                 q[:, 7] += (sub * sg).astype(np.float32)
+        if has_usb and frames:
+            self._align_ears(q)
         lim = quad.limiter
         lim.apply(q)
         if n_ch == 8:
