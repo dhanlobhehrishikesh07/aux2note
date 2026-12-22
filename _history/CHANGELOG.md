@@ -1,5 +1,11 @@
 # Change log (reconstructed from saved folders)
 
+## M45b
+
+Variant of M45: same code, with differences in documents or data
+
+[Details](versions/M45b.md)
+
 ## M45a
 
 Rear speaker fix in the channel map; includes an audit of what works.
