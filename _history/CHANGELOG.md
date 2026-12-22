@@ -1,5 +1,11 @@
 # Change log (reconstructed from saved folders)
 
+## M41b
+
+Variant of M41: same code, with differences in documents or data
+
+[Details](versions/M41b.md)
+
 ## M41a
 
 First 6.1.2 output through a second USB audio device. Taken from the code.
