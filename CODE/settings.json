@@ -1,0 +1,32 @@
+{
+  "driver": "Windows WASAPI",
+  "exclusive": false,
+  "audio_defaults": 2,
+  "split": false,
+  "sample_rate": 48000,
+  "block_size": 256,
+  "out_channels": 6,
+  "record_offset_ms": 0.0,
+  "in_device": "None (output only)",
+  "out_device": "Speakers (Realtek(R) Audio)",
+  "calibration": null,
+  "ui_scale": 1.0,
+  "usb_enabled": true,
+  "usb_device": "Headphones (AB17X USB Audio)",
+  "usb_hostapi": "Windows WASAPI",
+  "dh612_latency_mode": "aligned",
+  "dh612_align_delay_ms": 28.0,
+  "usb_ratio_cache": {
+    "Speakers (Realtek(R) Audio)||Headphones (AB17X USB Audio)": 1.0000992307535859,
+    "Speakers (Realtek(R) Audio)||Speakers (Realtek(R) Audio)": 1.000175095960608
+  },
+  "live_pc_enabled": true,
+  "live_pc_device": "Stereo Mix (Realtek HD Audio Stereo input)",
+  "live_pc_backend": "sounddevice",
+  "live_pc_gain_db": 0.0,
+  "live_pc_ratio_cache": {
+    "Speakers (Realtek(R) Audio)||Stereo Mix (Realtek HD Audio Stereo input)": 0.9998872938478434
+  },
+  "ai_model_id": "builtin_causal_2stem",
+  "ai_threads": 2
+}

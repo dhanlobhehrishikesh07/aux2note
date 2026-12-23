@@ -1,5 +1,11 @@
 # Change log (reconstructed from saved folders)
 
+## C04
+
+Incomplete copy of v087 (many files missing)
+
+[Details](versions/C04.md)
+
 ## M50
 
 v087 (with v085, v086): native C99 processing and live AI stem routing.

@@ -4368,3 +4368,398 @@
 19:10:54 INFO  [SYS] Added empty track 'Track 1'. Arm it and hit Record to capture audio.
 19:10:54 INFO  [SYS] Added empty track 'Track 2'. Arm it and hit Record to capture audio.
 19:10:54 INFO  [SYS] Added empty track 'Track 3'. Arm it and hit Record to capture audio.
+00:49:16 DEBUG [BOOT] Scanning audio drivers in background...
+00:49:16 DEBUG [BOOT] ==============================================================================
+00:49:16 DEBUG [BOOT]            AUDIO DRIVER & DEVICE INVENTORY (FULL SYSTEM SCAN)
+00:49:16 DEBUG [BOOT] ==============================================================================
+00:49:16 DEBUG [PROBE] ID 00 | Driver: MME            | In: 2 Out: 0 | 44100 Hz |  - Input
+00:49:16 DEBUG [PROBE] ID 01 | Driver: MME            | In: 2 Out: 0 | 44100 Hz | Microphone (ZQ-1080RL HD Camera [DEFAULT-IN]
+00:49:16 DEBUG [PROBE] ID 02 | Driver: MME            | In: 0 Out: 2 | 44100 Hz |  - Output
+00:49:16 DEBUG [PROBE] ID 03 | Driver: MME            | In: 0 Out: 6 | 44100 Hz | Speakers (Realtek(R) Audio) [DEFAULT-OUT]
+00:49:16 DEBUG [PROBE] ID 04 | Driver: MME            | In: 0 Out: 2 | 44100 Hz | Headphones (AB17X USB Audio)
+00:49:16 DEBUG [PROBE] ID 05 | Driver: Windows DirectSound | In: 2 Out: 0 | 44100 Hz | Primary Sound Capture Driver [DEFAULT-IN]
+00:49:16 DEBUG [PROBE] ID 06 | Driver: Windows DirectSound | In: 2 Out: 0 | 44100 Hz | Microphone (ZQ-1080RL HD Camera)
+00:49:16 DEBUG [PROBE] ID 07 | Driver: Windows DirectSound | In: 0 Out: 6 | 44100 Hz | Primary Sound Driver [DEFAULT-OUT]
+00:49:16 DEBUG [PROBE] ID 08 | Driver: Windows DirectSound | In: 0 Out: 6 | 44100 Hz | Speakers (Realtek(R) Audio)
+00:49:16 DEBUG [PROBE] ID 09 | Driver: Windows DirectSound | In: 0 Out: 2 | 44100 Hz | Headphones (AB17X USB Audio)
+00:49:16 DEBUG [PROBE] ID 10 | Driver: ASIO           | In: 2 Out: 6 | 44100 Hz | ASIO4ALL v2 [DEFAULT-IN, DEFAULT-OUT]
+00:49:16 DEBUG [PROBE] ID 11 | Driver: ASIO           | In: 2 Out: 6 | 44100 Hz | Realtek ASIO
+00:49:16 DEBUG [PROBE] ID 12 | Driver: Windows WASAPI | In: 0 Out: 6 | 48000 Hz | Speakers (Realtek(R) Audio) [DEFAULT-OUT]
+00:49:16 DEBUG [PROBE] ID 13 | Driver: Windows WASAPI | In: 0 Out: 2 | 48000 Hz | Headphones (AB17X USB Audio)
+00:49:16 DEBUG [PROBE] ID 14 | Driver: Windows WASAPI | In: 2 Out: 0 | 16000 Hz | Microphone (ZQ-1080RL HD Camera) [DEFAULT-IN]
+00:49:16 DEBUG [PROBE] ID 15 | Driver: Windows WDM-KS | In: 0 Out: 2 | 44100 Hz | Headphones (Realtek HD Audio 2nd output)
+00:49:16 DEBUG [PROBE] ID 16 | Driver: Windows WDM-KS | In: 0 Out: 6 | 44100 Hz | Speakers (Realtek HDA Primary output) [DEFAULT-OUT]
+00:49:16 DEBUG [PROBE] ID 17 | Driver: Windows WDM-KS | In: 2 Out: 0 | 44100 Hz | Stereo Mix (Realtek HD Audio Stereo input)
+00:49:16 DEBUG [PROBE] ID 18 | Driver: Windows WDM-KS | In: 0 Out: 2 | 44100 Hz | Headphones (AB17X USB Audio)
+00:49:16 DEBUG [PROBE] ID 19 | Driver: Windows WDM-KS | In: 2 Out: 0 | 16000 Hz | Microphone (ZQ-1080RL HD Camera) [DEFAULT-IN]
+00:49:16 DEBUG [BOOT] ==============================================================================
+00:49:16 INFO  [SYS] 20 device(s) total | 9 usable input(s), 13 usable output(s). Select devices and MOUNT AUDIO ENGINE.
+00:49:30 INFO  [SYS] [AUDIO] Trying shared 48000/160 6ch out-only ...
+00:49:30 INFO  [SUCCESS] [AUDIO] Trying shared 48000/160 6ch out-only ... OK
+00:49:30 INFO  [SUCCESS] [AUDIO] Running: SHARED 48000 Hz / 160 6ch out-only
+00:49:30 INFO  [SUCCESS] [AUDIO] 6-channel output: FL FR SL SR RL RR on columns 0 - 5.
+00:49:30 INFO  [SYS] [AUDIO] Output-only mode (no input device): playback works; recording and latency calibration are disabled.
+00:49:30 WARN  [WARN] [HEX] 6-speaker mode is off: output mode is headphones, not multi_speakers. The stereo mix runs on FL and FR.
+00:49:30 WARN  [WARN] [AUDIO] Shared mode: expect higher latency (about 37 ms round trip).
+00:49:30 INFO  [SUCCESS] Audio engine mounted (SHARED 48000 Hz / 160 6ch out-only). Press PLAY to start the transport.
+00:49:35 INFO  [SUCCESS] [6.1.2] Secondary USB output active: [13] Headphones (AB17X USB Audio) @ 48000 Hz, latency=22.0 ms (DLL+PI drift sync ON, init_ratio=1.000000).
+00:49:35 INFO  [SUCCESS] [6.1.2] 8-speaker dome mode on: FL FR SL SR RL RR (Realtek 6ch, unfiltered) + TL TR + LR4 Sub (AB17X USB Altec VS4121). PI drift sync active.
+00:49:35 INFO  [SUCCESS] [6.1.2] Attached 'Headphones (AB17X USB Audio)' [Windows WASAPI] + desk_hex_612 (kept map 2,3,0,1,5,4).
+00:49:37 INFO  [SYS] [6.1.2] Estimated Ear Delay D = 28.0 ms (USB 22.0 + ring 28.0 - Realtek 22.0). For acoustic calibration, run run_probe_612.bat.
+00:49:59 INFO  [SUCCESS] [LIVE-PC] Active: Stereo Mix (Realtek HD Audio Stereo input) [sounddevice] @ 48000 Hz (3rd-clock DLL+PI sync ON, init_ratio=1.000000).
+00:49:59 INFO  [SYS] [6.1.2] Auto-selected Upmix preset: Music Dome (editable in Mixer / Layout).
+00:49:59 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 1, worst 1196%).
+00:50:00 WARN  [WARN] [AUDIO] 3 block(s) took longer than the block time (total 4, worst 1196%).
+00:50:00 WARN  [WARN] [AUDIO] 7 block(s) took longer than the block time (total 11, worst 1196%).
+00:50:00 WARN  [WARN] [AUDIO] 3 block(s) took longer than the block time (total 14, worst 1196%).
+00:50:01 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 15, worst 1196%).
+00:50:03 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 16, worst 1196%).
+00:50:04 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 17, worst 1196%).
+00:50:07 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 18, worst 1196%).
+00:50:08 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 19, worst 1196%).
+00:50:08 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 20, worst 1196%).
+00:50:11 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 21, worst 1196%).
+00:50:11 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 22, worst 1196%).
+00:50:11 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 23, worst 1196%).
+00:50:12 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 24, worst 1196%).
+00:50:13 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 25, worst 1196%).
+00:50:14 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 26, worst 1196%).
+00:50:17 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 27, worst 1196%).
+00:50:19 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 28, worst 1196%).
+00:50:19 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 29, worst 1196%).
+00:50:22 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 30, worst 1196%).
+00:50:25 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 31, worst 1196%).
+00:50:25 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 32, worst 1196%).
+00:50:27 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 33, worst 1196%).
+00:50:27 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 34, worst 1196%).
+00:50:28 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 35, worst 1196%).
+00:50:29 WARN  [WARN] [AUDIO] 2 block(s) took longer than the block time (total 37, worst 1196%).
+00:50:30 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 38, worst 1196%).
+00:50:31 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 39, worst 1196%).
+00:50:32 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 40, worst 1196%).
+00:50:33 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 41, worst 1196%).
+00:50:35 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 42, worst 1196%).
+00:50:36 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 43, worst 1196%).
+00:50:36 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 44, worst 1196%).
+00:50:37 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 45, worst 1196%).
+00:50:37 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 46, worst 1196%).
+00:50:38 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 47, worst 1196%).
+00:50:41 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 48, worst 1196%).
+00:50:41 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 49, worst 1196%).
+00:50:41 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 50, worst 1196%).
+00:50:42 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 51, worst 1196%).
+00:50:44 WARN  [WARN] [AUDIO] 9 block(s) took longer than the block time (total 60, worst 1196%).
+00:50:44 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 61, worst 1196%).
+00:50:44 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 62, worst 1196%).
+00:50:48 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 63, worst 1196%).
+00:50:48 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 64, worst 1196%).
+00:50:51 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 65, worst 1196%).
+00:50:51 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 66, worst 1196%).
+00:50:52 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 67, worst 1196%).
+00:50:54 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 68, worst 1196%).
+00:50:56 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 69, worst 1196%).
+00:50:59 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 70, worst 1196%).
+00:50:59 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 71, worst 1196%).
+00:51:02 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 72, worst 1196%).
+00:51:03 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 73, worst 1196%).
+00:51:05 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 74, worst 1196%).
+00:51:05 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 75, worst 1196%).
+00:51:07 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 76, worst 1196%).
+00:51:12 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 77, worst 1196%).
+00:51:14 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 78, worst 1196%).
+00:51:16 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 79, worst 1196%).
+00:51:19 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 80, worst 1196%).
+00:51:23 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 81, worst 1196%).
+00:51:27 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 82, worst 1196%).
+00:51:27 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 83, worst 1196%).
+00:51:29 WARN  [WARN] [AUDIO] 2 block(s) took longer than the block time (total 85, worst 1196%).
+00:51:30 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 86, worst 1196%).
+00:51:31 WARN  [WARN] [AUDIO] 2 block(s) took longer than the block time (total 88, worst 1196%).
+00:51:34 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 89, worst 1196%).
+00:51:35 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 90, worst 1196%).
+00:51:36 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 91, worst 1196%).
+00:51:40 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 92, worst 1196%).
+00:51:41 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 93, worst 1196%).
+00:51:42 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 94, worst 1196%).
+00:51:44 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 95, worst 1196%).
+00:51:45 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 96, worst 1196%).
+00:51:45 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 97, worst 1196%).
+00:51:47 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 98, worst 1196%).
+00:51:49 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 99, worst 1196%).
+00:51:51 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 100, worst 1196%).
+00:51:51 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 101, worst 1196%).
+00:51:53 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 102, worst 1196%).
+00:51:55 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 103, worst 1196%).
+00:51:56 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 104, worst 1196%).
+00:51:58 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 105, worst 1196%).
+00:51:59 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 106, worst 1196%).
+00:52:00 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 107, worst 1196%).
+00:52:00 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 108, worst 1196%).
+00:52:01 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 109, worst 1196%).
+00:52:02 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 110, worst 1196%).
+00:52:03 WARN  [WARN] [AUDIO] 5 block(s) took longer than the block time (total 115, worst 1196%).
+00:52:05 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 116, worst 1196%).
+00:52:06 WARN  [WARN] [AUDIO] 2 block(s) took longer than the block time (total 118, worst 1196%).
+00:52:07 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 119, worst 1196%).
+00:52:07 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 120, worst 1196%).
+00:52:09 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 121, worst 1196%).
+00:52:10 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 122, worst 1196%).
+00:52:11 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 123, worst 1196%).
+00:52:11 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 124, worst 1196%).
+00:52:14 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 125, worst 1196%).
+00:52:15 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 126, worst 1196%).
+00:52:17 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 127, worst 1196%).
+00:52:18 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 128, worst 1196%).
+00:52:18 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 129, worst 1196%).
+00:52:20 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 130, worst 1196%).
+00:52:22 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 131, worst 1196%).
+00:52:23 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 132, worst 1196%).
+00:52:23 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 133, worst 1196%).
+00:52:24 WARN  [WARN] [AUDIO] 2 block(s) took longer than the block time (total 135, worst 1196%).
+00:52:24 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 136, worst 1196%).
+00:52:25 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 137, worst 1196%).
+00:52:26 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 138, worst 1196%).
+00:52:27 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 139, worst 1196%).
+00:52:27 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 140, worst 1196%).
+00:52:29 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 141, worst 1196%).
+00:52:31 INFO  [SUCCESS] [AI-WORKER] Started isolated child process: Built-in Causal 2-Stem (Vocal / Music DSP)
+00:52:31 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 142, worst 1196%).
+00:54:24 INFO  [SYS] [6.1.2] Secondary USB output detached (running 6.0 / stereo).
+00:54:24 INFO  [SUCCESS] [HEX] 6-speaker mode on: live renderer for FL FR SL SR RL RR (whole-sample delay, no filter). Look-ahead mixing is off in this mode; master FX run on all six channels and one linked limiter protects them.
+00:54:26 INFO  [SYS] [LIVE-PC] Live PC audio capture stopped.
+00:54:26 INFO  [SYS] Audio engine unmounted.
+00:54:31 INFO  [SYS] [AUDIO] Trying shared 48000/256 6ch out-only ...
+00:54:31 INFO  [SUCCESS] [AUDIO] Trying shared 48000/256 6ch out-only ... OK
+00:54:31 INFO  [SUCCESS] [AUDIO] Running: SHARED 48000 Hz / 256 6ch out-only
+00:54:31 INFO  [SUCCESS] [AUDIO] 6-channel output: FL FR SL SR RL RR on columns 0 - 5.
+00:54:31 INFO  [SYS] [AUDIO] Output-only mode (no input device): playback works; recording and latency calibration are disabled.
+00:54:31 INFO  [SUCCESS] [LIVE-PC] Active: Stereo Mix (Realtek HD Audio Stereo input) [sounddevice] @ 48000 Hz (3rd-clock DLL+PI sync ON, init_ratio=1.000036).
+00:54:31 INFO  [SUCCESS] [HEX] 6-speaker mode on: live renderer for FL FR SL SR RL RR (whole-sample delay, no filter). Look-ahead mixing is off in this mode; master FX run on all six channels and one linked limiter protects them.
+00:54:31 WARN  [WARN] [AUDIO] Shared mode: expect higher latency (about 37 ms round trip).
+00:54:31 INFO  [SUCCESS] Audio engine mounted (SHARED 48000 Hz / 256 6ch out-only). Press PLAY to start the transport.
+00:54:35 INFO  [SUCCESS] [6.1.2] Secondary USB output active: [12] Speakers (Realtek(R) Audio) @ 48000 Hz, latency=22.0 ms (DLL+PI drift sync ON, init_ratio=1.000000).
+00:54:35 INFO  [SUCCESS] [6.1.2] 8-speaker dome mode on: FL FR SL SR RL RR (Realtek 6ch, unfiltered) + TL TR + LR4 Sub (AB17X USB Altec VS4121). PI drift sync active.
+00:54:35 INFO  [SUCCESS] [6.1.2] Attached 'Speakers (Realtek(R) Audio)' [Windows WASAPI] + desk_hex_612 (kept map 2,3,0,1,5,4).
+00:54:37 INFO  [SYS] [6.1.2] Estimated Ear Delay D = 28.0 ms (USB 22.0 + ring 28.0 - Realtek 22.0). For acoustic calibration, run run_probe_612.bat.
+00:54:43 INFO  [SUCCESS] [LIVE-PC] Active: Stereo Mix (Realtek HD Audio Stereo input) [sounddevice] @ 48000 Hz (3rd-clock DLL+PI sync ON, init_ratio=0.999503).
+00:54:46 INFO  [SYS] [6.1.2] Estimated Ear Delay D = 28.0 ms (USB 22.0 + ring 28.0 - Realtek 22.0). For acoustic calibration, run run_probe_612.bat.
+00:54:54 INFO  [SUCCESS] [AI-WORKER] Started isolated child process: Built-in Causal 4-Stem (Vocals / Drums / Bass / Other DSP)
+00:54:54 WARN  [WARN] [6.1.2] USB dongle lost or unplugged; falling back to 6.0 hex (ear speakers uninterrupted).
+00:54:54 INFO  [SUCCESS] [HEX] 6-speaker mode on: live renderer for FL FR SL SR RL RR (whole-sample delay, no filter). Look-ahead mixing is off in this mode; master FX run on all six channels and one linked limiter protects them.
+00:55:16 INFO  [SYS] [AI-WORKER] Stopped isolated AI worker.
+00:55:20 INFO  [SUCCESS] [6.1.2] Secondary USB output active: [12] Speakers (Realtek(R) Audio) @ 48000 Hz, latency=22.0 ms (DLL+PI drift sync ON, init_ratio=1.000097).
+00:55:20 INFO  [SUCCESS] [6.1.2] 8-speaker dome mode on: FL FR SL SR RL RR (Realtek 6ch, unfiltered) + TL TR + LR4 Sub (AB17X USB Altec VS4121). PI drift sync active.
+00:55:20 INFO  [SUCCESS] [6.1.2] Attached 'Speakers (Realtek(R) Audio)' [Windows WASAPI] + desk_hex_612 (kept map 2,3,0,1,5,4).
+00:55:22 INFO  [SYS] [6.1.2] Estimated Ear Delay D = 28.0 ms (USB 22.0 + ring 28.0 - Realtek 22.0). For acoustic calibration, run run_probe_612.bat.
+00:55:37 INFO  [SYS] [6.1.2] Estimated Ear Delay D = 28.0 ms (USB 22.0 + ring 28.0 - Realtek 22.0). For acoustic calibration, run run_probe_612.bat.
+00:55:40 INFO  [SUCCESS] [LIVE-PC] Active: Stereo Mix (Realtek HD Audio Stereo input) [sounddevice] @ 48000 Hz (3rd-clock DLL+PI sync ON, init_ratio=0.999836).
+00:55:56 INFO  [SUCCESS] [AI-WORKER] Started isolated child process: Built-in Causal 2-Stem (Vocal / Music DSP)
+00:55:57 WARN  [WARN] [6.1.2] USB dongle lost or unplugged; falling back to 6.0 hex (ear speakers uninterrupted).
+00:55:57 INFO  [SUCCESS] [HEX] 6-speaker mode on: live renderer for FL FR SL SR RL RR (whole-sample delay, no filter). Look-ahead mixing is off in this mode; master FX run on all six channels and one linked limiter protects them.
+00:56:39 INFO  [SYS] [AI-WORKER] Stopped isolated AI worker.
+00:56:44 INFO  [SYS] [6.1.2] Secondary USB output detached (running 6.0 / stereo).
+00:56:47 INFO  [SUCCESS] [6.1.2] Secondary USB output active: [13] Headphones (AB17X USB Audio) @ 48000 Hz, latency=22.0 ms (DLL+PI drift sync ON, init_ratio=0.999996).
+00:56:47 INFO  [SUCCESS] [6.1.2] 8-speaker dome mode on: FL FR SL SR RL RR (Realtek 6ch, unfiltered) + TL TR + LR4 Sub (AB17X USB Altec VS4121). PI drift sync active.
+00:56:47 INFO  [SUCCESS] [6.1.2] Attached 'Headphones (AB17X USB Audio)' [Windows WASAPI] + desk_hex_612 (kept map 2,3,0,1,5,4).
+00:56:49 INFO  [SYS] [6.1.2] Estimated Ear Delay D = 28.0 ms (USB 22.0 + ring 28.0 - Realtek 22.0). For acoustic calibration, run run_probe_612.bat.
+00:56:59 INFO  [SUCCESS] [LIVE-PC] Active: Stereo Mix (Realtek HD Audio Stereo input) [sounddevice] @ 48000 Hz (3rd-clock DLL+PI sync ON, init_ratio=0.999836).
+00:57:03 INFO  [SYS] [6.1.2] Estimated Ear Delay D = 28.0 ms (USB 22.0 + ring 28.0 - Realtek 22.0). For acoustic calibration, run run_probe_612.bat.
+00:57:07 INFO  [SUCCESS] [6.1.2] Secondary USB output active: [13] Headphones (AB17X USB Audio) @ 48000 Hz, latency=22.0 ms (DLL+PI drift sync ON, init_ratio=0.999996).
+00:57:09 INFO  [SYS] [6.1.2] Estimated Ear Delay D = 28.0 ms (USB 22.0 + ring 28.0 - Realtek 22.0). For acoustic calibration, run run_probe_612.bat.
+00:57:12 INFO  [SUCCESS] [LIVE-PC] Active: Stereo Mix (Realtek HD Audio Stereo input) [sounddevice] @ 48000 Hz (3rd-clock DLL+PI sync ON, init_ratio=0.999836).
+00:57:17 INFO  [SUCCESS] [AI-WORKER] Started isolated child process: Built-in Causal 2-Stem (Vocal / Music DSP)
+00:58:10 INFO  [SUCCESS] [6.1.2] Secondary USB output active: [13] Headphones (AB17X USB Audio) @ 48000 Hz, latency=22.0 ms (DLL+PI drift sync ON, init_ratio=0.999996).
+00:58:13 INFO  [SYS] [LIVE-PC] Live PC audio capture stopped.
+00:58:13 INFO  [SYS] [6.1.2] Secondary USB output stopped.
+00:58:25 DEBUG [BOOT] Scanning audio drivers in background...
+00:58:25 DEBUG [BOOT] ==============================================================================
+00:58:25 DEBUG [BOOT]            AUDIO DRIVER & DEVICE INVENTORY (FULL SYSTEM SCAN)
+00:58:25 DEBUG [BOOT] ==============================================================================
+00:58:25 DEBUG [PROBE] ID 00 | Driver: MME            | In: 2 Out: 0 | 44100 Hz |  - Input
+00:58:25 DEBUG [PROBE] ID 01 | Driver: MME            | In: 2 Out: 0 | 44100 Hz | Microphone (ZQ-1080RL HD Camera [DEFAULT-IN]
+00:58:25 DEBUG [PROBE] ID 02 | Driver: MME            | In: 0 Out: 2 | 44100 Hz |  - Output
+00:58:25 DEBUG [PROBE] ID 03 | Driver: MME            | In: 0 Out: 6 | 44100 Hz | Speakers (Realtek(R) Audio) [DEFAULT-OUT]
+00:58:25 DEBUG [PROBE] ID 04 | Driver: MME            | In: 0 Out: 2 | 44100 Hz | Headphones (AB17X USB Audio)
+00:58:25 DEBUG [PROBE] ID 05 | Driver: Windows DirectSound | In: 2 Out: 0 | 44100 Hz | Primary Sound Capture Driver [DEFAULT-IN]
+00:58:25 DEBUG [PROBE] ID 06 | Driver: Windows DirectSound | In: 2 Out: 0 | 44100 Hz | Microphone (ZQ-1080RL HD Camera)
+00:58:25 DEBUG [PROBE] ID 07 | Driver: Windows DirectSound | In: 0 Out: 6 | 44100 Hz | Primary Sound Driver [DEFAULT-OUT]
+00:58:25 DEBUG [PROBE] ID 08 | Driver: Windows DirectSound | In: 0 Out: 6 | 44100 Hz | Speakers (Realtek(R) Audio)
+00:58:25 DEBUG [PROBE] ID 09 | Driver: Windows DirectSound | In: 0 Out: 2 | 44100 Hz | Headphones (AB17X USB Audio)
+00:58:25 DEBUG [PROBE] ID 10 | Driver: ASIO           | In: 2 Out: 6 | 44100 Hz | ASIO4ALL v2 [DEFAULT-IN, DEFAULT-OUT]
+00:58:25 DEBUG [PROBE] ID 11 | Driver: ASIO           | In: 2 Out: 6 | 44100 Hz | Realtek ASIO
+00:58:25 DEBUG [PROBE] ID 12 | Driver: Windows WASAPI | In: 0 Out: 6 | 48000 Hz | Speakers (Realtek(R) Audio) [DEFAULT-OUT]
+00:58:25 DEBUG [PROBE] ID 13 | Driver: Windows WASAPI | In: 0 Out: 2 | 48000 Hz | Headphones (AB17X USB Audio)
+00:58:25 DEBUG [PROBE] ID 14 | Driver: Windows WASAPI | In: 2 Out: 0 | 16000 Hz | Microphone (ZQ-1080RL HD Camera) [DEFAULT-IN]
+00:58:25 DEBUG [PROBE] ID 15 | Driver: Windows WDM-KS | In: 0 Out: 2 | 44100 Hz | Headphones (Realtek HD Audio 2nd output)
+00:58:25 DEBUG [PROBE] ID 16 | Driver: Windows WDM-KS | In: 0 Out: 6 | 44100 Hz | Speakers (Realtek HDA Primary output) [DEFAULT-OUT]
+00:58:25 DEBUG [PROBE] ID 17 | Driver: Windows WDM-KS | In: 2 Out: 0 | 44100 Hz | Stereo Mix (Realtek HD Audio Stereo input)
+00:58:25 DEBUG [PROBE] ID 18 | Driver: Windows WDM-KS | In: 0 Out: 2 | 44100 Hz | Headphones (AB17X USB Audio)
+00:58:25 DEBUG [PROBE] ID 19 | Driver: Windows WDM-KS | In: 2 Out: 0 | 16000 Hz | Microphone (ZQ-1080RL HD Camera) [DEFAULT-IN]
+00:58:25 DEBUG [BOOT] ==============================================================================
+00:58:25 INFO  [SYS] 20 device(s) total | 9 usable input(s), 13 usable output(s). Select devices and MOUNT AUDIO ENGINE.
+00:58:32 INFO  [SYS] [AUDIO] Trying shared 48000/256 6ch out-only ...
+00:58:32 INFO  [SUCCESS] [AUDIO] Trying shared 48000/256 6ch out-only ... OK
+00:58:32 INFO  [SUCCESS] [AUDIO] Running: SHARED 48000 Hz / 256 6ch out-only
+00:58:32 INFO  [SUCCESS] [AUDIO] 6-channel output: FL FR SL SR RL RR on columns 0 - 5.
+00:58:32 INFO  [SYS] [AUDIO] Output-only mode (no input device): playback works; recording and latency calibration are disabled.
+00:58:32 INFO  [SUCCESS] [6.1.2] Secondary USB output active: [13] Headphones (AB17X USB Audio) @ 48000 Hz, latency=22.0 ms (DLL+PI drift sync ON, init_ratio=0.999996).
+00:58:32 INFO  [SUCCESS] [LIVE-PC] Active: Stereo Mix (Realtek HD Audio Stereo input) [sounddevice] @ 48000 Hz (3rd-clock DLL+PI sync ON, init_ratio=0.999836).
+00:58:32 WARN  [WARN] [HEX] 6-speaker mode is off: output mode is headphones, not multi_speakers. The stereo mix runs on FL and FR.
+00:58:32 WARN  [WARN] [AUDIO] Shared mode: expect higher latency (about 37 ms round trip).
+00:58:32 INFO  [SUCCESS] Audio engine mounted (SHARED 48000 Hz / 256 6ch out-only). Press PLAY to start the transport.
+00:58:36 INFO  [SUCCESS] [6.1.2] Secondary USB output active: [13] Headphones (AB17X USB Audio) @ 48000 Hz, latency=22.0 ms (DLL+PI drift sync ON, init_ratio=0.999996).
+00:58:36 INFO  [SUCCESS] [6.1.2] 8-speaker dome mode on: FL FR SL SR RL RR (Realtek 6ch, unfiltered) + TL TR + LR4 Sub (AB17X USB Altec VS4121). PI drift sync active.
+00:58:36 INFO  [SUCCESS] [6.1.2] Attached 'Headphones (AB17X USB Audio)' [Windows WASAPI] + desk_hex_612 (kept map 2,3,0,1,5,4).
+00:58:43 INFO  [SYS] [6.1.2] Estimated Ear Delay D = 28.0 ms (USB 22.0 + ring 28.0 - Realtek 22.0). For acoustic calibration, run run_probe_612.bat.
+00:58:46 INFO  [SYS] [6.1.2] Estimated Ear Delay D = 28.0 ms (USB 22.0 + ring 28.0 - Realtek 22.0). For acoustic calibration, run run_probe_612.bat.
+00:58:53 INFO  [SYS] [LIVE-PC] Live PC audio input stopped.
+00:59:11 INFO  [SUCCESS] Imported 'Yad Lagla  Official Full Video Song (2016) Nagraj Popatrao Manjule.mp3' as new track (318.62s, stereo 2ch -> STEREO-PAE 6.1.2 ready, ffmpeg).
+00:59:31 INFO  [SUCCESS] [AI-WORKER] Started isolated child process: Built-in Causal 4-Stem (Vocals / Drums / Bass / Other DSP)
+00:59:43 INFO  [SYS] [AI-WORKER] Stopped isolated AI worker.
+00:59:48 INFO  [SUCCESS] [6.1.2] Secondary USB output active: [13] Headphones (AB17X USB Audio) @ 48000 Hz, latency=22.0 ms (DLL+PI drift sync ON, init_ratio=1.000137).
+00:59:52 INFO  [SYS] [6.1.2] Estimated Ear Delay D = 28.0 ms (USB 22.0 + ring 28.0 - Realtek 22.0). For acoustic calibration, run run_probe_612.bat.
+01:00:14 INFO  [SUCCESS] [6.1.2] Secondary USB output active: [13] Headphones (AB17X USB Audio) @ 48000 Hz, latency=22.0 ms (DLL+PI drift sync ON, init_ratio=1.000137).
+01:00:15 INFO  [SYS] [6.1.2] Secondary USB output detached (running 6.0 / stereo).
+01:00:15 INFO  [SUCCESS] [HEX] 6-speaker mode on: live renderer for FL FR SL SR RL RR (whole-sample delay, no filter). Look-ahead mixing is off in this mode; master FX run on all six channels and one linked limiter protects them.
+01:00:17 INFO  [SUCCESS] [6.1.2] Secondary USB output active: [13] Headphones (AB17X USB Audio) @ 48000 Hz, latency=22.0 ms (DLL+PI drift sync ON, init_ratio=1.000137).
+01:00:17 INFO  [SUCCESS] [6.1.2] 8-speaker dome mode on: FL FR SL SR RL RR (Realtek 6ch, unfiltered) + TL TR + LR4 Sub (AB17X USB Altec VS4121). PI drift sync active.
+01:00:17 INFO  [SUCCESS] [6.1.2] Attached 'Headphones (AB17X USB Audio)' [Windows WASAPI] + desk_hex_612 (kept map 2,3,0,1,5,4).
+01:00:20 INFO  [SYS] [6.1.2] Estimated Ear Delay D = 28.0 ms (USB 22.0 + ring 28.0 - Realtek 22.0). For acoustic calibration, run run_probe_612.bat.
+01:00:54 INFO  [SUCCESS] [AI-WORKER] Started isolated child process: Built-in Causal 2-Stem (Vocal / Music DSP)
+01:01:38 INFO  [SYS] [6.1.2] Secondary USB output stopped.
+01:01:38 INFO  [SYS] Audio engine unmounted.
+01:01:39 INFO  [SYS] [AUDIO] Trying shared 48000/256 6ch out-only ...
+01:01:40 INFO  [SUCCESS] [AUDIO] Trying shared 48000/256 6ch out-only ... OK
+01:01:40 INFO  [SUCCESS] [AUDIO] Running: SHARED 48000 Hz / 256 6ch out-only
+01:01:40 INFO  [SUCCESS] [AUDIO] 6-channel output: FL FR SL SR RL RR on columns 0 - 5.
+01:01:40 INFO  [SYS] [AUDIO] Output-only mode (no input device): playback works; recording and latency calibration are disabled.
+01:01:40 INFO  [SUCCESS] [6.1.2] Secondary USB output active: [13] Headphones (AB17X USB Audio) @ 48000 Hz, latency=22.0 ms (DLL+PI drift sync ON, init_ratio=1.000137).
+01:01:40 INFO  [SUCCESS] [6.1.2] 8-speaker dome mode on: FL FR SL SR RL RR (Realtek 6ch, unfiltered) + TL TR + LR4 Sub (AB17X USB Altec VS4121). PI drift sync active.
+01:01:40 WARN  [WARN] [AUDIO] Shared mode: expect higher latency (about 37 ms round trip).
+01:01:40 INFO  [SUCCESS] Audio engine mounted (SHARED 48000 Hz / 256 6ch out-only). Press PLAY to start the transport.
+01:01:43 INFO  [SUCCESS] [6.1.2] Secondary USB output active: [12] Speakers (Realtek(R) Audio) @ 48000 Hz, latency=22.0 ms (DLL+PI drift sync ON, init_ratio=1.000097).
+01:01:43 INFO  [SUCCESS] [6.1.2] Attached 'Speakers (Realtek(R) Audio)' [Windows WASAPI] + desk_hex_612 (kept map 2,3,0,1,5,4).
+01:01:46 INFO  [SYS] [6.1.2] Estimated Ear Delay D = 28.0 ms (USB 22.0 + ring 28.0 - Realtek 22.0). For acoustic calibration, run run_probe_612.bat.
+01:02:11 INFO  [SUCCESS] [AI-WORKER] Started isolated child process: Built-in Causal 2-Stem (Vocal / Music DSP)
+01:02:11 WARN  [WARN] [6.1.2] USB dongle lost or unplugged; falling back to 6.0 hex (ear speakers uninterrupted).
+01:02:11 INFO  [SUCCESS] [HEX] 6-speaker mode on: live renderer for FL FR SL SR RL RR (whole-sample delay, no filter). Look-ahead mixing is off in this mode; master FX run on all six channels and one linked limiter protects them.
+01:02:35 INFO  [SUCCESS] [6.1.2] Secondary USB output active: [12] Speakers (Realtek(R) Audio) @ 48000 Hz, latency=22.0 ms (DLL+PI drift sync ON, init_ratio=1.000175).
+01:02:35 INFO  [SUCCESS] [6.1.2] 8-speaker dome mode on: FL FR SL SR RL RR (Realtek 6ch, unfiltered) + TL TR + LR4 Sub (AB17X USB Altec VS4121). PI drift sync active.
+01:02:35 INFO  [SUCCESS] [6.1.2] Attached 'Speakers (Realtek(R) Audio)' [Windows WASAPI] + desk_hex_612 (kept map 2,3,0,1,5,4).
+01:02:37 INFO  [SYS] [6.1.2] Estimated Ear Delay D = 28.0 ms (USB 22.0 + ring 28.0 - Realtek 22.0). For acoustic calibration, run run_probe_612.bat.
+01:03:24 INFO  [SYS] [6.1.2] Secondary USB output stopped.
+07:36:49 DEBUG [BOOT] Scanning audio drivers in background...
+07:36:49 DEBUG [BOOT] ==============================================================================
+07:36:49 DEBUG [BOOT]            AUDIO DRIVER & DEVICE INVENTORY (FULL SYSTEM SCAN)
+07:36:49 DEBUG [BOOT] ==============================================================================
+07:36:49 DEBUG [PROBE] ID 00 | Driver: MME            | In: 2 Out: 0 | 44100 Hz |  - Input
+07:36:49 DEBUG [PROBE] ID 01 | Driver: MME            | In: 2 Out: 0 | 44100 Hz | Microphone (ZQ-1080RL HD Camera [DEFAULT-IN]
+07:36:49 DEBUG [PROBE] ID 02 | Driver: MME            | In: 0 Out: 2 | 44100 Hz |  - Output
+07:36:49 DEBUG [PROBE] ID 03 | Driver: MME            | In: 0 Out: 6 | 44100 Hz | Speakers (Realtek(R) Audio) [DEFAULT-OUT]
+07:36:49 DEBUG [PROBE] ID 04 | Driver: MME            | In: 0 Out: 2 | 44100 Hz | Headphones (AB17X USB Audio)
+07:36:49 DEBUG [PROBE] ID 05 | Driver: Windows DirectSound | In: 2 Out: 0 | 44100 Hz | Primary Sound Capture Driver [DEFAULT-IN]
+07:36:49 DEBUG [PROBE] ID 06 | Driver: Windows DirectSound | In: 2 Out: 0 | 44100 Hz | Microphone (ZQ-1080RL HD Camera)
+07:36:49 DEBUG [PROBE] ID 07 | Driver: Windows DirectSound | In: 0 Out: 6 | 44100 Hz | Primary Sound Driver [DEFAULT-OUT]
+07:36:49 DEBUG [PROBE] ID 08 | Driver: Windows DirectSound | In: 0 Out: 6 | 44100 Hz | Speakers (Realtek(R) Audio)
+07:36:49 DEBUG [PROBE] ID 09 | Driver: Windows DirectSound | In: 0 Out: 2 | 44100 Hz | Headphones (AB17X USB Audio)
+07:36:49 DEBUG [PROBE] ID 10 | Driver: ASIO           | In: 2 Out: 6 | 44100 Hz | ASIO4ALL v2 [DEFAULT-IN, DEFAULT-OUT]
+07:36:49 DEBUG [PROBE] ID 11 | Driver: ASIO           | In: 2 Out: 6 | 44100 Hz | Realtek ASIO
+07:36:49 DEBUG [PROBE] ID 12 | Driver: Windows WASAPI | In: 0 Out: 6 | 48000 Hz | Speakers (Realtek(R) Audio) [DEFAULT-OUT]
+07:36:49 DEBUG [PROBE] ID 13 | Driver: Windows WASAPI | In: 0 Out: 2 | 48000 Hz | Headphones (AB17X USB Audio)
+07:36:49 DEBUG [PROBE] ID 14 | Driver: Windows WASAPI | In: 2 Out: 0 | 16000 Hz | Microphone (ZQ-1080RL HD Camera) [DEFAULT-IN]
+07:36:49 DEBUG [PROBE] ID 15 | Driver: Windows WDM-KS | In: 0 Out: 2 | 44100 Hz | Headphones (Realtek HD Audio 2nd output)
+07:36:49 DEBUG [PROBE] ID 16 | Driver: Windows WDM-KS | In: 0 Out: 6 | 44100 Hz | Speakers (Realtek HDA Primary output) [DEFAULT-OUT]
+07:36:49 DEBUG [PROBE] ID 17 | Driver: Windows WDM-KS | In: 2 Out: 0 | 44100 Hz | Stereo Mix (Realtek HD Audio Stereo input)
+07:36:49 DEBUG [PROBE] ID 18 | Driver: Windows WDM-KS | In: 0 Out: 2 | 44100 Hz | Headphones (AB17X USB Audio)
+07:36:49 DEBUG [PROBE] ID 19 | Driver: Windows WDM-KS | In: 2 Out: 0 | 16000 Hz | Microphone (ZQ-1080RL HD Camera) [DEFAULT-IN]
+07:36:49 DEBUG [BOOT] ==============================================================================
+07:36:49 INFO  [SYS] 20 device(s) total | 9 usable input(s), 13 usable output(s). Select devices and MOUNT AUDIO ENGINE.
+07:36:54 INFO  [SYS] [AUDIO] Trying shared 48000/256 6ch out-only ...
+07:36:54 INFO  [SUCCESS] [AUDIO] Trying shared 48000/256 6ch out-only ... OK
+07:36:54 INFO  [SUCCESS] [AUDIO] Running: SHARED 48000 Hz / 256 6ch out-only
+07:36:54 INFO  [SUCCESS] [AUDIO] 6-channel output: FL FR SL SR RL RR on columns 0 - 5.
+07:36:54 INFO  [SYS] [AUDIO] Output-only mode (no input device): playback works; recording and latency calibration are disabled.
+07:36:54 INFO  [SUCCESS] [6.1.2] Secondary USB output active: [3] Speakers (Realtek(R) Audio) @ 48000 Hz, latency=96.0 ms (DLL+PI drift sync ON, init_ratio=1.000175).
+07:36:54 WARN  [WARN] [HEX] 6-speaker mode is off: output mode is headphones, not multi_speakers. The stereo mix runs on FL and FR.
+07:36:54 WARN  [WARN] [AUDIO] Shared mode: expect higher latency (about 37 ms round trip).
+07:36:54 INFO  [SUCCESS] Audio engine mounted (SHARED 48000 Hz / 256 6ch out-only). Press PLAY to start the transport.
+07:36:56 INFO  [SUCCESS] [6.1.2] Secondary USB output active: [12] Speakers (Realtek(R) Audio) @ 48000 Hz, latency=22.0 ms (DLL+PI drift sync ON, init_ratio=1.000175).
+07:36:56 INFO  [SUCCESS] [6.1.2] 8-speaker dome mode on: FL FR SL SR RL RR (Realtek 6ch, unfiltered) + TL TR + LR4 Sub (AB17X USB Altec VS4121). PI drift sync active.
+07:36:56 INFO  [SUCCESS] [6.1.2] Attached 'Speakers (Realtek(R) Audio)' [Windows WASAPI] + desk_hex_612 (kept map 2,3,0,1,5,4).
+07:37:01 INFO  [SYS] [6.1.2] Secondary USB output detached (running 6.0 / stereo).
+07:37:01 INFO  [SUCCESS] [HEX] 6-speaker mode on: live renderer for FL FR SL SR RL RR (whole-sample delay, no filter). Look-ahead mixing is off in this mode; master FX run on all six channels and one linked limiter protects them.
+07:37:05 INFO  [SYS] Audio engine unmounted.
+07:37:05 INFO  [SYS] [AUDIO] Trying shared 48000/256 6ch out-only ...
+07:37:05 INFO  [SUCCESS] [AUDIO] Trying shared 48000/256 6ch out-only ... OK
+07:37:05 INFO  [SUCCESS] [AUDIO] Running: SHARED 48000 Hz / 256 6ch out-only
+07:37:05 INFO  [SUCCESS] [AUDIO] 6-channel output: FL FR SL SR RL RR on columns 0 - 5.
+07:37:05 INFO  [SYS] [AUDIO] Output-only mode (no input device): playback works; recording and latency calibration are disabled.
+07:37:05 INFO  [SUCCESS] [HEX] 6-speaker mode on: live renderer for FL FR SL SR RL RR (whole-sample delay, no filter). Look-ahead mixing is off in this mode; master FX run on all six channels and one linked limiter protects them.
+07:37:05 WARN  [WARN] [AUDIO] Shared mode: expect higher latency (about 37 ms round trip).
+07:37:05 INFO  [SUCCESS] Audio engine mounted (SHARED 48000 Hz / 256 6ch out-only). Press PLAY to start the transport.
+07:37:09 INFO  [SUCCESS] [6.1.2] Secondary USB output active: [13] Headphones (AB17X USB Audio) @ 48000 Hz, latency=22.0 ms (DLL+PI drift sync ON, init_ratio=1.000137).
+07:37:09 INFO  [SUCCESS] [6.1.2] 8-speaker dome mode on: FL FR SL SR RL RR (Realtek 6ch, unfiltered) + TL TR + LR4 Sub (AB17X USB Altec VS4121). PI drift sync active.
+07:37:09 INFO  [SUCCESS] [6.1.2] Attached 'Headphones (AB17X USB Audio)' [Windows WASAPI] + desk_hex_612 (kept map 2,3,0,1,5,4).
+07:37:15 INFO  [SUCCESS] [LIVE-PC] Active: Stereo Mix (Realtek HD Audio Stereo input) [sounddevice] @ 48000 Hz (3rd-clock DLL+PI sync ON, init_ratio=1.000003).
+07:37:15 INFO  [SYS] [6.1.2] Auto-selected Upmix preset: Music Dome (editable in Mixer / Layout).
+07:38:31 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 1, worst 128%).
+07:39:01 INFO  [SYS] [LIVE-PC] Live PC audio capture stopped.
+07:39:01 INFO  [SYS] [6.1.2] Secondary USB output stopped.
+07:39:01 INFO  [SYS] Audio engine unmounted.
+07:39:02 INFO  [SYS] [AUDIO] Trying shared 48000/256 6ch out-only ...
+07:39:02 INFO  [SUCCESS] [AUDIO] Trying shared 48000/256 6ch out-only ... OK
+07:39:02 INFO  [SUCCESS] [AUDIO] Running: SHARED 48000 Hz / 256 6ch out-only
+07:39:02 INFO  [SUCCESS] [AUDIO] 6-channel output: FL FR SL SR RL RR on columns 0 - 5.
+07:39:02 INFO  [SYS] [AUDIO] Output-only mode (no input device): playback works; recording and latency calibration are disabled.
+07:39:02 INFO  [SUCCESS] [6.1.2] Secondary USB output active: [13] Headphones (AB17X USB Audio) @ 48000 Hz, latency=22.0 ms (DLL+PI drift sync ON, init_ratio=0.999053).
+07:39:02 INFO  [SUCCESS] [LIVE-PC] Active: Stereo Mix (Realtek HD Audio Stereo input) [sounddevice] @ 48000 Hz (3rd-clock DLL+PI sync ON, init_ratio=1.000975).
+07:39:02 INFO  [SUCCESS] [6.1.2] 8-speaker dome mode on: FL FR SL SR RL RR (Realtek 6ch, unfiltered) + TL TR + LR4 Sub (AB17X USB Altec VS4121). PI drift sync active.
+07:39:02 WARN  [WARN] [AUDIO] Shared mode: expect higher latency (about 37 ms round trip).
+07:39:02 INFO  [SUCCESS] Audio engine mounted (SHARED 48000 Hz / 256 6ch out-only). Press PLAY to start the transport.
+07:39:06 WARN  [WARN] [AUDIO] 2 block(s) took longer than the block time (total 2, worst 102%).
+07:39:20 INFO  [SYS] [LIVE-PC] Live PC audio capture stopped.
+07:39:20 INFO  [SYS] [6.1.2] Secondary USB output stopped.
+07:39:20 INFO  [SYS] Audio engine unmounted.
+07:39:23 INFO  [SYS] [AUDIO] Trying shared 48000/256 6ch out-only ...
+07:39:23 INFO  [SUCCESS] [AUDIO] Trying shared 48000/256 6ch out-only ... OK
+07:39:23 INFO  [SUCCESS] [AUDIO] Running: SHARED 48000 Hz / 256 6ch out-only
+07:39:23 INFO  [SUCCESS] [AUDIO] 6-channel output: FL FR SL SR RL RR on columns 0 - 5.
+07:39:23 INFO  [SYS] [AUDIO] Output-only mode (no input device): playback works; recording and latency calibration are disabled.
+07:39:23 INFO  [SUCCESS] [6.1.2] Secondary USB output active: [13] Headphones (AB17X USB Audio) @ 48000 Hz, latency=22.0 ms (DLL+PI drift sync ON, init_ratio=0.999886).
+07:39:24 INFO  [SUCCESS] [LIVE-PC] Active: Stereo Mix (Realtek HD Audio Stereo input) [sounddevice] @ 48000 Hz (3rd-clock DLL+PI sync ON, init_ratio=1.000078).
+07:39:24 INFO  [SUCCESS] [6.1.2] 8-speaker dome mode on: FL FR SL SR RL RR (Realtek 6ch, unfiltered) + TL TR + LR4 Sub (AB17X USB Altec VS4121). PI drift sync active.
+07:39:24 WARN  [WARN] [AUDIO] Shared mode: expect higher latency (about 37 ms round trip).
+07:39:24 INFO  [SUCCESS] Audio engine mounted (SHARED 48000 Hz / 256 6ch out-only). Press PLAY to start the transport.
+07:39:24 WARN  [WARN] [AUDIO] 3 block(s) took longer than the block time (total 3, worst 407%).
+07:39:26 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 4, worst 407%).
+07:39:28 WARN  [WARN] [AUDIO] 10 block(s) took longer than the block time (total 14, worst 407%).
+07:39:28 WARN  [WARN] [AUDIO] 9 block(s) took longer than the block time (total 23, worst 407%).
+07:39:28 WARN  [WARN] [AUDIO] 7 block(s) took longer than the block time (total 30, worst 407%).
+07:39:28 WARN  [WARN] [AUDIO] 10 block(s) took longer than the block time (total 40, worst 407%).
+07:39:29 WARN  [WARN] [CLOCK] Audio stream clock drift detected: nominal 48000 Hz vs measured 46217.4 Hz (0.9629x, -3.71%). Playback speed will drift vs real time; switch driver/mode (e.g., Windows WASAPI Shared).
+07:39:29 INFO  [SUCCESS] [LAYOUT] Applied auto time/level alignment to all enabled speakers.
+07:39:29 WARN  [WARN] [AUDIO] 3 block(s) took longer than the block time (total 43, worst 407%).
+07:39:29 WARN  [WARN] [AUDIO] 8 block(s) took longer than the block time (total 51, worst 407%).
+07:39:33 WARN  [WARN] [AUDIO] 8 block(s) took longer than the block time (total 59, worst 407%).
+07:39:33 WARN  [WARN] [AUDIO] 10 block(s) took longer than the block time (total 69, worst 407%).
+07:39:33 WARN  [WARN] [AUDIO] 5 block(s) took longer than the block time (total 74, worst 407%).
+07:39:33 WARN  [WARN] [AUDIO] 10 block(s) took longer than the block time (total 84, worst 407%).
+07:39:34 WARN  [WARN] [AUDIO] 5 block(s) took longer than the block time (total 89, worst 622%).
+07:39:34 INFO  [SUCCESS] [LAYOUT] Applied auto time/level alignment to all enabled speakers.
+07:39:34 WARN  [WARN] [AUDIO] 11 block(s) took longer than the block time (total 100, worst 622%).
+07:39:35 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 101, worst 622%).
+07:39:42 INFO  [SYS] [6.1.2] Estimated Ear Delay D = 28.0 ms (USB 22.0 + ring 28.0 - Realtek 22.0). For acoustic calibration, run run_probe_612.bat.
+07:39:46 INFO  [SUCCESS] [6.1.2] Secondary USB output active: [13] Headphones (AB17X USB Audio) @ 48000 Hz, latency=22.0 ms (DLL+PI drift sync ON, init_ratio=0.999886).
+07:39:46 INFO  [SUCCESS] [6.1.2] Attached 'Headphones (AB17X USB Audio)' [Windows WASAPI] + desk_hex_612 (kept map 2,3,0,1,5,4).
+07:39:48 INFO  [SYS] [6.1.2] Estimated Ear Delay D = 28.0 ms (USB 22.0 + ring 28.0 - Realtek 22.0). For acoustic calibration, run run_probe_612.bat.
+07:39:56 INFO  [SYS] [LIVE-PC] Live PC audio input stopped.
+07:40:01 INFO  [SUCCESS] [LIVE-PC] Active: Stereo Mix (Realtek HD Audio Stereo input) [sounddevice] @ 48000 Hz (3rd-clock DLL+PI sync ON, init_ratio=1.000078).
+07:40:50 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 102, worst 622%).
+07:41:02 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 103, worst 622%).
+07:41:36 WARN  [WARN] [AUDIO] 1 block(s) took longer than the block time (total 104, worst 622%).
+07:41:49 INFO  [SUCCESS] [AI-WORKER] Started isolated child process: Built-in Causal 2-Stem (Vocal / Music DSP)
+07:42:13 INFO  [SYS] [AI-WORKER] Stopped isolated AI worker.
+07:42:14 INFO  [SUCCESS] [6.1.2] Secondary USB output active: [13] Headphones (AB17X USB Audio) @ 48000 Hz, latency=22.0 ms (DLL+PI drift sync ON, init_ratio=1.000099).
+07:42:18 INFO  [SYS] [6.1.2] Estimated Ear Delay D = 28.0 ms (USB 22.0 + ring 28.0 - Realtek 22.0). For acoustic calibration, run run_probe_612.bat.
+07:42:20 INFO  [SYS] [LIVE-PC] Live PC audio capture stopped.
+07:42:20 INFO  [SYS] [6.1.2] Secondary USB output stopped.
