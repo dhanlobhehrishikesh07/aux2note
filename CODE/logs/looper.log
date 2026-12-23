@@ -4368,3 +4368,90 @@
 19:10:54 INFO  [SYS] Added empty track 'Track 1'. Arm it and hit Record to capture audio.
 19:10:54 INFO  [SYS] Added empty track 'Track 2'. Arm it and hit Record to capture audio.
 19:10:54 INFO  [SYS] Added empty track 'Track 3'. Arm it and hit Record to capture audio.
+03:38:06 INFO  [SUCCESS] [AI] Exported Phase B AI telemetry CSV: /tmp/aux2note_v088/aux2note/CODE/logs/ai_telemetry_612_20261224_033806.csv
+03:38:09 INFO  [SUCCESS] [6.1.2] Secondary USB output active: [1] Headphones (AB17X USB Audio) @ 48000 Hz, latency=12.0 ms (DLL+PI drift sync ON, init_ratio=1.000000).
+03:38:09 INFO  [SUCCESS] [6.1.2] 8-speaker dome mode on: FL FR SL SR RL RR (Realtek 6ch, unfiltered) + TL TR + LR4 Sub (AB17X USB Altec VS4121). PI drift sync active.
+03:38:09 INFO  [SUCCESS] [6.1.2] Attached 'Headphones (AB17X USB Audio)' [Windows WASAPI] + desk_hex_612 (kept map 2,3,0,1,5,4).
+03:38:09 INFO  [SUCCESS] [AI-WORKER] Starting BELOW_NORMAL child process: Built-in Causal 2-Stem (Vocal / Music DSP)
+03:38:11 INFO  [SYS] [AI-WORKER] Stopped isolated AI worker.
+03:38:11 INFO  [SYS] [6.1.2] Secondary USB output stopped.
+03:38:12 INFO  [SUCCESS] [6.1.2] Secondary USB output active: [1] Headphones (AB17X USB Audio) @ 48000 Hz, latency=12.0 ms (DLL+PI drift sync ON, init_ratio=1.000000).
+03:38:12 INFO  [SUCCESS] [6.1.2] 8-speaker dome mode on: FL FR SL SR RL RR (Realtek 6ch, unfiltered) + TL TR + LR4 Sub (AB17X USB Altec VS4121). PI drift sync active.
+03:38:12 INFO  [SUCCESS] [6.1.2] Attached 'Headphones (AB17X USB Audio)' [Windows WASAPI] + desk_hex_612 (kept map 2,3,0,1,5,4).
+03:38:12 INFO  [SUCCESS] [LIVE-PC] Active: CABLE Output (VB-Audio Virtual Cable) [sounddevice] @ 48000 Hz (3rd-clock DLL+PI sync ON, init_ratio=1.000000).
+03:38:12 INFO  [SYS] [6.1.2] Auto-selected Upmix preset: Music Dome (editable in Mixer / Layout).
+03:38:13 INFO  [SUCCESS] [LIVE-PC] Exported 3rd-clock sync CSV (2 rows): /tmp/tmpq8ryx4ts/lpc.csv
+03:38:15 INFO  [SYS] [LIVE-PC] Live PC audio input stopped.
+03:38:15 INFO  [SYS] [6.1.2] Secondary USB output stopped.
+03:38:27 INFO  [SUCCESS] [6.1.2] Secondary USB output active: [1] Headphones (AB17X USB Audio) @ 48000 Hz, latency=14.0 ms (DLL+PI drift sync ON, init_ratio=1.000000).
+03:38:27 INFO  [SUCCESS] [6.1.2] 8-speaker dome mode on: FL FR SL SR RL RR (Realtek 6ch, unfiltered) + TL TR + LR4 Sub (AB17X USB Altec VS4121). PI drift sync active.
+03:38:27 INFO  [SUCCESS] [6.1.2] Attached 'Headphones (AB17X USB Audio)' [Windows WASAPI] + desk_hex_612 (kept map 2,3,0,1,5,4).
+03:38:27 INFO  [SYS] [6.1.2] Estimated Ear Delay D = 42.0 ms (USB 14.0 + ring 28.0 - Realtek 0.0). For acoustic calibration, run run_probe_612.bat.
+03:38:27 INFO  [SYS] [SPKTEST] Playing single-speaker tone: SUB
+03:38:27 INFO  [SYS] [SPKTEST] Speaker test off.
+03:38:27 INFO  [SUCCESS] [6.1.2] Exported sync CSV (2 rows): /tmp/tmpqvt3qum3/sync.csv
+03:38:28 INFO  [SYS] [CAPTURE] Raw capture started (2 s max).
+03:38:28 INFO  [SYS] [CAPTURE] Raw capture stopped: 0.0 s, 1 blocks.
+03:38:30 INFO  [SYS] [6.1.2] Secondary USB output stopped.
+03:38:31 INFO  [SYS] Added empty track 'Track 1'. Arm it and hit Record to capture audio.
+03:38:31 INFO  [SYS] Added empty track 'Track 2'. Arm it and hit Record to capture audio.
+03:38:32 INFO  [SYS] Added empty track 'Track 1'. Arm it and hit Record to capture audio.
+03:38:32 INFO  [SYS] Added empty track 'Track 2'. Arm it and hit Record to capture audio.
+03:38:33 INFO  [SYS] Added empty track 'Track 1'. Arm it and hit Record to capture audio.
+03:38:33 INFO  [SYS] Added empty track 'Track 2'. Arm it and hit Record to capture audio.
+03:38:34 INFO  [SYS] Added empty track 'Track 1'. Arm it and hit Record to capture audio.
+03:38:34 INFO  [SYS] Added empty track 'Track 2'. Arm it and hit Record to capture audio.
+03:38:35 INFO  [SYS] Added empty track 'Track 1'. Arm it and hit Record to capture audio.
+03:38:35 INFO  [SYS] Added empty track 'Track 2'. Arm it and hit Record to capture audio.
+03:38:35 INFO  [SYS] Added empty track 'Track 3'. Arm it and hit Record to capture audio.
+03:38:35 INFO  [SYS] Added empty track 'Track 4'. Arm it and hit Record to capture audio.
+03:38:35 INFO  [SYS] Added empty track 'Track 5'. Arm it and hit Record to capture audio.
+03:38:35 INFO  [SYS] Added empty track 'Track 6'. Arm it and hit Record to capture audio.
+03:38:35 INFO  [SYS] Added empty track 'Track 7'. Arm it and hit Record to capture audio.
+03:38:35 INFO  [SYS] Added empty track 'Track 8'. Arm it and hit Record to capture audio.
+03:38:35 INFO  [SYS] Added empty track 'Track 9'. Arm it and hit Record to capture audio.
+03:38:35 INFO  [SYS] Added empty track 'Track 10'. Arm it and hit Record to capture audio.
+03:38:35 INFO  [SYS] Added empty track 'Track 11'. Arm it and hit Record to capture audio.
+03:38:35 INFO  [SYS] Added empty track 'Track 12'. Arm it and hit Record to capture audio.
+03:38:40 INFO  [SYS] Added empty track 'Track 1'. Arm it and hit Record to capture audio.
+03:38:40 INFO  [SYS] Added empty track 'Track 2'. Arm it and hit Record to capture audio.
+03:38:41 INFO  [SYS] Added empty track 'Track 1'. Arm it and hit Record to capture audio.
+03:38:41 INFO  [SYS] Added empty track 'Track 2'. Arm it and hit Record to capture audio.
+03:38:42 INFO  [SYS] Added empty track 'Track 1'. Arm it and hit Record to capture audio.
+03:38:42 INFO  [SYS] Added empty track 'Track 2'. Arm it and hit Record to capture audio.
+03:38:43 INFO  [SYS] Added empty track 'Track 1'. Arm it and hit Record to capture audio.
+03:38:43 INFO  [SYS] Added empty track 'Track 2'. Arm it and hit Record to capture audio.
+03:38:43 INFO  [SYS] Added empty track 'Track 3'. Arm it and hit Record to capture audio.
+03:38:43 INFO  [SYS] Removed track 'Track 2'.
+03:38:43 INFO  [SYS] Removed track 'Track 1'.
+03:38:43 INFO  [SYS] Removed track 'Track 3'.
+03:38:44 INFO  [SYS] Added empty track 'Track 1'. Arm it and hit Record to capture audio.
+03:38:44 INFO  [SYS] Added empty track 'Track 2'. Arm it and hit Record to capture audio.
+03:38:45 INFO  [SYS] Added empty track 'Track 1'. Arm it and hit Record to capture audio.
+03:38:45 INFO  [SYS] Added empty track 'Track 2'. Arm it and hit Record to capture audio.
+03:38:45 INFO  [SYS] Added empty track 'Track 3'. Arm it and hit Record to capture audio.
+03:38:46 INFO  [SYS] Added empty track 'Track 1'. Arm it and hit Record to capture audio.
+03:38:46 INFO  [SYS] Added empty track 'Track 2'. Arm it and hit Record to capture audio.
+03:38:46 INFO  [SYS] Added empty track 'Track 3'. Arm it and hit Record to capture audio.
+03:38:48 INFO  [SYS] [CAPTURE] Raw capture started (5 s max).
+03:38:48 INFO  [SYS] [CAPTURE] Raw capture stopped: 5.0 s, 1500 blocks (buffer full).
+03:38:49 INFO  [SYS] [CAPTURE] Raw capture started (5 s max).
+03:38:49 INFO  [SYS] [CAPTURE] Raw capture stopped: 5.0 s, 1500 blocks (buffer full).
+03:38:51 INFO  [SYS] [CAPTURE] Raw capture started (5 s max).
+03:38:51 INFO  [SYS] [CAPTURE] Raw capture stopped: 5.0 s, 1500 blocks (buffer full).
+03:38:52 INFO  [SYS] [CAPTURE] Raw capture started (5 s max).
+03:38:52 INFO  [SYS] [CAPTURE] Raw capture stopped: 0.0 s, 0 blocks.
+03:38:54 INFO  [SYS] [CAPTURE] Raw capture started (5 s max).
+03:38:54 INFO  [SYS] [CAPTURE] Raw capture stopped: 0.0 s, 0 blocks.
+03:38:57 INFO  [SYS] [CAPTURE] Raw capture started (5 s max).
+03:38:57 INFO  [SYS] [CAPTURE] Raw capture stopped: 0.3 s, 91 blocks.
+03:38:58 INFO  [SYS] [CAPTURE] Raw capture started (5 s max).
+03:38:58 INFO  [SYS] [CAPTURE] Raw capture stopped: 5.0 s, 1500 blocks (buffer full).
+03:39:01 INFO  [SYS] UI scale 120%.
+03:39:02 INFO  [SYS] UI scale 100%.
+03:39:02 INFO  [SYS] [CAPTURE] Raw capture started (5 s max).
+03:39:02 INFO  [SYS] [CAPTURE] Raw capture stopped: 0.0 s, 0 blocks.
+03:39:04 INFO  [SYS] [CAPTURE] Raw capture started (30 s max).
+03:39:04 INFO  [SYS] [CAPTURE] Raw capture stopped: 1.0 s, 301 blocks.
+03:39:06 INFO  [SYS] [CAPTURE] Raw capture started (5 s max).
+03:39:06 INFO  [SYS] [CAPTURE] Raw capture stopped: 0.5 s, 151 blocks.

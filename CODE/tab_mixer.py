@@ -708,6 +708,7 @@ class HybridAIStrip(tk.Frame):
         self.info_lbl = tk.Label(head, text="", bg=p["surface1"], fg=p["muted"], font=theme.font("MONO"), anchor="w")
         self.info_lbl.pack(side="left", padx=(6, 0))
         tk.Button(head, text="Reset AI", command=self.reset_all, bg=p["surface2"], fg=p["text"], relief="flat", font=theme.font("SMALL"), padx=6, pady=0).pack(side="right")
+        tk.Button(head, text="Open AI Live ->", command=lambda: self.tab.app.select_tab("ai_live"), bg="#7B2CBF", fg="white", relief="flat", font=theme.font("SMALL"), padx=6, pady=0).pack(side="right", padx=(0, 6))
 
         for i, (key, label) in enumerate(self.AI_SLIDERS):
             spec = sp_reg.PARAM_BY_KEY[key]
@@ -739,7 +740,7 @@ class HybridAIStrip(tk.Frame):
             ws = e.ai_worker_stats() if hasattr(e, "ai_worker_stats") else {}
             want_s = 4 if key == "hybrid_4stem" else 2
             if not ws.get("running") or ws.get("stems") != want_s:
-                e.start_ai_worker(model_id="builtin_causal_4stem" if want_s == 4 else "builtin_causal_2stem", stems_hint=want_s)
+                e.start_ai_worker(model_id="builtin_causal_4stem" if want_s == 4 else "builtin_causal_2stem", stems_hint=want_s, async_spawn=True)
         self.update_status(); self.tab.mirror_ai_to_layout()
 
     def _on_slider(self, key):
@@ -927,10 +928,10 @@ class Tab(BaseTab):
         self.ai_strip.sync()
 
     def mirror_ai_to_layout(self):
-        layout = getattr(self.app, "tab_widgets", {}).get("layout")
-        sync = getattr(layout, "sync_ai", None)
-        if sync is not None:
-            sync()
+        for tname in ("layout", "ai_live"):
+            tb = getattr(self.app, "tab_widgets", {}).get(tname)
+            sync = getattr(tb, "sync_ai", None)
+            if sync is not None: sync()
 
     def sync_tracks_tab_strip(self, track):
         """Light update of the matching Tracks tab header (volume / pan sliders, readouts);

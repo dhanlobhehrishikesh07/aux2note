@@ -671,11 +671,11 @@ def _render_speaker_bed(
     if fold and bool(ps["bass_mgmt_enabled"]) and any(sp.small and sp.enabled for sp in spks):
         bass = BassManagementProcessor(spks, sample_rate, ps)
 
+    _ai_m_exp = str(ps["ai_mode"]) if ("ai_mode" in ps) else "off"
     use_upmix = (
         n_ch >= 6
-        and "upmix_preset" in ps
-        and str(ps["upmix_preset"]) != "off"
         and bool(ps["upmix_apply_to_tracks"])
+        and ((("upmix_preset" in ps) and str(ps["upmix_preset"]) != "off") or (_ai_m_exp in ("hybrid_2stem", "hybrid_4stem")))
     )
     has_any_plain = any(
         not bool(sc.enabled and getattr(t, "spatial", None) is not None and t.spatial.enabled)
@@ -691,7 +691,7 @@ def _render_speaker_bed(
         from upmix_612 import Upmixer612
         upmixer = Upmixer612(sample_rate=float(sample_rate), max_block=max(2048, int(block_size)))
         upmixer.update_from_params(ps)
-        tot_pdc = upmixer.algorithmic_latency_samples
+        tot_pdc = upmixer.algorithmic_latency_samples if upmixer.preset != "off" else 0
         if ai_mode in ("hybrid_2stem", "hybrid_4stem"):
             from ai_worker import CausalDspSeparator
             from ai_stem_router import StemDomeRouter

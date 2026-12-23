@@ -1,17 +1,16 @@
-# HANDOFF Phase B Complete — C99 + Multi-Model Hybrid Live AI 6.1.2 Edition (2026-12-24, PROJECT_v087_612_phaseB.zip)
+# HANDOFF Phase B Pro Complete — Zero-Drop C99 + 4-Model Hybrid AI + 9-Tab Studio (2026-12-24, PROJECT_v088_612_phaseB_pro.zip)
 
-## Done (Sub-Phases B0–B5)
-- **B0 (Native C99 DSP Offload):** `native/spatial_accel.c` + `spatial_native.py` + `upmix_612.py` (4 GIL-free C99 kernels, `5.96e-08` parity vs NumPy, **2.60× speedup**: `2.23 ms -> 0.86 ms` per 256-sample block).
-- **B1 (0 ms Multi-Model AI Conductor):** `ai_conductor.py` (Silero VAD v5 ONNX + built-in formant/semantic fallback, 0 ms latency), 12 `"6.1.2 Hybrid AI"` registry params in `spatial_params.py` & `quad_mixer.py`.
-- **B2 (Isolated-Process AI Worker & Resource Manager):** `ai_worker.py` (SharedMemory SPSC rings, `BELOW_NORMAL` priority + CPU core pinning, 10 ms click-free deadline fallback, Adaptive Quality Governor), `ai_model_registry.py`, `tools/fetch_ai_models.py`, `download_ai_models.bat`.
-- **B3 (6.1.2 Per-Stem Dome Router & Dynamic PDC):** `ai_stem_router.py`, `audio_engine.py`, `quad_mixer.py` (8192-sample PDC), `spatial_export.py` (offline 2-stem/4-stem `bed_612` parity).
-- **B4 & B5 (All 7 GUI Tabs, Tests & Docs):** `app.py`, `settings_store.py`, `tab_audio.py`, `tab_mixer.py`, `tab_layout.py`, `tab_spatial.py`, `debug_log.py`, `tab_lab.py`, `tests/test_ai_worker_and_router.py`, `tests/test_phase_b_gui.py`.
+## Status: PHASE B PRO VERIFIED & COMPLETE (All 16 Audit Faults B-F1..B-F16 Fixed)
 
-## Windows PC Quick Start (i3-9th Gen Desktop & i7-13th Gen Laptop)
-1. Extract `PROJECT_v087_612_phaseB.zip`.
-2. *(Optional, recommended for 2.6× C99 speedup on Windows)* Run `aux2note/CODE/build_native.bat` if MinGW `gcc` or MSVC `cl` is installed (auto-falls back to NumPy otherwise).
-3. *(Optional, for Silero VAD v5 ONNX)* Run `aux2note/CODE/download_ai_models.bat` (and `pip install onnxruntime`). Built-in causal 2-stem & 4-stem models work immediately with zero downloads.
-4. Launch `aux2note/CODE/run_looper.bat`, mount **Realtek 6ch + AB17X USB**, and in the **Mixer** tab switch **`LAYER 2: HYBRID AI`** between **`AI Conductor (0 ms)`** (best for movies/lip-sync), **`Hybrid 2-Stem (Voc/Mus)`**, and **`Hybrid 4-Stem (V/D/B/O)`**.
+### Key Highlights (`v088`)
+- **Zero USB Disconnects on i3-9th Gen:** `OPENBLAS/OMP/MKL_NUM_THREADS=1`, async `BELOW_NORMAL` worker spawn, Windows `timeBeginPeriod(1)`, 2-hop worker pre-buffer cushion (`LOADING -> PRIMING -> LOCKED`), 4.0 s USB watchdog + 6.0 s AI-boot grace + soft underrun recentering.
+- **Zero-Flam Studio Audio Quality:** 512-sample stem alignment inside `StemDomeRouter`, preserved `AISceneConductor` deltas in Hybrid 2S/4S, wired `ai_semantic_sub` into `LR4SubTap`, true wet/dry `ai_blend`, and Silero VAD v5 official 64-sample context window.
+- **Two Brand-New Professional Tabs (`9` Tabs Total):**
+  1. **`Setup` (`tab_setup.py`):** 9-point pre-flight system verification checklist + 1-click Install `onnxruntime`, Download/Reload AI Models, Build C99 DLL / Install Portable GCC (`winget`), Apply Safe i3 Eco (`48k / 256`), and Full Self-Test.
+  2. **`AI Live` (`tab_ai_live.py`):** Audio-first Real-Time 4-Model & Frequency Visualizer (0% CPU when hidden, auto-pauses if audio CPU > 65%): 4 model cards, 32-band color-coded routing spectrum, 4-stem meters, scrolling Conductor brain curves + live effective deltas, glowing 6.1.2 dome map, and all 12 Phase B controls.
 
-## Next Phase (Phase C)
-Start prompt: `Attach PROJECT_v087_612_phaseB.zip — Read aux2note/CODE/docs/PLAN_612/PLAN_612_IMMERSIVE_LAYERS.md and begin Phase C (Layer 3 Offline Multi-Stem AI Import -> discrete 3D Stage tracks).`
+### Quick Start on Your Windows PC (i3-9th Gen Desktop)
+1. Extract `PROJECT_v088_612_phaseB_pro.zip` and run `aux2note\CODE\run_looper.bat` (auto-installs `onnxruntime`).
+2. Open the **`Setup`** tab: click **`Apply Safe i3 Eco (48k / 256)`**, **`Download AI Models`** / **`Reload Models Now`** (confirms `Silero VAD v5 ONNX ACTIVE`), optionally **`Install Portable GCC (winget)`** + **`Build C99 Native DLL`** for 2.6x speedup, and click **`Run Full Self-Test`**.
+3. Open **`Audio`**: mount **Realtek 6ch @ 48000/256**, attach **AB17X USB** (Realtek is automatically excluded from the USB dropdown), click **`Calibrate D`**, and click **`Start AI Worker`**.
+4. Open **`AI Live`** while playing a song to watch all 4 models, 32 frequency bands, and the glowing 6.1.2 dome map in real time.

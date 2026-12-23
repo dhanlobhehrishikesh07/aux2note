@@ -300,6 +300,8 @@ class Tab(BaseTab):
         settings = getattr(self.app, "settings", {}) or {}
         want_name = str(settings.get("usb_device", "")).strip().lower()
         want_api = str(settings.get("usb_hostapi", "")).strip().lower()
+        eng = getattr(self.app, "engine", None)
+        pri_id = getattr(getattr(eng, "active_config", None), "out_device", None)
 
         try:
             import sounddevice as sd
@@ -315,6 +317,8 @@ class Tab(BaseTab):
                     ha_idx = int(d.get("hostapi", -1))
                     api_name = apis[ha_idx]["name"] if 0 <= ha_idx < len(apis) else ""
                     if (not has_wasapi) or ("WASAPI" in api_name.upper()):
+                        if pri_id is not None and i == int(pri_id):
+                            continue
                         lbl = f"ID {i}: {d['name']}  [{api_name}]"
                         labels.append(lbl)
                         ids.append(i)
@@ -852,13 +856,13 @@ class Tab(BaseTab):
             return
         try:
             th = max(1, int(self._ai_threads_var.get()))
-            eng.start_ai_worker(model_id=m["id"], stems_hint=m["stems"], worker_threads=th)
+            eng.start_ai_worker(model_id=m["id"], stems_hint=m["stems"], worker_threads=th, async_spawn=True)
             if hasattr(self.app, "save_ai_settings"):
                 self.app.save_ai_settings(model_id=m["id"], threads=th)
             sc = getattr(eng, "spatial_scene", None)
             if sc is not None and "ai_mode" in sc.params and str(sc.params["ai_mode"]) == "off":
                 sc.params.set("ai_mode", "hybrid_4stem" if m["stems"] >= 4 else "hybrid_2stem", strict=False)
-                for tk_name in ("mixer", "layout"):
+                for tk_name in ("mixer", "layout", "ai_live"):
                     tb = getattr(self.app, "tab_widgets", {}).get(tk_name)
                     if tb is not None and hasattr(tb, "sync_ai"):
                         tb.sync_ai()
@@ -879,20 +883,22 @@ class Tab(BaseTab):
         ws = eng.ai_worker_stats() if hasattr(eng, "ai_worker_stats") else {"running": False, "state": "IDLE"}
         cs = eng.ai_conductor_stats() if hasattr(eng, "ai_conductor_stats") else {"running": False}
         st = str(ws.get("state", "IDLE"))
+        err_s = f" | ERR: {ws.get('error')}" if ws.get("error") else ""
+        vad_err = f" ({cs.get('vad_error')})" if (cs.get("vad_backend") == "formant_dsp" and cs.get("vad_error")) else ""
         if ws.get("running"):
             self._ai_status_lbl.config(
                 text=(
-                    f"AI Worker [{st}] ({ws.get('stems', 2)}S): {ws.get('infer_ms', 0.0):.2f} ms/hop | "
+                    f"AI Worker [{st}] ({ws.get('stems', 2)}S, hop={ws.get('hop_samples', 512)}): {ws.get('infer_ms', 0.0):.2f} ms | "
                     f"RTF={ws.get('rtf', 0.0):.2f} | PDC={ws.get('latency_ms', 0.0):.1f} ms | "
-                    f"fallbacks={ws.get('fallbacks', 0)} | VAD:{cs.get('vad_backend', 'dsp')}"
+                    f"fb={ws.get('fallbacks', 0)} | VAD:{cs.get('vad_backend', 'dsp')}{err_s}"
                 ),
-                fg="#B266FF",
+                fg="#E53E3E" if st == "ERROR" else "#B266FF",
             )
-            col = {"LOCKED": "#00AA55", "LOADING": "#D69E2E", "FALLBACK": "#DD6B20", "ERROR": "#E53E3E"}.get(st, "#718096")
+            col = {"LOCKED": "#00AA55", "LOADING": "#D69E2E", "PRIMING": "#3182CE", "FALLBACK": "#DD6B20", "ERROR": "#E53E3E"}.get(st, "#718096")
             self._ai_state_light.config(text=f"AI: {st}", bg=col, fg="white")
         else:
             self._ai_status_lbl.config(
-                text=f"AI Worker: idle | 0 ms Conductor ({cs.get('vad_backend', 'formant_dsp')}): Speech={cs.get('speech_prob', 0.0)*100:.0f}% Sky={cs.get('sky_prob', 0.0)*100:.0f}%",
+                text=f"AI Worker: idle | Conductor ({cs.get('vad_backend', 'formant_dsp')}){vad_err}: Speech={cs.get('speech_prob', 0.0)*100:.0f}% Sky={cs.get('sky_prob', 0.0)*100:.0f}%",
                 fg=theme.PALETTE["muted"],
             )
             self._ai_state_light.config(text="AI: IDLE", bg=theme.PALETTE["surface2"], fg=theme.PALETTE["muted"])

@@ -149,7 +149,14 @@ class LiveLooperApp:
         return None
 
     def _on_tab_changed(self, _event=None):
+        prev = getattr(self, "_last_tab_name", None)
         name = self.current_tab_name()
+        if prev and prev != name and prev in self.tab_widgets:
+            fn = getattr(self.tab_widgets[prev], "on_hide", None)
+            if fn is not None:
+                try: fn()
+                except Exception: pass
+        self._last_tab_name = name
         if name:
             self.tab_widgets[name].on_show()
 

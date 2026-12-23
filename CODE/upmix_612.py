@@ -86,52 +86,52 @@ def apply_upmix_preset(params, preset_key: str) -> str:
 
 
 class _BatchedHilbertQuadrature:
-    """Exact 4+4 pole Niemitalo IIR Hilbert 90-deg all-pass bank (batched C-speed sosfilt)."""
+    """Exact 4+4 pole Niemitalo IIR Hilbert 90-deg all-pass bank (C99 native + row-major axis=-1 sosfilt)."""
 
     def __init__(self, max_block: int = 4096):
         self._zi_a = np.zeros((_HILBERT_SOS_A.shape[0], 2, 2), dtype=np.float64)
         self._zi_b = np.zeros((_HILBERT_SOS_B.shape[0], 2, 2), dtype=np.float64)
-        self._in_a = np.zeros((max(1024, int(max_block)), 2), dtype=np.float64)
-        self._in_b = np.zeros((max(1024, int(max_block)), 2), dtype=np.float64)
+        self._zi_a_py = np.zeros((_HILBERT_SOS_A.shape[0], 2, 2), dtype=np.float64)
+        self._zi_b_py = np.zeros((_HILBERT_SOS_B.shape[0], 2, 2), dtype=np.float64)
+        self._in_a = np.zeros((2, max(1024, int(max_block))), dtype=np.float64)
+        self._in_b = np.zeros((2, max(1024, int(max_block))), dtype=np.float64)
 
     def reset(self):
-        self._zi_a.fill(0.0); self._zi_b.fill(0.0)
+        self._zi_a.fill(0.0); self._zi_b.fill(0.0); self._zi_a_py.fill(0.0); self._zi_b_py.fill(0.0)
 
     def process_block_inplace(self, block_8ch: np.ndarray, n: int, use_native: bool = True):
         if n <= 0: return
         if use_native and _sn.HAS_UPMIX_NATIVE and block_8ch.flags.c_contiguous:
             _sn.upmix_hilbert_quad4(block_8ch, n, self._zi_a, self._zi_b)
             return
-        if n > self._in_a.shape[0]:
-            self._in_a = np.zeros((n, 2), dtype=np.float64)
-            self._in_b = np.zeros((n, 2), dtype=np.float64)
-        ia = self._in_a[:n]; ib = self._in_b[:n]
-        ia[:, 0] = block_8ch[:n, 4]; ia[:, 1] = block_8ch[:n, 6]
-        ib[:, 0] = block_8ch[:n, 5]; ib[:, 1] = block_8ch[:n, 7]
-        ya, zfa = sps.sosfilt(_HILBERT_SOS_A, ia, axis=0, zi=self._zi_a)
-        yb, zfb = sps.sosfilt(_HILBERT_SOS_B, ib, axis=0, zi=self._zi_b)
+        if n > self._in_a.shape[1]:
+            self._in_a = np.zeros((2, n), dtype=np.float64); self._in_b = np.zeros((2, n), dtype=np.float64)
+        ia = self._in_a[:, :n]; ib = self._in_b[:, :n]
+        ia[0] = block_8ch[:n, 4]; ia[1] = block_8ch[:n, 6]
+        ib[0] = block_8ch[:n, 5]; ib[1] = block_8ch[:n, 7]
+        ya, zfa = sps.sosfilt(_HILBERT_SOS_A, ia, axis=-1, zi=self._zi_a_py)
+        yb, zfb = sps.sosfilt(_HILBERT_SOS_B, ib, axis=-1, zi=self._zi_b_py)
         zfa[np.abs(zfa) < 1e-24] = 0.0; zfb[np.abs(zfb) < 1e-24] = 0.0
-        np.copyto(self._zi_a, zfa); np.copyto(self._zi_b, zfb)
-        block_8ch[:n, 4] = ya[:, 0]; block_8ch[:n, 6] = ya[:, 1]
-        block_8ch[:n, 5] = yb[:, 0]; block_8ch[:n, 7] = yb[:, 1]
+        np.copyto(self._zi_a_py, zfa); np.copyto(self._zi_b_py, zfb)
+        block_8ch[:n, 4] = ya[0]; block_8ch[:n, 6] = ya[1]
+        block_8ch[:n, 5] = yb[0]; block_8ch[:n, 7] = yb[1]
 
 
 class _DirectionalEarlyReflections:
-    """Zero-allocation 6-tap band-limited (280 Hz .. 4.5 kHz) Cinema/Hall early reflections."""
+    """Zero-allocation 6-tap band-limited (280 Hz .. 4.5 kHz) Cinema/Hall early reflections (zero moveaxis)."""
 
     def __init__(self, sample_rate: float, max_block: int = 4096):
         self.sr = float(sample_rate)
         self._delays = tuple(max(16, int(round(ms * self.sr / 1000.0))) for ms in _ER_TAPS_MS)
         self.cap = max(self._delays) + max(int(max_block), 4096) + 32
-        self._ring = np.zeros((self.cap, 2), dtype=np.float32)
-        self._w = 0
+        self._ring = np.zeros((self.cap, 2), dtype=np.float32); self._w = 0
         self._tmp = np.zeros(max(int(max_block), 4096), dtype=np.float32)
         sos_hp = sps.butter(2, min(280.0, 0.4 * self.sr) / (0.5 * self.sr), btype="high", output="sos")
         a1 = math.exp(-2.0 * math.pi * 4500.0 / self.sr)
         sos_lp = np.array([[1.0 - a1, 0.0, 0.0, 1.0, -a1, 0.0]], dtype=np.float64)
         self._bp_sos = np.vstack((sos_hp, sos_lp))
         self._zi = np.zeros((self._bp_sos.shape[0], 2, 2), dtype=np.float64)
-        self._in2 = np.zeros((max(int(max_block), 4096), 2), dtype=np.float64)
+        self._in2 = np.zeros((2, max(int(max_block), 4096)), dtype=np.float64)
         self._d2 = np.zeros((max(int(max_block), 4096), 2), dtype=np.float32)
 
     def reset(self):
@@ -140,15 +140,13 @@ class _DirectionalEarlyReflections:
     def process_add(self, block_8ch: np.ndarray, n: int, amount: float):
         amt = max(0.0, min(1.0, float(amount)))
         if n <= 0 or amt < 1e-4: return
-        if n > self._in2.shape[0]:
-            self._in2 = np.zeros((n, 2), dtype=np.float64)
-            self._d2 = np.zeros((n, 2), dtype=np.float32)
-            self._tmp = np.zeros(n, dtype=np.float32)
-        in2 = self._in2[:n]
-        in2[:, 0] = block_8ch[:n, 0]; in2[:, 1] = block_8ch[:n, 1]
-        y2, zf = sps.sosfilt(self._bp_sos, in2, axis=0, zi=self._zi)
+        if n > self._in2.shape[1]:
+            self._in2 = np.zeros((2, n), dtype=np.float64); self._d2 = np.zeros((n, 2), dtype=np.float32); self._tmp = np.zeros(n, dtype=np.float32)
+        in2 = self._in2[:, :n]
+        in2[0] = block_8ch[:n, 0]; in2[1] = block_8ch[:n, 1]
+        y2, zf = sps.sosfilt(self._bp_sos, in2, axis=-1, zi=self._zi)
         zf[np.abs(zf) < 1e-24] = 0.0; np.copyto(self._zi, zf)
-        d2 = self._d2[:n]; np.copyto(d2, y2, casting="unsafe")
+        d2 = self._d2[:n]; d2[:, 0] = y2[0]; d2[:, 1] = y2[1]
 
         cap = self.cap; w = self._w; pos = w % cap; first = min(n, cap - pos)
         self._ring[pos:pos + first] = d2[:first]

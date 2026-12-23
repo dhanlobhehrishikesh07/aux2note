@@ -1,5 +1,11 @@
 # Change log (reconstructed from saved folders)
 
+## M51
+
+v088: 16 audit fixes, protection against USB drops, Setup and AI Live tabs.
+
+[Details](versions/M51.md)
+
 ## M50
 
 v087 (with v085, v086): native C99 processing and live AI stem routing.

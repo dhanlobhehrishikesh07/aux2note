@@ -748,8 +748,18 @@ class Tab(BaseTab):
             self._drag_track = None
 
     def _on_canvas_rpress(self, event):
-        hit = self._hit_test(event.x, event.y)
         self._drag_last = (event.x, event.y)
+        ai_hit = getattr(self, "_ai_vocal_hit", None)
+        if ai_hit is not None:
+            ax, ay, ar = ai_hit
+            if (event.x - ax) ** 2 + (event.y - ay) ** 2 <= (ar + 8) ** 2:
+                self._drag_mode = "ai_vocal_el"; self._drag_track = None; return
+        hit = self._hit_test(event.x, event.y)
+        ai_hit = getattr(self, "_ai_vocal_hit", None)
+        if ai_hit is not None:
+            ax, ay, ar = ai_hit
+            if (event.x - ax) ** 2 + (event.y - ay) ** 2 <= (ar + 8) ** 2:
+                self._drag_mode = "ai_vocal_az"; self._drag_track = None; return
         if hit is not None:
             t, _sx, _sy, _rad, _wx, _wy, wz = hit
             self._select_track(t)
@@ -765,6 +775,24 @@ class Tab(BaseTab):
         dy = event.y - self._drag_last[1]
         self._drag_last = (event.x, event.y)
 
+        if self._drag_mode == "ai_vocal_az":
+            ps = self.engine.spatial_scene.params
+            if "ai_vocal_az_deg" in ps:
+                ps.set("ai_vocal_az_deg", round(sa.wrap_deg(float(ps["ai_vocal_az_deg"]) + dx * 0.8), 1), strict=False)
+                for tn in ("mixer", "layout", "ai_live"):
+                    tb = getattr(self.app, "tab_widgets", {}).get(tn)
+                    if tb is not None and hasattr(tb, "sync_ai"): tb.sync_ai()
+                self.redraw_stage()
+            return
+        if self._drag_mode == "ai_vocal_el":
+            ps = self.engine.spatial_scene.params
+            if "ai_vocal_elev_deg" in ps:
+                ps.set("ai_vocal_elev_deg", round(sa.clamp(float(ps["ai_vocal_elev_deg"]) - dy * 0.4, -10.0, 45.0), 1), strict=False)
+                for tn in ("mixer", "layout", "ai_live"):
+                    tb = getattr(self.app, "tab_widgets", {}).get(tn)
+                    if tb is not None and hasattr(tb, "sync_ai"): tb.sync_ai()
+                self.redraw_stage()
+            return
         if self._drag_mode == "orbit":
             self.cam.yaw_deg = sa.wrap_deg(self.cam.yaw_deg + dx * 0.45)
             self.cam.pitch_deg = sa.clamp(self.cam.pitch_deg + dy * 0.45, -15.0, 88.5)
@@ -833,6 +861,7 @@ class Tab(BaseTab):
             w, h = 640, 480
         c.delete("all")
         self._screen_hits = []
+        self._ai_vocal_hit = None
 
         proj = lambda x, y, z: self.cam.project(x, y, z, w, h)
         t_sec = self.engine.playhead / float(self.engine.sample_rate)
@@ -1004,6 +1033,17 @@ class Tab(BaseTab):
         if ai_m != "off":
             cs = self.engine.ai_conductor_stats() if hasattr(self.engine, "ai_conductor_stats") else {}
             bed_note += f"  |  AI:{ai_m.upper()} (Sp={cs.get('speech_prob',0)*100:.0f}% Sky={cs.get('sky_prob',0)*100:.0f}%)"
+            if ai_m in ("hybrid_2stem", "hybrid_4stem"):
+                az_rad = math.radians(float(scene.params["ai_vocal_az_deg"])); el_rad = math.radians(float(scene.params["ai_vocal_elev_deg"]))
+                vr = 2.6; vx = vr * math.cos(el_rad) * math.sin(az_rad); vy = vr * math.cos(el_rad) * math.cos(az_rad); vz = vr * math.sin(el_rad)
+                vp = proj(vx, vy, vz); vbase = proj(vx, vy, 0.0)
+                if vp is not None:
+                    if vbase is not None: c.create_line(vbase[0], vbase[1], vp[0], vp[1], fill="#B266FF", dash=(2, 2), width=1)
+                    rad_v = 11
+                    c.create_oval(vp[0] - rad_v - 4, vp[1] - rad_v - 4, vp[0] + rad_v + 4, vp[1] + rad_v + 4, outline="#D896FF", width=2)
+                    c.create_oval(vp[0] - rad_v, vp[1] - rad_v, vp[0] + rad_v, vp[1] + rad_v, fill="#7B2CBF", outline="#FFFFFF", width=2)
+                    c.create_text(vp[0], vp[1] - rad_v - 10, text=f"AI VOCAL ({float(scene.params['ai_vocal_az_deg']):+.0f}°/{float(scene.params['ai_vocal_elev_deg']):+.0f}°)", fill="#E0AAFF", font=theme.font("SMALL"))
+                    self._ai_vocal_hit = (vp[0], vp[1], rad_v)
         hud_lines = [
             f"3D Stage: {n_3d_active}/{n_tracks} active 3D  |  Mode: {scene.listening_mode.upper()}{bed_note}  |  t = {t_sec:.2f} s" + (f"  |  CB {self.engine.cpu_load() * 100:.0f}% / MT {self.engine.lookahead_cpu_load() * 100:.0f}%" if self.engine.lookahead_active else f"  |  CPU {self.engine.cpu_load() * 100:.0f}%")
         ]

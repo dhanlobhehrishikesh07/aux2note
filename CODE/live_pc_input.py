@@ -51,6 +51,13 @@ def validate_live_pc_source(
     if not cap:
         return False, "No live PC capture source selected."
     cap_base = _base_device_token(cap)
+    if "stereo mix" in cap:
+        if primary_out_name and ("realtek" in _norm(primary_out_name) or "speakers" in _norm(primary_out_name)):
+            return (
+                False,
+                "Feedback risk: 'Stereo Mix' captures the same Realtek output bus. "
+                "Use VB-Cable (CABLE Output) or an unused muted HDMI monitor loopback for zero feedback.",
+            )
     for role, out_nm in (("primary output", primary_out_name), ("USB output", usb_out_name)):
         out_base = _base_device_token(out_nm)
         if not out_base:
@@ -64,6 +71,8 @@ def validate_live_pc_source(
                 "Route Windows/browser audio to VB-Cable (CABLE Input) or an unused HDMI/DP "
                 "monitor output and capture that isolated device instead.",
             )
+    if "ab17x" in cap and "loopback" in cap:
+        return False, "Feedback blocked: AB17X USB Loopback shares your 6.1.2 height/sub output dongle."
     return True, "isolated"
 
 

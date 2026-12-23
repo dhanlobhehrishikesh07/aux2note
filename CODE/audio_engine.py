@@ -189,6 +189,8 @@ class AudioEngine:
         self._ai_router = StemDomeRouter(max_block=max(2048, int(block_size)))
         self._ai_stems_buf = np.zeros((max(2048, int(block_size)), 8), dtype=np.float32)
         self._ai_cfg = {"model_id": "builtin_causal_2stem", "worker_threads": None}
+        self._usb_grace_until = 0.0
+        self._dome_peaks_8ch = np.zeros(8, dtype=np.float32)
         self._live_pc_buf = np.zeros((max(2048, int(block_size)), 2), dtype=np.float32)
         self._upmix_in_buf = np.zeros((max(2048, int(block_size)), 2), dtype=np.float32)
         self._upmix_out_8ch = np.zeros((max(2048, int(block_size)), 8), dtype=np.float32)
@@ -468,6 +470,7 @@ class AudioEngine:
             self._upmixer.reset()
             self._ai_conductor.reset()
             self._ai_conductor.start()
+            self._ai_router.reset()
             self._quad_state = None
             self.quad_sync(log_reason=step.channels_out >= cfg.channels_out)
             if not step.exclusive:
@@ -891,12 +894,19 @@ class AudioEngine:
         if self.is_active:
             bridge = getattr(self, "dual_bridge", None)
             if bridge is not None:
-                if bridge.is_stalled(timeout_s=1.5):
-                    self._log("[6.1.2] USB dongle lost or unplugged; falling back to 6.0 hex (ear speakers uninterrupted).", "WARN")
-                    try: bridge.stop()
-                    except Exception: pass
-                    self.dual_bridge = None; self.usb_reconnect_needed = True
-                    self.telemetry.record_usb_stats({"state": "LOST", "lost": True})
+                in_grace = (time.perf_counter() < getattr(self, "_usb_grace_until", 0.0))
+                if (not in_grace) and bridge.is_stalled(timeout_s=4.0):
+                    self._log("[6.1.2] USB dongle stalled > 4 s; attempting soft auto-reconnect...", "WARN")
+                    re_ok = False
+                    try:
+                        if self.active_config is not None: re_ok = self._open_configured_usb(self.active_config)
+                    except Exception: re_ok = False
+                    if not re_ok:
+                        self._log("[6.1.2] USB dongle lost or unplugged; falling back to 6.0 hex (ear speakers uninterrupted).", "WARN")
+                        try: bridge.stop()
+                        except Exception: pass
+                        self.dual_bridge = None; self.usb_reconnect_needed = True
+                        self.telemetry.record_usb_stats({"state": "LOST", "lost": True})
                 else:
                     st = bridge.stats(); self.telemetry.record_usb_stats(st)
                     if st.get("state") == "LOCKED": self._save_locked_usb_ratio()
@@ -1381,26 +1391,44 @@ class AudioEngine:
         c = getattr(self, "_ai_conductor", None)
         return c.status_dict() if c is not None else {"running": False}
 
-    def start_ai_worker(self, model_id=None, stems_hint=2, worker_threads=None):
+    def start_ai_worker(self, model_id=None, stems_hint=2, worker_threads=None, async_spawn=True):
         mid = str(model_id or self._ai_cfg.get("model_id", "builtin_causal_2stem"))
         wt = worker_threads if worker_threads is not None else self._ai_cfg.get("worker_threads")
-        self._ai_cfg["model_id"] = mid
-        self._ai_cfg["worker_threads"] = wt
-        self._ai_bridge.start(model_id=mid, stems_hint=stems_hint, worker_threads=wt)
-        self._log(f"[AI-WORKER] Started isolated child process: {self._ai_bridge.model_spec.get('name', mid)}", "SUCCESS")
+        self._ai_cfg["model_id"] = mid; self._ai_cfg["worker_threads"] = wt
+        self._usb_grace_until = time.perf_counter() + 6.0; self._ai_router.reset()
+        self._ai_bridge.start(model_id=mid, stems_hint=stems_hint, worker_threads=wt, async_spawn=bool(async_spawn))
+        self._log(f"[AI-WORKER] Starting BELOW_NORMAL child process: {self._ai_bridge.model_spec.get('name', mid)}", "SUCCESS")
         return True
 
     def stop_ai_worker(self):
         if getattr(self, "_ai_bridge", None) is not None:
-            self._ai_bridge.stop()
-            self._log("[AI-WORKER] Stopped isolated AI worker.", "SYS")
+            self._ai_bridge.stop(); self._ai_router.reset(); self._log("[AI-WORKER] Stopped isolated AI worker.", "SYS")
+
+    def reload_ai_models(self):
+        c = getattr(self, "_ai_conductor", None)
+        if c is not None:
+            info = c.reload_models()
+            self._log(f"[AI-MODELS] Reloaded: VAD={info.get('vad_backend')} Semantic={info.get('semantic_backend')}", "SYS")
+            return info
+        return {}
+
+    def reload_native_c99(self):
+        import spatial_native as sn
+        ok = sn.reload_native()
+        if getattr(self, "_upmixer", None) is not None: self._upmixer.use_native = bool(ok)
+        self._log(f"[C99] Native acceleration {'ACTIVE' if ok else 'FALLBACK (NumPy)'}", "SUCCESS" if ok else "WARN")
+        return bool(ok)
 
     def ai_worker_stats(self):
         b = getattr(self, "_ai_bridge", None)
         st = b.stats() if b is not None else {"running": False, "state": "IDLE"}
-        st["vocal_peak"] = round(float(getattr(self._ai_router, "vocal_peak", 0.0)), 3)
-        st["music_peak"] = round(float(getattr(self._ai_router, "music_peak", 0.0)), 3)
+        st["vocal_peak"] = round(max(float(st.get("vocal_peak", 0.0)), float(getattr(self._ai_router, "vocal_peak", 0.0))), 3)
+        st["music_peak"] = round(max(float(st.get("music_peak", 0.0)), float(getattr(self._ai_router, "music_peak", 0.0))), 3)
+        st["drum_peak"] = round(max(float(st.get("drum_peak", 0.0)), float(getattr(self._ai_router, "drum_peak", 0.0))), 3)
+        st["bass_peak"] = round(max(float(st.get("bass_peak", 0.0)), float(getattr(self._ai_router, "bass_peak", 0.0))), 3)
         return st
+
+    def dome_peaks_8ch(self): return self._dome_peaks_8ch.copy()
 
     def _stream_channels_out(self):
         cfg = self.active_config
@@ -1529,6 +1557,9 @@ class AudioEngine:
             live_mute_heights = (lat_mode == "live" and str(ps["dh612_live_heights"]) == "mute")
             sub_align_auto = (str(ps["dh_sub_align_mode"]) == "auto") if "dh_sub_align_mode" in ps else False
             sub_gd_ms = 0.0
+            ai_m_sub = str(ps["ai_mode"]) if "ai_mode" in ps else "off"
+            if ai_m_sub != "off" and "ai_semantic_sub" in ps and sub_db > -60.0:
+                sub_db = min(6.0, sub_db + float(ps["ai_semantic_sub"]) * float(self._ai_conductor.sub_boost_db))
             if sub_db > -60.0:
                 fc_sub = float(ps["dh_sub_xover_hz"])
                 self._sub_tap.set_cutoff(fc_sub)
@@ -1572,6 +1603,13 @@ class AudioEngine:
                 else:
                     mon_g = mg[:frames] * fg; q[:, 0] += mix_l * mon_g; q[:, 1] += mix_r * mon_g
         lim = quad.limiter; lim.apply(q)
+        if frames and (self._ai_conductor.viz_enabled or (str(ps["ai_mode"]) != "off" if "ai_mode" in ps else False)):
+            if not getattr(self, "_conductor_fed_this_block", False):
+                self._ai_conductor.push_48k_stereo(q[:, :2], frames)
+        if frames and getattr(self._ai_conductor, "viz_enabled", False):
+            for ch in range(min(8, n_ch)):
+                col = q[:, ch]; hi = float(col.max()); lo = float(col.min())
+                self._dome_peaks_8ch[ch] = hi if hi > -lo else -lo
         if is_612:
             n_real = min(6, outdata.shape[1]); np.copyto(outdata[:frames, :n_real], q[:, :n_real])
             if outdata.shape[1] > 6: np.copyto(outdata[:frames, 6:min(8, outdata.shape[1])], q[:, 6:min(8, outdata.shape[1])])
@@ -1587,43 +1625,32 @@ class AudioEngine:
             self.peak_l = self.peak_r = 0.0
 
     def _run_upmix_pre_cal(self, quad, frames, want_lpc, want_plain):
-        """Run Upmixer612 (or direct Live PC L/R) to produce `(frames, 8)` BEFORE per-speaker calibration (F1)."""
+        self._conductor_fed_this_block = False
         ps = self.spatial_scene.params
         upmix_preset = str(ps["upmix_preset"]) if "upmix_preset" in ps else "off"
+        ai_mode = str(ps["ai_mode"]) if "ai_mode" in ps else "off"
         upmix_on = (upmix_preset != "off") and (quad.n_channels >= 6)
-        if upmix_on and (want_lpc or want_plain):
+        ai_stem_on = (ai_mode in ("hybrid_2stem", "hybrid_4stem")) and self._ai_bridge.is_running and (quad.n_channels >= 6)
+        if (upmix_on or ai_stem_on) and (want_lpc or want_plain):
             if not self._upmix_was_on:
-                self._upmixer.reset()
-                self._upmix_was_on = True
+                self._upmixer.reset(); self._ai_router.reset(); self._upmix_was_on = True
             self._upmixer.update_from_params(ps)
             if self._upmix_in_buf.shape[0] < frames:
-                self._upmix_in_buf = np.zeros((frames, 2), dtype=np.float32)
-                self._upmix_out_8ch = np.zeros((frames, 8), dtype=np.float32)
+                self._upmix_in_buf = np.zeros((frames, 2), dtype=np.float32); self._upmix_out_8ch = np.zeros((frames, 8), dtype=np.float32)
             uin = self._upmix_in_buf[:frames]
-            if want_lpc:
-                np.copyto(uin, self._live_pc_buf[:frames, :2])
-            else:
-                uin.fill(0.0)
-            if want_plain:
-                uin[:, 0] += self._plain_mix_l[:frames]
-                uin[:, 1] += self._plain_mix_r[:frames]
-            ai_mode = str(ps["ai_mode"]) if "ai_mode" in ps else "off"
-            # Phase B1: 0 ms Multi-Model AI Scene Conductor
-            if ai_mode != "off":
-                self._ai_conductor.push_48k_stereo(uin, frames)
-                self._ai_conductor.apply_to_upmixer(self._upmixer, ps)
+            if want_lpc: np.copyto(uin, self._live_pc_buf[:frames, :2])
+            else: uin.fill(0.0)
+            if want_plain: uin[:, 0] += self._plain_mix_l[:frames]; uin[:, 1] += self._plain_mix_r[:frames]
+            if ai_mode != "off" or self._ai_conductor.viz_enabled:
+                self._ai_conductor.push_48k_stereo(uin, frames); self._conductor_fed_this_block = True
+                if ai_mode != "off" and upmix_on: self._ai_conductor.apply_to_upmixer(self._upmixer, ps)
             uout = self._upmix_out_8ch[:frames]
-            # Phase B2/B3: Isolated-Process Live Causal Stems -> 6.1.2 StemDomeRouter + Dynamic PDC
-            if ai_mode in ("hybrid_2stem", "hybrid_4stem") and self._ai_bridge.is_running:
-                if self._ai_stems_buf.shape[0] < frames:
-                    self._ai_stems_buf = np.zeros((frames, 8), dtype=np.float32)
+            if ai_stem_on:
+                if self._ai_stems_buf.shape[0] < frames: self._ai_stems_buf = np.zeros((frames, 8), dtype=np.float32)
                 derev = float(ps["ai_dialogue_dereverb"]) if "ai_dialogue_dereverb" in ps else 0.0
                 self._ai_bridge.process_block(uin, self._ai_stems_buf, frames, dereverb=derev)
-                self._ai_router.route_into(
-                    self._ai_stems_buf, self._upmixer, ps, uout, frames,
-                    is_4stem=(ai_mode == "hybrid_4stem"),
-                )
-                return uout, self._upmixer.algorithmic_latency_samples + self._ai_bridge.total_latency_samples
+                self._ai_router.route_into(self._ai_stems_buf, self._upmixer, ps, uout, frames, is_4stem=(ai_mode == "hybrid_4stem"), preserve_upmixer_params=True)
+                return uout, (self._upmixer.algorithmic_latency_samples if upmix_on else 0) + self._ai_bridge.total_latency_samples
             self._upmixer.process_block(uin, uout, frames)
             return uout, self._upmixer.algorithmic_latency_samples
         if self._upmix_was_on:
@@ -1671,12 +1698,13 @@ class AudioEngine:
         mrot = scene.effective_rotation_deg(t_mid) if scene_on else 0.0
         quad.begin_block(frames, tracks)
         ps = getattr(scene, "params", None)
+        _ai_m_q = str(ps["ai_mode"]) if (ps is not None and "ai_mode" in ps) else "off"
+        _ai_s_q = (_ai_m_q in ("hybrid_2stem", "hybrid_4stem")) and self._ai_bridge.is_running
         use_plain_upmix = (
             quad.n_channels >= 6
             and ps is not None
-            and "upmix_preset" in ps
-            and str(ps["upmix_preset"]) != "off"
             and bool(ps["upmix_apply_to_tracks"])
+            and ((("upmix_preset" in ps) and str(ps["upmix_preset"]) != "off") or _ai_s_q)
         )
         if use_plain_upmix:
             if len(self._plain_mix_l) < frames:

@@ -74,7 +74,7 @@ class ClockDLL:
 class DriftEstimator:
     """Two-clock DLL + critically damped presentation-time PI synchronization controller."""
 
-    def __init__(self, nominal_sr=48000.0, target_ms=20.0, initial_ratio=1.0, lock_err_ms=0.5, lock_hold_s=0.75, stall_timeout_s=1.0):
+    def __init__(self, nominal_sr=48000.0, target_ms=20.0, initial_ratio=1.0, lock_err_ms=0.5, lock_hold_s=0.75, stall_timeout_s=3.5):
         self.nominal_sr = float(nominal_sr); self.target_ms = float(target_ms)
         self.target_frames = float(target_ms) * self.nominal_sr / 1000.0
         self.initial_ratio = float(initial_ratio); self.lock_err_ms = float(lock_err_ms)

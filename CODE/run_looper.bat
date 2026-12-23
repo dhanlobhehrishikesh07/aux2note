@@ -37,6 +37,13 @@ rem MP3 export is optional: if this fails the app still works (WAV export only)
 python -c "import lameenc" >nul 2>&1
 if errorlevel 1 python -m pip install lameenc
 
+rem Phase B neural AI runtime (optional: falls back cleanly if offline)
+python -c "import onnxruntime" >nul 2>&1
+if errorlevel 1 (
+  echo Installing onnxruntime for Phase B Silero VAD & causal AI models...
+  python -m pip install onnxruntime
+)
+
 rem ---- 3. Start the app ----
 python main.py
 if errorlevel 1 (

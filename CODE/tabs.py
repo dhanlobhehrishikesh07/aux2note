@@ -26,7 +26,7 @@ import ui_theme as theme
 from scroll_frame import ScrollableFrame, bind_wheel
 from waveform_widget import TimelineView, TimelineRuler, TrackStrip, CONTROL_COL_WIDTH
 
-TAB_NAMES = ("tracks", "mixer", "audio", "debug", "lab", "spatial", "layout")
+TAB_NAMES = ("tracks", "mixer", "audio", "debug", "lab", "spatial", "layout", "ai_live", "setup")
 TIMELINE_WIDTH_PX = 3000
 
 
@@ -64,6 +64,9 @@ class BaseTab(ttk.Frame):
         self.app = app
 
     def on_show(self):
+        pass
+
+    def on_hide(self):
         pass
 
     def on_tick(self):
@@ -334,8 +337,23 @@ class LayoutTab(BaseTab):
         ttk.Label(self, text="Layout editor tab not available.").grid(row=0, column=0, padx=16, pady=16)
 
 
+class AiLiveTab(BaseTab):
+    title = "AI Live"
+    def __init__(self, parent, app):
+        super().__init__(parent, app)
+        ttk.Label(self, text="AI Live tab not available.").grid(row=0, column=0, padx=16, pady=16)
+
+
+class SetupTab(BaseTab):
+    title = "Setup"
+    def __init__(self, parent, app):
+        super().__init__(parent, app)
+        ttk.Label(self, text="Setup tab not available.").grid(row=0, column=0, padx=16, pady=16)
+
+
 _DEFAULTS = {"tracks": TracksTab, "mixer": MixerTab, "audio": AudioTab, "debug": DebugTab,
-             "lab": LabTab, "spatial": SpatialTab, "layout": LayoutTab}
+             "lab": LabTab, "spatial": SpatialTab, "layout": LayoutTab,
+             "ai_live": AiLiveTab, "setup": SetupTab}
 
 
 def load_tab(name, parent, app):

@@ -1344,9 +1344,9 @@ class Tab(BaseTab):
             if mixer is not None and hasattr(mixer, "sync_upmix"):
                 mixer.sync_upmix()
         if key.startswith("ai_"):
-            mixer = getattr(self.app, "tab_widgets", {}).get("mixer")
-            if mixer is not None and hasattr(mixer, "sync_ai"):
-                mixer.sync_ai()
+            for tname in ("mixer", "ai_live"):
+                tb = getattr(self.app, "tab_widgets", {}).get(tname)
+                if tb is not None and hasattr(tb, "sync_ai"): tb.sync_ai()
         if key == "speaker_span_deg" and self.scene.layout_preset == "stereo":
             self.scene.speakers = sl.make_preset_layout(
                 "stereo", params=self.scene.params, listener_pos=self.scene.listener.position

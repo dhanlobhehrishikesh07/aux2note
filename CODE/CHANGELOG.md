@@ -1,5 +1,20 @@
 # Changelog
 
+## v088 Phase B Pro: All 16 Audit Fixes (B-F1–B-F16) + Zero-USB-Drop Hardening + `Setup` & `AI Live` Tabs (9-Tab Suite)
+- **Zero USB Disconnects & Windows i3-9th Gen Hardening (`B-F9`, `B-F10`, `B-F15`, `B-F16`):**
+  - `ai_worker.py`: Capped `OPENBLAS/OMP/MKL/NUMEXPR_NUM_THREADS=1` before spawn, moved worker spawn off the Tkinter UI thread (`async_spawn=True`), set Windows `BELOW_NORMAL_PRIORITY_CLASS` immediately on `proc.pid`, added `winmm.timeBeginPeriod(1)` for ~1 ms wakeup, honored 4-core `recommended_hop=512`, added a **2-hop output pre-buffer cushion** (`LOADING -> PRIMING -> LOCKED`), SharedMemory UTF-8 error slot, live 4-stem peaks, and Model 4 vocal dereverb in both DSP & ONNX runners.
+  - `dual_output.py`, `drift_sync.py`, `audio_engine.py`: Raised USB stall watchdog (`1.5 s -> 4.0 s`) + `DriftEstimator.stall_timeout_s` (`1.0 s -> 3.5 s`) + 6.0 s AI-worker boot grace window + soft auto-reconnect + soft underrun recentering.
+  - `upmix_612.py`, `native/build_native.py`, `spatial_native.py`: Optimized pure-NumPy/SciPy `sosfilt` to contiguous `axis=-1`, added smart Windows compiler discovery outside `PATH`, and hot-reload `reload_native()`.
+- **Exact Audio DSP & Calibration Fixes (`B-F2`, `B-F4`–`B-F8`, `B-F13`, `B-F14`):**
+  - `ai_stem_router.py`: Added zero-allocation 512-sample `_StemSyncDelay` on Vocals/Drums/Bass (`0`-sample alignment), preserved `AISceneConductor` modulation deltas in Hybrid 2S/4S, and implemented true zero-cost wet/dry `ai_blend`.
+  - `ai_conductor.py`: Fixed Silero VAD v5 official 64-sample rolling context (`[1, 576]`), added explicit error diagnostics + live `reload_models()`, optional Model 2 `semantic_scene.onnx` loader, and background 32-band spectrum + 10 s brain history (computed ONLY when `AI Live` tab is visible).
+  - `audio_engine.py`, `spatial_export.py`: Wired `ai_semantic_sub` into `LR4SubTap`, allowed Phase B AI even when `upmix_preset == "off"`, and tapped 3D-spatialized tracks into the Conductor/Visualizer.
+- **Installer, Hardware Safety & Complete 9-Tab GUI (`B-F1`, `B-F3`, `B-F11`, `B-F12`):**
+  - `requirements.txt`, `run_looper.bat`: Automatic `onnxruntime` installation.
+  - `tab_audio.py`, `live_pc_input.py`: Excluded active primary Realtek from `2nd USB Interface` list and blocked `Stereo Mix` (with Realtek) & `AB17X [Loopback]` from `[SAFE *]`.
+  - `tab_spatial.py`, `debug_center.py`: Interactive draggable `AI VOCAL` sphere in `3D Stage`, `LAYER 2 AI` card + `EXPORT AI CSV` in `Debug`.
+  - **New Tab: `Setup` (`tab_setup.py`)** + **New Tab: `AI Live` (`tab_ai_live.py`)** with strict audio-first priority (`0%` hidden CPU, auto-pauses if audio CPU > 65%).
+
 ## v087 Phase B Complete: Native C99 DSP Offload + Multi-Model Hybrid Live AI 6.1.2 Dome Engine (B0–B5)
 - **Sub-Phase B0 — Native C99 DSP Offload (`native/spatial_accel.c`, `spatial_native.py`, `upmix_612.py`):**
   - Added 4 GIL-free ISO C99 kernels (`upmix_pae_synth_f32`, `schroeder_ap_bank6_f32`, `hilbert_quad4_f32`, `haas_delay8_f32`), compiled cleanly to `libspatial_accel.so` (and `spatial_accel.dll` via `build_native.bat`).

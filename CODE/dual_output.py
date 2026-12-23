@@ -255,7 +255,8 @@ class DriftCompensatedRing:
             self.overruns += 1; r = float(w) - self.target_frames; self._r = r; avail = self.target_frames; self._integrator *= 0.5; xrun_event = True
         need_min = (float(n) * (1.0 + self.max_delta)) + 4.0
         if avail < need_min:
-            self.underruns += 1; out.fill(0.0); self._primed = False; self._r = max(0.0, float(w) - self.target_frames)
+            self.underruns += 1; out.fill(0.0)
+            self._r = max(0.0, float(w) - self.target_frames)
             if perf_t is not None or self._use_estimator: self.estimator.notify_xrun()
             return
         if perf_t is not None:
@@ -361,7 +362,7 @@ class DualOutputBridge:
         if self.is_active:
             self.ring.push(stereo_block, frames=frames, perf_t=perf_t, dac_minus_cur=dac_minus_cur, status_flag=status_flag)
 
-    def is_stalled(self, timeout_s=1.5, now_perf=None):
+    def is_stalled(self, timeout_s=4.0, now_perf=None):
         if self.lost: return True
         if not self.is_active: return False
         now = time.perf_counter() if now_perf is None else float(now_perf)

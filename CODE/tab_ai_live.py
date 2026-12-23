@@ -1,0 +1,205 @@
+"""tab_ai_live.py (Phase B Pro / v088: Audio-First Real-Time 4-Model & Frequency Visualizer)"""
+import math, tkinter as tk
+from tkinter import ttk
+import spatial_params as sp_reg, ui_theme as theme
+from scroll_frame import ScrollableFrame
+from tabs import BaseTab
+
+ZONE_COLORS = {"sub": "#FF7B00", "vocal": "#00E5FF", "drum": "#FFD60A", "ring": "#00E676", "sky": "#C77DFF"}
+ALL_AI_SLIDERS = (
+    ("ai_conductor_strength", "Conductor"), ("ai_semantic_height", "Sky Lift"), ("ai_semantic_sub", "Sub Impact"),
+    ("ai_blend", "AI Blend"), ("ai_vocal_gain_db", "Vocal dB"), ("ai_vocal_elev_deg", "Vocal Elev°"),
+    ("ai_vocal_az_deg", "Vocal Az°"), ("ai_dialogue_dereverb", "Dereverb M4"), ("ai_music_wrap_boost", "Music Boost"),
+    ("ai_bass_sub_boost_db", "Bass Sub dB"), ("ai_drum_punch", "Drum Punch"),
+)
+AI_MODES = (
+    ("off", "Off (Layer 1 Math)"), ("conductor_0ms", "AI Conductor (0 ms)"),
+    ("hybrid_2stem", "Hybrid 2-Stem (Voc/Mus)"), ("hybrid_4stem", "Hybrid 4-Stem (V/D/B/O)"),
+)
+
+
+class Tab(BaseTab):
+    title = "AI Live"
+
+    def __init__(self, parent, app):
+        super().__init__(parent, app)
+        self.engine = app.engine; self.columnconfigure(0, weight=1); self.rowconfigure(0, weight=1)
+        self._syncing = False; self._manual_pause = False; self._auto_paused = False; self.vars = {}
+        self.scroll = ScrollableFrame(self); self.scroll.grid(row=0, column=0, sticky="nsew")
+        body = self.scroll.body; body.columnconfigure(0, weight=1); body.columnconfigure(1, weight=1)
+        self._build_topbar(body); self._build_model_cards(body); self._build_visuals(body); self._build_controls(body)
+        self.sync_ai()
+
+    def _build_topbar(self, parent):
+        p = theme.PALETTE
+        bar = tk.Frame(parent, bg=p["surface1"], highlightbackground=p["border"], highlightthickness=1, padx=10, pady=6)
+        bar.grid(row=0, column=0, columnspan=2, sticky="ew", padx=10, pady=(8, 4))
+        tk.Label(bar, text="AI LIVE STUDIO — 4-MODEL REAL-TIME MONITOR", bg=p["surface1"], fg="#C77DFF", font=theme.font("UI_BOLD")).pack(side="left")
+        self.mode_var = tk.StringVar(value=AI_MODES[0][1])
+        self.mode_combo = ttk.Combobox(bar, textvariable=self.mode_var, state="readonly", width=23, values=[v for _, v in AI_MODES])
+        self.mode_combo.pack(side="left", padx=(12, 8)); self.mode_combo.bind("<<ComboboxSelected>>", self._on_mode_change)
+        self.guard_badge = tk.Label(bar, text="AUDIO PRIORITY: ACTIVE", bg="#00AA55", fg="white", font=theme.font("SMALL"), padx=8, pady=2)
+        self.guard_badge.pack(side="right", padx=(6, 0))
+        self.pause_btn = tk.Button(bar, text="Pause Visuals", command=self._toggle_pause, bg=p["surface2"], fg=p["text"], relief="flat", font=theme.font("SMALL"), padx=8, pady=2)
+        self.pause_btn.pack(side="right", padx=(6, 0))
+        tk.Button(bar, text="Open Setup Checks ->", command=lambda: self.app.select_tab("setup"), bg=p["surface2"], fg="#00E5FF", relief="flat", font=theme.font("SMALL"), padx=8, pady=2).pack(side="right")
+
+    def _build_model_cards(self, parent):
+        p = theme.PALETTE
+        strip = tk.Frame(parent, bg=p["bg"]); strip.grid(row=1, column=0, columnspan=2, sticky="ew", padx=10, pady=4)
+        self._m_cards = {}
+        for i, (k, cap, col) in enumerate((("m1", "MODEL 1: SPEECH GATE (0 ms)", "#00E5FF"), ("m2", "MODEL 2: SEMANTIC SCENE BRAIN", "#C77DFF"), ("m3", "MODEL 3: CAUSAL SEPARATOR", "#00E676"), ("m4", "MODEL 4: DIALOGUE DEREVERB", "#FFD60A"))):
+            strip.columnconfigure(i, weight=1, uniform="mcards")
+            box = tk.Frame(strip, bg=p["surface1"], highlightbackground=p["border"], highlightthickness=1, padx=8, pady=6)
+            box.grid(row=0, column=i, sticky="nsew", padx=(0 if i == 0 else 4, 0))
+            tk.Label(box, text=cap, bg=p["surface1"], fg=col, font=theme.font("SMALL"), anchor="w").pack(fill="x")
+            v1 = tk.StringVar(value="-"); v2 = tk.StringVar(value="-")
+            tk.Label(box, textvariable=v1, bg=p["surface1"], fg=p["text"], font=theme.font("UI_BOLD"), anchor="w").pack(fill="x", pady=(2, 0))
+            tk.Label(box, textvariable=v2, bg=p["surface1"], fg=p["muted"], font=theme.font("MONO"), anchor="w").pack(fill="x")
+            self._m_cards[k] = (v1, v2)
+
+    def _build_visuals(self, parent):
+        p = theme.PALETTE
+        left = tk.LabelFrame(parent, text=" LIVE 32-BAND FREQUENCY ROUTING (30 Hz -> 8 kHz) & 4-STEM METERS ", bg=p["surface1"], fg="#00E5FF", font=theme.font("UI_BOLD"), padx=8, pady=6)
+        left.grid(row=2, column=0, sticky="nsew", padx=(10, 5), pady=4); left.columnconfigure(0, weight=1)
+        self.spec_canvas = tk.Canvas(left, bg="#080B10", highlightthickness=0, height=theme.scaled(190)); self.spec_canvas.grid(row=0, column=0, sticky="ew")
+        leg = tk.Frame(left, bg=p["surface1"]); leg.grid(row=1, column=0, sticky="ew", pady=(4, 2))
+        for nm, col in (("SUB .1", ZONE_COLORS["sub"]), ("VOCAL/SCREEN", ZONE_COLORS["vocal"]), ("DRUMS", ZONE_COLORS["drum"]), ("360° RING", ZONE_COLORS["ring"]), ("SKY HEIGHTS", ZONE_COLORS["sky"])):
+            tk.Label(leg, text=f"■ {nm}", bg=p["surface1"], fg=col, font=theme.font("SMALL")).pack(side="left", padx=(0, 8))
+        self.stems_canvas = tk.Canvas(left, bg="#080B10", highlightthickness=0, height=theme.scaled(74)); self.stems_canvas.grid(row=2, column=0, sticky="ew", pady=(2, 0))
+
+        right = tk.LabelFrame(parent, text=" AI CONDUCTOR BRAIN CURVES, LIVE MODULATION & 6.1.2 DOME ENERGY ", bg=p["surface1"], fg="#C77DFF", font=theme.font("UI_BOLD"), padx=8, pady=6)
+        right.grid(row=2, column=1, sticky="nsew", padx=(5, 10), pady=4); right.columnconfigure(0, weight=3); right.columnconfigure(1, weight=2)
+        self.brain_canvas = tk.Canvas(right, bg="#080B10", highlightthickness=0, height=theme.scaled(190)); self.brain_canvas.grid(row=0, column=0, sticky="nsew", padx=(0, 6))
+        self.dome_canvas = tk.Canvas(right, bg="#080B10", highlightthickness=0, height=theme.scaled(190), width=theme.scaled(180)); self.dome_canvas.grid(row=0, column=1, sticky="nsew")
+        self.mod_lbl = tk.Label(right, text="Live Deltas: VocalLock +0.00 | Wrap +0.00 | Height +0.00 | Hall ER +0.00 | Sub +0.0 dB", bg=p["surface1"], fg="#E0AAFF", font=theme.font("MONO"), anchor="w")
+        self.mod_lbl.grid(row=1, column=0, columnspan=2, sticky="ew", pady=(6, 0))
+
+    def _build_controls(self, parent):
+        p = theme.PALETTE
+        box = tk.LabelFrame(parent, text=" FULL 12-PARAMETER PHASE B LIVE CONTROL RACK (MIRRORED WITH MIXER & LAYOUT) ", bg=p["surface1"], fg="#00E676", font=theme.font("UI_BOLD"), padx=8, pady=6)
+        box.grid(row=3, column=0, columnspan=2, sticky="ew", padx=10, pady=(4, 12))
+        for c in range(4): box.columnconfigure(c, weight=1, uniform="aictl")
+        for idx, (key, label) in enumerate(ALL_AI_SLIDERS):
+            r, c = divmod(idx, 4); spec = sp_reg.PARAM_BY_KEY[key]
+            cell = tk.Frame(box, bg=p["surface1"]); cell.grid(row=r, column=c, sticky="ew", padx=6, pady=2)
+            tk.Label(cell, text=label, bg=p["surface1"], fg=p["muted"], font=theme.font("SMALL"), width=12, anchor="w").pack(side="left")
+            var = tk.DoubleVar(value=float(spec.default)); self.vars[key] = var
+            res = 1.0 if "deg" in key else (0.5 if "db" in key else 0.05)
+            tk.Scale(cell, from_=spec.min, to=spec.max, resolution=res, orient="horizontal", variable=var, showvalue=True, length=theme.scaled(110),
+                     bg=p["surface1"], troughcolor=p["surface2"], fg="#C77DFF", highlightthickness=0, bd=0, sliderlength=theme.scaled(12),
+                     command=lambda _v, k=key: self._on_slider(k)).pack(side="left", fill="x", expand=True)
+
+    def _params(self): return self.engine.spatial_scene.params
+
+    def _toggle_pause(self):
+        self._manual_pause = not self._manual_pause
+        self.pause_btn.configure(text="Resume Visuals" if self._manual_pause else "Pause Visuals")
+        self._sync_viz_flag()
+
+    def _sync_viz_flag(self):
+        c = getattr(self.engine, "_ai_conductor", None)
+        if c is not None: c.viz_enabled = bool((self.app.current_tab_name() == "ai_live") and not self._manual_pause and not self._auto_paused)
+
+    def _on_mode_change(self, _e=None):
+        if self._syncing: return
+        key = next((k for k, v in AI_MODES if v == self.mode_var.get()), "off")
+        self._params().set("ai_mode", key, strict=False)
+        if key in ("hybrid_2stem", "hybrid_4stem") and hasattr(self.engine, "start_ai_worker"):
+            ws = self.engine.ai_worker_stats(); want_s = 4 if key == "hybrid_4stem" else 2
+            if not ws.get("running") or ws.get("stems") != want_s:
+                self.engine.start_ai_worker(model_id="builtin_causal_4stem" if want_s == 4 else "builtin_causal_2stem", stems_hint=want_s, async_spawn=True)
+        self._mirror_other_tabs()
+
+    def _on_slider(self, key):
+        if self._syncing: return
+        self._params().set(key, float(self.vars[key].get()), strict=False); self._mirror_other_tabs()
+
+    def _mirror_other_tabs(self):
+        for tname in ("mixer", "layout"):
+            tb = getattr(self.app, "tab_widgets", {}).get(tname)
+            if tb is not None and hasattr(tb, "sync_ai"): tb.sync_ai()
+
+    def sync_ai(self):
+        self._syncing = True
+        try:
+            ps = self._params(); mk = str(ps["ai_mode"]) if "ai_mode" in ps else "off"
+            self.mode_var.set(dict(AI_MODES).get(mk, AI_MODES[0][1]))
+            for k, v in self.vars.items():
+                if k in ps: v.set(float(ps[k]))
+        finally: self._syncing = False
+
+    def redraw_all(self):
+        cpu_pct = float(self.engine.telemetry.summary().get("cpu_avg_pct", 0.0))
+        self._auto_paused = (cpu_pct > 65.0); self._sync_viz_flag()
+        if self._manual_pause: self.guard_badge.configure(text="VISUALS PAUSED (MANUAL)", bg="#718096", fg="white"); return
+        if self._auto_paused: self.guard_badge.configure(text=f"VISUAL PAUSED — AUDIO PRIORITY (CPU {cpu_pct:.0f}%)", bg="#DD6B20", fg="white"); return
+        self.guard_badge.configure(text=f"AUDIO PRIORITY: OK (CPU {cpu_pct:.0f}%)", bg="#00AA55", fg="white")
+
+        cs = self.engine.ai_conductor_stats(); ws = self.engine.ai_worker_stats(); ps = self._params()
+        self._m_cards["m1"][0].set(f"{cs.get('vad_backend', 'formant_dsp')} | Speech {cs.get('speech_prob',0)*100:.0f}%")
+        self._m_cards["m1"][1].set(f"0 ms lag | {cs.get('infer_ms',0):.2f} ms/frame")
+        self._m_cards["m2"][0].set(f"{cs.get('semantic_backend', 'multiband_dsp')}")
+        self._m_cards["m2"][1].set(f"Sky {cs.get('sky_prob',0)*100:.0f}% | Sub {cs.get('sub_impact_prob',0)*100:.0f}% | Ring {cs.get('ring_prob',0)*100:.0f}%")
+        self._m_cards["m3"][0].set(f"[{ws.get('state', 'IDLE')}] {ws.get('stems', 2)}-Stem (hop {ws.get('hop_samples', 512)})")
+        self._m_cards["m3"][1].set(f"{ws.get('infer_ms',0):.2f}ms | RTF={ws.get('rtf',0):.2f} | PDC={ws.get('latency_ms',0):.0f}ms | fb={ws.get('fallbacks',0)}")
+        dv = float(ps["ai_dialogue_dereverb"]) if "ai_dialogue_dereverb" in ps else 0.0
+        self._m_cards["m4"][0].set("AUTO-SHED (CPU)" if ws.get("dereverb_shed") else (f"ACTIVE ({dv*100:.0f}%)" if dv > 0.01 else "STANDBY (0%)"))
+        self._m_cards["m4"][1].set("Causal vocal gate (shed > 0.80 RTF)")
+
+        str_k = float(ps["ai_conductor_strength"]) if "ai_conductor_strength" in ps else 0.7
+        sky_k = float(ps["ai_semantic_height"]) if "ai_semantic_height" in ps else 0.65
+        sub_k = float(ps["ai_semantic_sub"]) if "ai_semantic_sub" in ps else 0.5
+        self.mod_lbl.configure(text=f"Live Deltas: VocalLock {str_k*cs.get('vocal_lock_delta',0):+.2f} | Wrap {str_k*cs.get('wrap_delta',0):+.2f} | Height {str_k*sky_k*cs.get('height_delta',0):+.2f} | Hall ER {str_k*cs.get('room_er_delta',0):+.2f} | Sub Impact +{sub_k*cs.get('sub_boost_db',0):.2f} dB")
+        viz = self.engine._ai_conductor.viz_snapshot()
+        self._draw_spectrum(viz); self._draw_stem_meters(ws); self._draw_brain_curves(viz); self._draw_dome_map()
+
+    def _draw_spectrum(self, viz):
+        c = self.spec_canvas; c.delete("all"); w = max(c.winfo_width(), 240); h = max(c.winfo_height(), 120)
+        lvls = viz["band_levels"]; zones = viz["band_zones"]; freqs = viz["band_centers_hz"]; n = len(lvls); pad_b = 18; gh = h - pad_b - 6; bw = (w - 16) / float(max(1, n))
+        for i in range(n):
+            x0 = 8 + i * bw + 1; x1 = 8 + (i + 1) * bw - 1; bh = max(2, int(float(lvls[i]) * gh))
+            c.create_rectangle(x0, h - pad_b - bh, x1, h - pad_b, fill=ZONE_COLORS.get(zones[i], "#00E676"), outline="")
+            if i in (0, 6, 13, 21, 31):
+                fhz = float(freqs[i]); c.create_text((x0 + x1) * 0.5, h - 8, text=f"{fhz/1000:.1f}k" if fhz >= 1000 else f"{int(fhz)}", fill="#8A94A6", font=theme.font("SMALL"))
+
+    def _draw_stem_meters(self, ws):
+        c = self.stems_canvas; c.delete("all"); w = max(c.winfo_width(), 240); h = max(c.winfo_height(), 60); rh = (h - 8) / 4.0
+        for i, (nm, pk, col) in enumerate((("VOCALS", float(ws.get("vocal_peak", 0.0)), ZONE_COLORS["vocal"]), ("MUSIC", float(ws.get("music_peak", 0.0)), ZONE_COLORS["ring"]), ("DRUMS", float(ws.get("drum_peak", 0.0)), ZONE_COLORS["drum"]), ("BASS", float(ws.get("bass_peak", 0.0)), ZONE_COLORS["sub"]))):
+            y0 = 4 + i * rh + 2; y1 = 4 + (i + 1) * rh - 2
+            c.create_text(8, (y0 + y1) * 0.5, text=nm, fill="#CBD5E0", anchor="w", font=theme.font("SMALL"))
+            bx0 = 66; bx1 = w - 48; c.create_rectangle(bx0, y0, bx1, y1, fill="#1A202C", outline="#2D3748")
+            fw = int(max(0.0, min(1.0, pk)) * max(1, bx1 - bx0))
+            if fw > 0: c.create_rectangle(bx0, y0, bx0 + fw, y1, fill=col, outline="")
+            c.create_text(w - 6, (y0 + y1) * 0.5, text=f"{pk:.2f}", fill="#A0AEC0", anchor="e", font=theme.font("SMALL"))
+
+    def _draw_brain_curves(self, viz):
+        c = self.brain_canvas; c.delete("all"); w = max(c.winfo_width(), 180); h = max(c.winfo_height(), 120); hist = viz["history"]
+        for frac in (0.25, 0.5, 0.75):
+            yy = int(h - 14 - frac * (h - 24)); c.create_line(6, yy, w - 6, yy, fill="#1E2633", dash=(2, 4))
+        c.create_text(8, 10, text="Speech(C) Sky(P) Sub(O) Ring(G)", fill="#8A94A6", anchor="w", font=theme.font("SMALL"))
+        if len(hist) < 2: c.create_text(w * 0.5, h * 0.5, text="Waiting for live audio...", fill="#4A5568", font=theme.font("SMALL")); return
+        dx = (w - 14) / float(max(1, len(hist) - 1))
+        for idx, col in ((0, ZONE_COLORS["vocal"]), (1, ZONE_COLORS["sky"]), (2, ZONE_COLORS["sub"]), (3, ZONE_COLORS["ring"])):
+            pts = []
+            for k, row in enumerate(hist):
+                pts.extend((7 + k * dx, (h - 12) - max(0.0, min(1.0, float(row[idx]))) * (h - 30)))
+            if len(pts) >= 4: c.create_line(*pts, fill=col, width=2)
+
+    def _draw_dome_map(self):
+        c = self.dome_canvas; c.delete("all"); w = max(c.winfo_width(), 140); h = max(c.winfo_height(), 140)
+        cx, cy = w * 0.5, h * 0.52; rad = min(w, h) * 0.36
+        c.create_oval(cx - rad, cy - rad, cx + rad, cy + rad, outline="#2D3748", width=1)
+        c.create_text(cx, 10, text="6.1.2 DOME ENERGY", fill="#8A94A6", font=theme.font("SMALL"))
+        pks = self.engine.dome_peaks_8ch() if hasattr(self.engine, "dome_peaks_8ch") else [0.0] * 8
+        sub_pk = float(getattr(self.engine, "sub_peak", 0.0))
+        for nm, az, rf, pk, col in (("FL",-30,1.0,float(pks[0]),"#00E5FF"),("FR",30,1.0,float(pks[1]),"#00E5FF"),("SL",-90,1.0,float(pks[2]),"#00E676"),("SR",90,1.0,float(pks[3]),"#00E676"),("RL",-150,1.0,float(pks[4]),"#38B2AC"),("RR",150,1.0,float(pks[5]),"#38B2AC"),("TL",-90,0.52,float(pks[6]),"#C77DFF"),("TR",90,0.52,float(pks[7]),"#C77DFF"),("SUB",0,0.85,sub_pk,"#FF7B00")):
+            ar = math.radians(az); x = cx + rad * rf * math.sin(ar); y = cy - rad * rf * math.cos(ar); r_dot = 7 + int(min(1.0, pk) * 9)
+            c.create_oval(x - r_dot, y - r_dot, x + r_dot, y + r_dot, fill=col if pk > 0.02 else "#1A202C", outline=col, width=2)
+            c.create_text(x, y, text=nm, fill="#000000" if pk > 0.15 else "#E2E8F0", font=theme.font("SMALL"))
+
+    def on_show(self): self.sync_ai(); self._sync_viz_flag(); self.redraw_all()
+    def on_hide(self):
+        c = getattr(self.engine, "_ai_conductor", None)
+        if c is not None: c.viz_enabled = False
+    def on_tick(self): self.redraw_all()

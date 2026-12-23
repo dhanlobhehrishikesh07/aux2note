@@ -23,7 +23,7 @@ MAX_LINES = 500
 TAB_LOG, TAB_ENGINE, TAB_DEVICES, TAB_TRACKS, TAB_LOAD, TAB_REPORT = range(6)
 CARDS = (("state", "STATE"), ("mode", "MODE"), ("cpu", "CPU"), ("rtt", "ROUND TRIP"),
          ("drops", "DROPOUTS"), ("split", "SPLIT HAND-OFF"), ("usb612", "6.1.2 SYNC"),
-         ("blocks", "BLOCKS"), ("peak", "PEAK L / R / IN"))
+         ("ai", "LAYER 2 AI"), ("blocks", "BLOCKS"), ("peak", "PEAK L / R / IN"))
 
 
 def _sort_key(v):
@@ -206,6 +206,8 @@ class DebugCenter(ttk.LabelFrame):
         self.export_sync_btn.pack(side="right")
         self.export_lpc_sync_btn = ttk.Button(usb_hdr, text="EXPORT LIVE-PC CSV", style="Neutral.TButton", command=self.export_live_pc_sync_csv)
         self.export_lpc_sync_btn.pack(side="right", padx=(0, 6))
+        self.export_ai_btn = ttk.Button(usb_hdr, text="EXPORT AI CSV", style="Neutral.TButton", command=self.export_ai_telemetry_csv)
+        self.export_ai_btn.pack(side="right", padx=(0, 6))
         self.usb_sync_canvas = tk.Canvas(f, bg="#0A0A0A", highlightthickness=0, height=theme.scaled(110))
         self.usb_sync_canvas.grid(row=3, column=0, sticky="nsew")
         self.usb_sync_canvas.bind("<Configure>", lambda e: self.draw_usb_sync())
@@ -354,11 +356,15 @@ class DebugCenter(ttk.LabelFrame):
         lpc_s = f" | PC:{lpc.get('state', 'ACQUIRE')} {lpc.get('ppm', 0.0):+.0f}ppm" if (lpc and lpc.get("active")) else ""
         usb_card = ((f"{ds.get('state', 'ACQUIRE')} {ds.get('ppm', 0.0):+.1f}ppm {ds.get('align_err_ms', 0.0):+.2f}ms"
                      if (ds and ds.get("active")) else ("LOST (6.0)" if getattr(e, "usb_reconnect_needed", False) else "idle")) + lpc_s)
+        ws = e.ai_worker_stats() if hasattr(e, "ai_worker_stats") else {"state": "IDLE"}
+        cs = e.ai_conductor_stats() if hasattr(e, "ai_conductor_stats") else {}
+        ai_card = (f"{ws.get('state', 'IDLE')} {ws.get('infer_ms', 0.0):.1f}ms RTF={ws.get('rtf', 0.0):.2f} fb={ws.get('fallbacks', 0)}"
+                   if ws.get("running") else f"COND:{cs.get('vad_backend', 'dsp')[:6]} Sp={cs.get('speech_prob', 0.0)*100:.0f}%")
         vals = {"state": f"{snap['state']} / {snap['transport']}", "mode": str(snap["mode"]),
                 "cpu": f"{s['cpu_avg_pct']} % (peak {s['cpu_peak_pct']} %)",
                 "rtt": f"{rtt:.1f} ms measured" if rtt is not None else f"{snap['reported latency (ms)']} ms reported",
                 "drops": f"{tel.xruns} card, {tel.overruns} late", "split": dl.split_text(e),
-                "usb612": usb_card, "blocks": str(s["blocks"]), "peak": snap["peak L / R / in"]}
+                "usb612": usb_card, "ai": ai_card, "blocks": str(s["blocks"]), "peak": snap["peak L / R / in"]}
         for k, v in vals.items():
             if self.card_vars[k].get() != v:
                 self.card_vars[k].set(v)
@@ -371,6 +377,8 @@ class DebugCenter(ttk.LabelFrame):
         self.card_labels["state"].config(fg=p["accent"] if e.is_active else p["muted"])
         usb_st = ds.get("state", "IDLE") if (ds and ds.get("active")) else ("LOST" if getattr(e, "usb_reconnect_needed", False) else "IDLE")
         self.card_labels["usb612"].config(fg={"LOCKED": p["accent"], "ACQUIRE": p["warn"], "HOLD": p["warn"], "LOST": p["error"]}.get(usb_st, p["muted"]))
+        ai_st = str(ws.get("state", "IDLE"))
+        self.card_labels["ai"].config(fg={"LOCKED": p["accent"], "PRIMING": "#63B3ED", "LOADING": p["warn"], "FALLBACK": p["warn"], "ERROR": p["error"]}.get(ai_st, p["muted"]))
 
     def draw_load(self):
         """Callback time per block (last 100 blocks). Full height = 150 % of the block time;
@@ -447,6 +455,23 @@ class DebugCenter(ttk.LabelFrame):
             w = csv.writer(fh); w.writerow(("sample_idx", "ppm", "align_err_ms", "fill_ms"))
             for i in range(len(ppm)): w.writerow((i, f"{float(ppm[i]):.3f}", f"{float(err[i]):.4f}", f"{float(fill[i]):.3f}"))
         self.dlog.add(f"[6.1.2] Exported sync CSV ({len(ppm)} rows): {out_path}", "SUCCESS")
+        return out_path
+
+    def export_ai_telemetry_csv(self, out_path=None):
+        import csv, os, time as _t
+        e = self.engine; ws = e.ai_worker_stats() if hasattr(e, "ai_worker_stats") else {}; cs = e.ai_conductor_stats() if hasattr(e, "ai_conductor_stats") else {}
+        if out_path is None: out_path = os.path.join(self.dlog.log_dir, _t.strftime("ai_telemetry_612_%Y%m%d_%H%M%S.csv"))
+        os.makedirs(os.path.dirname(os.path.abspath(out_path)), exist_ok=True)
+        hist = list(getattr(getattr(e, "_ai_conductor", None), "history", ()))
+        with open(out_path, "w", newline="", encoding="utf-8") as fh:
+            w = csv.writer(fh)
+            w.writerow(["idx", "speech_prob", "sky_prob", "sub_impact_prob", "ring_prob", "worker_state", "infer_ms", "rtf", "fallbacks", "vad_backend"])
+            if hist:
+                for i, (sp, sk, sb, rg) in enumerate(hist):
+                    w.writerow([i, round(sp, 4), round(sk, 4), round(sb, 4), round(rg, 4), ws.get("state", "IDLE"), ws.get("infer_ms", 0.0), ws.get("rtf", 0.0), ws.get("fallbacks", 0), cs.get("vad_backend", "dsp")])
+            else:
+                w.writerow([0, cs.get("speech_prob", 0.0), cs.get("sky_prob", 0.0), cs.get("sub_impact_prob", 0.0), cs.get("ring_prob", 0.0), ws.get("state", "IDLE"), ws.get("infer_ms", 0.0), ws.get("rtf", 0.0), ws.get("fallbacks", 0), cs.get("vad_backend", "dsp")])
+        self.dlog.add(f"[AI] Exported Phase B AI telemetry CSV: {out_path}", "SUCCESS")
         return out_path
 
     def export_live_pc_sync_csv(self, out_path=None):
