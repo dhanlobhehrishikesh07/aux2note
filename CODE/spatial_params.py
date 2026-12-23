@@ -865,6 +865,56 @@ PARAM_REGISTRY = (
         description="Overall gain trim applied to the USB dongle stereo output (TL/TR + Sub) to match Altec amplifier gain to Realtek.",
         math_note="usb_out *= 10^(dh_usb_trim_db / 20) prior to the linked 8-channel limiter.",
     ),
+    # ---- 6.1.2 Upmix (Phase A2: Pure-Math Real-Time STFT Dome Upmixer) ---- #
+    ParamSpec(
+        key="upmix_preset", group="6.1.2 Upmix", label="6.1.2 Upmix Mode", unit="",
+        kind="enum", default="off",
+        choices=("off", "music_dome", "cinema", "wide_concert", "subtle", "mono_dome"),
+        description="Real-time STFT Primary-Ambient + Transient/Sustain 6.1.2 dome upmixer for Live PC Audio and plain stereo/mono tracks. 'off' keeps direct v082 behaviour bit-exact.",
+        math_note="512-pt sqrt-Hann COLA STFT (256-sample hop, 10.67 ms @ 48 kHz) -> ERB coherence PAE + hexagonal steering + Schroeder all-pass decorrelation + Haas micro-delays.",
+    ),
+    ParamSpec(
+        key="upmix_apply_to_tracks", group="6.1.2 Upmix", label="Upmix Plain Tracks (non-3D)", unit="",
+        kind="bool", default=True,
+        description="When 6.1.2 Upmix Mode is active, also upmix normal (non-3D) stereo/mono tracks through the dome upmixer instead of playing them only on FL/FR.",
+        math_note="Non-3D tracks sum into stereo bus -> Upmixer612 -> 8 logical channels added before group levels, Master FX, LR4SubTap, and EarAlignmentDelay.",
+    ),
+    ParamSpec(
+        key="upmix_vocal_lock", group="6.1.2 Upmix", label="Vocal / Center Lock", unit="",
+        kind="float", default=0.75, min=0.0, max=1.0,
+        description="Anchors in-phase center vocals and dialogue cleanly to Front L/R (FL/FR) and ducks vocal bleed into the overhead heights (TL/TR).",
+        math_note="c_mask = d_mask * phi_pos * (1 - |psi|)^1.4 * vocal_band; height vocal duck = 1 - 0.88 * vocal_lock * c_mask.",
+    ),
+    ParamSpec(
+        key="upmix_surround_wrap", group="6.1.2 Upmix", label="Surround Wrap (SL/SR/RL/RR)", unit="",
+        kind="float", default=0.65, min=0.0, max=1.0,
+        description="Controls how strongly wide-panned instruments and diffuse ambience wrap around the side (SL/SR) and rear (RL/RR) Chandan ear-level speakers.",
+        math_note="Wide-pan steering factor steer_s = 0.75 * wrap * |psi| * d_mask with constant-power front compensation sqrt(1 - steer_s^2).",
+    ),
+    ParamSpec(
+        key="upmix_height_lift", group="6.1.2 Upmix", label="Overhead Height Lift (TL/TR)", unit="",
+        kind="float", default=0.50, min=0.0, max=1.0,
+        description="Amount of high-passed (>250 Hz), vocal-ducked diffuse ambience and air shimmer sent to the Altec overhead height satellites (TL/TR).",
+        math_note="H_ht(f) = height_lift * HPF_250(f) * vocal_duck * (0.55 + 0.45 * air_shelf(f)); <250 Hz stays out of overhead satellites.",
+    ),
+    ParamSpec(
+        key="upmix_ambience", group="6.1.2 Upmix", label="Ambience & Decorrelation", unit="",
+        kind="float", default=0.60, min=0.0, max=1.0,
+        description="Level of low-coherence diffuse room ambience and Schroeder all-pass decorrelation intensity across SL/SR/RL/RR/TL/TR.",
+        math_note="All-pass coefficient g = 0.18 + 0.42 * max(ambience, mono_blend * mono_width) on mutually prime delays (131..281 samples @ 48 kHz).",
+    ),
+    ParamSpec(
+        key="upmix_mono_width", group="6.1.2 Upmix", label="Mono-to-3D Expansion", unit="",
+        kind="float", default=0.55, min=0.0, max=1.0,
+        description="Controls how much sustained (>140 Hz) harmonic energy from mono sources blooms into the surround ring and overhead canopy while sharp transients stay anchored in FL/FR.",
+        math_note="Auto-detects mono via diff/sum power; separates transient vs sustain via dual-EMA spectral flux and expands sustain through decorrelated all-pass filters.",
+    ),
+    ParamSpec(
+        key="upmix_haas_ms", group="6.1.2 Upmix", label="Haas Precedence Delay", unit="ms",
+        kind="float", default=10.0, min=0.0, max=25.0,
+        description="Psychoacoustic Haas precedence micro-delay applied to side, rear, and height feeds (0 ms on FL/FR) so front localization stays crisp and spacious.",
+        math_note="Per-channel delay = upmix_haas_ms * w_ch with w = (0, 0, 0.45, 0.48, 0.95, 1.00, 0.70, 0.76) for FL..TR.",
+    ),
     # ---- Speaker Test (Desk Quad Phase B, plan section 8) ---- #
     ParamSpec(
         key="spk_test_level_dbfs", group="Speaker Test", label="Test Level (RMS)", unit="dBFS",

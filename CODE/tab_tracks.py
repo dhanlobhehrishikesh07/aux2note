@@ -133,8 +133,26 @@ class Tab(BaseTab):
         self.follow_chk = ttk.Checkbutton(bar, text="Follow playhead", variable=self.follow_var,
                                           takefocus=False)
         self.follow_chk.pack(side="left", padx=4)
+        ttk.Separator(bar, orient="vertical").pack(side="left", fill="y", padx=8, pady=2)
+        self.live_pc_btn = ttk.Button(bar, text="LIVE PC: OFF", style="Neutral.TButton",
+                                      command=self._open_live_pc_setup, takefocus=False)
+        self.live_pc_btn.pack(side="left", padx=2)
         self.wheel_hint = ttk.Label(bar, text="Ctrl+wheel: zoom", foreground=theme.PALETTE["muted"])
         self._layout_toolbar_hint()
+
+    def _open_live_pc_setup(self):
+        if hasattr(self.app, "select_tab"):
+            self.app.select_tab("audio")
+
+    def refresh_live_pc_badge(self):
+        btn = getattr(self, "live_pc_btn", None)
+        if btn is None: return
+        lpc = self.engine.live_pc_stats() if hasattr(self.engine, "live_pc_stats") else None
+        if lpc and lpc.get("active"):
+            up = str(self.engine.spatial_scene.params["upmix_preset"]).upper() if "upmix_preset" in self.engine.spatial_scene.params else "OFF"
+            btn.configure(text=f"LIVE PC: ON ({up})")
+        else:
+            btn.configure(text="LIVE PC: OFF")
 
     def _layout_toolbar_hint(self):
         """The 'Ctrl+wheel' hint is dropped from 130 percent up: the buttons need the room."""
@@ -535,4 +553,5 @@ class Tab(BaseTab):
         self.ruler.redraw()
 
     def on_tick(self):
+        self.refresh_live_pc_badge()
         pass

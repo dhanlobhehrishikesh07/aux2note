@@ -53,6 +53,8 @@ TEST_TYPES = (
              "block is recorded; the input is ignored."},
     {"key": "drift_612", "name": "6.1.2 Drift & Sync", "tone": True, "silent": True,
      "help": "Plays a 1 kHz tone on the 6.1.2 dual-device setup, captures Realtek + USB outputs, and logs clock drift ppm, alignment error, fill, and xruns into meta.json."},
+    {"key": "live_pc_upmix_612", "name": "6.1.2 Live PC + Upmix", "tone": False, "silent": False,
+     "help": "Captures live 6.1.2 Realtek + USB outputs while Live PC Audio and the Layer 1 STFT Upmixer run, logging 3-clock drift and upmixer coherence metadata into meta.json."},
 )
 TYPE_BY_NAME = {t["name"]: t for t in TEST_TYPES}
 TYPE_BY_KEY = {t["key"]: t for t in TEST_TYPES}
@@ -558,6 +560,16 @@ class Tab(BaseTab):
                     "fill_ms": round(float(ds.get("fill_ms", 0.0)), 2), "xruns": int(ds.get("xruns", 0)),
                     "actual_latency_ms": round(float(ds.get("actual_latency_ms", 0.0)), 2),
                 }
+            ls = engine.live_pc_stats() if hasattr(engine, "live_pc_stats") else None
+            if ls:
+                meta["live_pc_612"] = {
+                    "active": bool(ls.get("active", False)), "device_name": str(ls.get("device_name", "")),
+                    "backend": str(ls.get("backend", "")), "state": str(ls.get("state", "IDLE")),
+                    "ppm": round(float(ls.get("ppm", 0.0)), 3), "align_err_ms": round(float(ls.get("align_err_ms", 0.0)), 3),
+                    "fill_ms": round(float(ls.get("fill_ms", 0.0)), 2), "xruns": int(ls.get("xruns", 0)),
+                }
+            if hasattr(engine, "upmix_stats"):
+                meta["upmix_612"] = engine.upmix_stats()
             rec.to_files(cap["folder"], extra_meta=meta)
             flagged = int(np.count_nonzero(rec.b_status[:rec.n_blocks]))
             self.status_var.set("Saved %.1f s, %d blocks, %d with sound card status flags.\n%s" % (

@@ -56,30 +56,33 @@ class Tab(BaseTab):
         self.panel = app.create_audio_panel(body)
         self.panel.grid(row=0, column=0, padx=12, pady=(8, 4), sticky="ew")
 
-        # Row 1: 6.1.2 Secondary USB Interface, Drift Sync & Individual Speaker Tests
         self.usb_box = self._build_usb_612_section(body)
         self.usb_box.grid(row=1, column=0, padx=12, pady=4, sticky="ew")
 
-        # Row 2: Input / Output Options
+        self.live_pc_box = self._build_live_pc_section(body)
+        self.live_pc_box.grid(row=2, column=0, padx=12, pady=4, sticky="ew")
+
         self.option_checks = {}
         self.options = self._build_options(body)
-        self.options.grid(row=2, column=0, padx=12, pady=4, sticky="ew")
+        self.options.grid(row=3, column=0, padx=12, pady=4, sticky="ew")
 
-        # Row 3: Live Status & Callback Load Graph
         self.stat_vars = {}
         self.status_box = self._build_status_and_load(body)
-        self.status_box.grid(row=3, column=0, padx=12, pady=(4, 12), sticky="ew")
+        self.status_box.grid(row=4, column=0, padx=12, pady=(4, 12), sticky="ew")
 
         self.sections = {
             "devices": self.panel.devices_frame,
             "calibration": self.panel.calib_frame,
+            "live_pc": self.live_pc_box,
             "monitoring": self.options,
             "status": self.status_box,
         }
 
         self.refresh_usb_devices()
+        self.refresh_live_pc_sources()
         self._sync_latency_controls_from_engine()
         self._update_drift_ui()
+        self._update_live_pc_ui()
 
     # ------------------------------------------------------------------ #
     # Section 1: 6.1.2 Secondary USB Interface & Speaker Tests
@@ -572,15 +575,210 @@ class Tab(BaseTab):
         out_pk = max(float(getattr(eng, "peak_l", 0.0)), float(getattr(eng, "peak_r", 0.0)))
         self._draw_meter(self.big_out_meter, out_pk, "#00FF66")
 
+    def _build_live_pc_section(self, parent):
+        p = theme.PALETTE
+        box = tk.LabelFrame(
+            parent,
+            text=" LIVE PC AUDIO INPUT (YOUTUBE / SPOTIFY / MOVIES -> 6.1.2 DOME, 3RD-CLOCK SYNC) ",
+            bg=p["surface1"], fg="#00CFFF", font=theme.font("UI_BOLD"), padx=10, pady=8,
+        )
+        box.columnconfigure(1, weight=1)
+        self._lpc_sources = []
+        self._lpc_labels = ["None (Live PC off)"]
+        self._lpc_var = tk.StringVar(value=self._lpc_labels[0])
+
+        tk.Label(box, text="Isolated PC Source:", bg=p["surface1"], fg=p["text"], font=theme.font("UI_BOLD")).grid(
+            row=0, column=0, sticky="w", padx=(0, 8), pady=2
+        )
+        self._lpc_combo = ttk.Combobox(box, textvariable=self._lpc_var, values=self._lpc_labels, state="readonly", width=46)
+        self._lpc_combo.grid(row=0, column=1, sticky="ew", padx=(0, 8), pady=2)
+
+        btns = tk.Frame(box, bg=p["surface1"])
+        btns.grid(row=0, column=2, sticky="e", pady=2)
+        tk.Button(btns, text="Scan PC Sources", command=self.refresh_live_pc_sources, bg=p["surface2"], fg=p["text"], relief="flat", font=theme.font("SMALL"), padx=8, pady=3).pack(side="left", padx=(0, 4))
+        tk.Button(btns, text="Start Live PC", command=self.start_live_pc, bg="#0088CC", fg="white", relief="flat", font=theme.font("UI_BOLD"), padx=10, pady=2).pack(side="left", padx=(0, 4))
+        tk.Button(btns, text="Stop", command=self.stop_live_pc, bg=p["surface2"], fg=p["text"], relief="flat", font=theme.font("SMALL"), padx=8, pady=3).pack(side="left", padx=(0, 4))
+        tk.Button(btns, text="Reconnect", command=self.reconnect_live_pc, bg=p["surface2"], fg="#00CFFF", relief="flat", font=theme.font("SMALL"), padx=8, pady=3).pack(side="left")
+
+        ctrl = tk.Frame(box, bg=p["surface1"])
+        ctrl.grid(row=1, column=0, columnspan=3, sticky="ew", pady=(6, 2))
+        self._lpc_mon_var = tk.BooleanVar(value=True)
+        tk.Checkbutton(
+            ctrl, text="Monitor Live (even while Stopped)", variable=self._lpc_mon_var,
+            command=self._on_live_pc_opts, bg=p["surface1"], fg=p["text"],
+            selectcolor=p["surface2"], activebackground=p["surface1"], font=theme.font("SMALL"),
+        ).pack(side="left", padx=(0, 10))
+        self._lpc_rec_var = tk.BooleanVar(value=True)
+        tk.Checkbutton(
+            ctrl, text="Feed Armed Track Rec", variable=self._lpc_rec_var,
+            command=self._on_live_pc_opts, bg=p["surface1"], fg=p["text"],
+            selectcolor=p["surface2"], activebackground=p["surface1"], font=theme.font("SMALL"),
+        ).pack(side="left", padx=(0, 12))
+        tk.Label(ctrl, text="Gain (dB):", bg=p["surface1"], fg=p["muted"], font=theme.font("SMALL")).pack(side="left", padx=(0, 4))
+        self._lpc_gain_var = tk.DoubleVar(value=float(self.app.settings.get("live_pc_gain_db", 0.0)))
+        tk.Scale(
+            ctrl, from_=-24.0, to=12.0, resolution=0.5, orient="horizontal",
+            variable=self._lpc_gain_var, length=theme.scaled(110), showvalue=True,
+            bg=p["surface1"], fg="#00CFFF", troughcolor=p["surface2"], highlightthickness=0, bd=0,
+            command=lambda _v: self._on_live_pc_gain(),
+        ).pack(side="left", padx=(0, 10))
+        self._lpc_sync_light = tk.Label(
+            ctrl, text="IN-SYNC: IDLE", bg=p["surface2"], fg=p["muted"],
+            font=theme.font("UI_BOLD"), padx=8, pady=2,
+        )
+        self._lpc_sync_light.pack(side="right")
+
+        self._lpc_status_lbl = tk.Label(
+            box,
+            text="Live PC: idle | Tip: route browser/Spotify to VB-Cable (CABLE Input) or muted HDMI monitor -> capture here (zero feedback).",
+            bg=p["surface1"], fg=p["muted"], font=theme.font("MONO"), anchor="w",
+        )
+        self._lpc_status_lbl.grid(row=2, column=0, columnspan=3, sticky="ew", pady=(4, 0))
+        return box
+
+    def refresh_live_pc_sources(self):
+        eng = getattr(self.app, "engine", None)
+        sources = eng.list_live_pc_sources() if (eng is not None and hasattr(eng, "list_live_pc_sources")) else []
+        self._lpc_sources = [None] + list(sources)
+        labels = ["None (Live PC off)"]
+        for s in sources:
+            tag = "SAFE" if s.get("safe", True) else "FEEDBACK RISK"
+            rec = " *" if s.get("recommended") else ""
+            labels.append(f"[{tag}{rec}] {s['name']} ({s.get('hostapi', s.get('backend', ''))}, {s.get('channels', 2)}ch)")
+        self._lpc_labels = labels
+        self._lpc_combo["values"] = labels
+        saved = str(getattr(eng, "_live_pc_cfg", {}).get("device_name", "") or self.app.settings.get("live_pc_device", "")).strip().lower()
+        pick = 0
+        if saved:
+            for i, s in enumerate(sources, 1):
+                if s["name"].strip().lower() == saved or saved in s["name"].strip().lower():
+                    pick = i; break
+        if pick == 0:
+            for i, s in enumerate(sources, 1):
+                if s.get("safe") and s.get("recommended"):
+                    pick = i; break
+        self._lpc_var.set(labels[pick])
+
+    def _selected_live_pc_source(self):
+        lbl = self._lpc_var.get()
+        if lbl in self._lpc_labels:
+            idx = self._lpc_labels.index(lbl)
+            if 0 <= idx < len(self._lpc_sources):
+                return self._lpc_sources[idx]
+        return None
+
+    def start_live_pc(self):
+        eng = getattr(self.app, "engine", None)
+        if eng is None or not getattr(eng, "is_active", False):
+            self.app.log("[LIVE-PC] Mount the audio engine first before starting Live PC Input.", "WARN")
+            return
+        src = self._selected_live_pc_source()
+        if src is None:
+            self.app.log("[LIVE-PC] Select an isolated Live PC capture source (VB-Cable / HDMI loopback) first.", "WARN")
+            return
+        try:
+            gdb = float(self._lpc_gain_var.get())
+            eng.configure_live_pc_input(enabled=True, device_name=src["name"], backend=src["backend"], gain_db=gdb)
+            eng.set_live_pc_input(
+                src["id"], device_name=src["name"], backend=src["backend"],
+                hostapi_name=src.get("hostapi", ""), channels=src.get("channels", 2), gain_db=gdb,
+            )
+            if hasattr(self.app, "save_live_pc_settings"):
+                self.app.save_live_pc_settings(enabled=True, device_name=src["name"], backend=src["backend"], gain_db=gdb)
+            sc = getattr(eng, "spatial_scene", None)
+            if sc is not None and "upmix_preset" in sc.params and str(sc.params["upmix_preset"]) == "off":
+                import upmix_612 as u612
+                u612.apply_upmix_preset(sc.params, "music_dome")
+                for tab_k in ("mixer", "layout"):
+                    tb = getattr(self.app, "tab_widgets", {}).get(tab_k)
+                    if tb is not None and hasattr(tb, "sync_upmix"):
+                        tb.sync_upmix()
+                self.app.log("[6.1.2] Auto-selected Upmix preset: Music Dome (editable in Mixer / Layout).", "SYS")
+            self._update_live_pc_ui()
+        except Exception as exc:
+            self.app.log(f"[LIVE-PC] Start failed: {exc}", "ERROR")
+
+    def stop_live_pc(self):
+        eng = getattr(self.app, "engine", None)
+        if eng is not None and hasattr(eng, "stop_live_pc_input"):
+            eng.configure_live_pc_input(enabled=False)
+            eng.stop_live_pc_input()
+        if hasattr(self.app, "save_live_pc_settings"):
+            self.app.save_live_pc_settings(enabled=False)
+        self._update_live_pc_ui()
+
+    def reconnect_live_pc(self):
+        eng = getattr(self.app, "engine", None)
+        if eng is not None and hasattr(eng, "reconnect_live_pc_input"):
+            self.refresh_live_pc_sources()
+            if not eng.reconnect_live_pc_input():
+                self.start_live_pc()
+            else:
+                self._update_live_pc_ui()
+
+    def _on_live_pc_opts(self):
+        eng = getattr(self.app, "engine", None)
+        if eng is not None:
+            eng.live_pc_monitor_enabled = bool(self._lpc_mon_var.get())
+            eng.live_pc_record_enabled = bool(self._lpc_rec_var.get())
+
+    def _on_live_pc_gain(self):
+        eng = getattr(self.app, "engine", None)
+        gdb = float(self._lpc_gain_var.get())
+        if eng is not None and hasattr(eng, "configure_live_pc_input"):
+            eng.configure_live_pc_input(
+                enabled=bool(eng._live_pc_cfg.get("enabled", False)),
+                device_name=str(eng._live_pc_cfg.get("device_name", "")),
+                backend=str(eng._live_pc_cfg.get("backend", "auto")),
+                gain_db=gdb,
+            )
+        if hasattr(self.app, "save_live_pc_settings"):
+            self.app.save_live_pc_settings(gain_db=gdb)
+
+    def _update_live_pc_ui(self):
+        eng = getattr(self.app, "engine", None)
+        ls = eng.live_pc_stats() if (eng is not None and hasattr(eng, "live_pc_stats")) else None
+        if ls and ls.get("active"):
+            st = str(ls.get("state", "ACQUIRE"))
+            err = float(ls.get("align_err_ms", 0.0))
+            self._lpc_status_lbl.config(
+                text=(
+                    f"Live PC [{st}] ({ls.get('device_name') or ls.get('backend')}): "
+                    f"{ls['ppm']:+7.1f} ppm | err {err:+.2f} ms | fill {ls['fill_ms']:4.1f} ms | "
+                    f"xruns {ls['underruns']}u/{ls['overruns']}o | pk {ls.get('peak_l', 0.0):.2f}/{ls.get('peak_r', 0.0):.2f}"
+                ),
+                fg="#00CFFF",
+            )
+            col = {"LOCKED": "#00AA55", "ACQUIRE": "#D69E2E", "HOLD": "#DD6B20", "LOST": "#E53E3E"}.get(st, "#718096")
+            self._lpc_sync_light.config(text=f"IN-SYNC: {st}", bg=col, fg="white")
+        else:
+            lost = bool(getattr(eng, "live_pc_reconnect_needed", False))
+            self._lpc_status_lbl.config(
+                text=(
+                    "Live PC: LOST / disconnected — click Reconnect (6.1.2 ear speakers uninterrupted)"
+                    if lost
+                    else "Live PC: idle | Route browser/Spotify to VB-Cable (CABLE Input) or muted HDMI -> Start Live PC"
+                ),
+                fg=theme.PALETTE["warn"] if lost else theme.PALETTE["muted"],
+            )
+            self._lpc_sync_light.config(
+                text="IN-SYNC: LOST" if lost else "IN-SYNC: IDLE",
+                bg="#E53E3E" if lost else theme.PALETTE["surface2"],
+                fg="white" if lost else theme.PALETTE["muted"],
+            )
+
     def on_show(self):
         self.refresh_usb_devices()
+        self.refresh_live_pc_sources()
         self._sync_latency_controls_from_engine()
         self.refresh_status()
         self._update_drift_ui()
+        self._update_live_pc_ui()
 
     def on_tick(self):
         self.refresh_status()
         self._update_drift_ui()
+        self._update_live_pc_ui()
 
 
 # Backwards-compatible alias

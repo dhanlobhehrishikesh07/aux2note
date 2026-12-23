@@ -21,6 +21,9 @@ LIVE_KEYS = frozenset(
         AMBIENCE_KEY, HEX_AMBIENCE_KEY, "dh_column_map",
         "dh_sub_tap_db", "dh_sub_xover_hz", "dh_sub_sum_mode", "dh_sub_polarity", "dh_usb_trim_db",
         "dh612_latency_mode", "dh612_live_heights", "dh612_align_delay_ms",
+        "upmix_preset", "upmix_apply_to_tracks", "upmix_vocal_lock",
+        "upmix_surround_wrap", "upmix_height_lift", "upmix_ambience",
+        "upmix_mono_width", "upmix_haas_ms",
     ) + tuple(LEVEL_KEYS) + tuple(HEX_LEVEL_KEYS) + tuple(HEX612_LEVEL_KEYS)
 )
 LIMITER_KNEE = 0.8

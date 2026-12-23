@@ -71,6 +71,13 @@ class LiveLooperApp:
             hostapi=str(self.settings.get("usb_hostapi", "")),
             ratio_cache=self.settings.get("usb_ratio_cache") or {},
         )
+        self.engine.configure_live_pc_input(
+            enabled=bool(self.settings.get("live_pc_enabled", False)),
+            device_name=str(self.settings.get("live_pc_device", "")),
+            backend=str(self.settings.get("live_pc_backend", "auto")),
+            gain_db=float(self.settings.get("live_pc_gain_db", 0.0)),
+            ratio_cache=self.settings.get("live_pc_ratio_cache") or {},
+        )
         if hasattr(self.engine, "spatial_scene") and hasattr(self.engine.spatial_scene, "params"):
             self.engine.spatial_scene.params.set("dh612_latency_mode", self.settings.get("dh612_latency_mode", "aligned"), strict=False)
             self.engine.spatial_scene.params.set("dh612_align_delay_ms", float(self.settings.get("dh612_align_delay_ms", 0.0)), strict=False)
@@ -435,7 +442,10 @@ class LiveLooperApp:
 
     def _save_settings(self, settings):
         """Save audio settings together with UI scale and persistent 6.1.2 USB keys."""
-        usb_keys = ("usb_enabled", "usb_device", "usb_hostapi", "dh612_latency_mode", "dh612_align_delay_ms", "usb_ratio_cache")
+        usb_keys = (
+            "usb_enabled", "usb_device", "usb_hostapi", "dh612_latency_mode", "dh612_align_delay_ms", "usb_ratio_cache",
+            "live_pc_enabled", "live_pc_device", "live_pc_backend", "live_pc_gain_db", "live_pc_ratio_cache",
+        )
         prev = dict(self.settings) if isinstance(getattr(self, "settings", None), dict) else {}
         data = dict(settings)
         for k in usb_keys:
@@ -451,6 +461,18 @@ class LiveLooperApp:
                 data["usb_hostapi"] = str(eng_cfg.get("hostapi") or "")
             if isinstance(eng_cfg.get("ratio_cache"), dict) and eng_cfg["ratio_cache"]:
                 data["usb_ratio_cache"] = dict(eng_cfg["ratio_cache"])
+        lpc_cfg = getattr(self.engine, "_live_pc_cfg", None)
+        if isinstance(lpc_cfg, dict):
+            if "live_pc_enabled" not in settings and "enabled" in lpc_cfg:
+                data["live_pc_enabled"] = bool(lpc_cfg["enabled"])
+            if "live_pc_device" not in settings and lpc_cfg.get("device_name") is not None:
+                data["live_pc_device"] = str(lpc_cfg.get("device_name") or "")
+            if "live_pc_backend" not in settings and lpc_cfg.get("backend") is not None:
+                data["live_pc_backend"] = str(lpc_cfg.get("backend") or "auto")
+            if "live_pc_gain_db" not in settings and lpc_cfg.get("gain_db") is not None:
+                data["live_pc_gain_db"] = float(lpc_cfg.get("gain_db", 0.0))
+            if isinstance(lpc_cfg.get("ratio_cache"), dict) and lpc_cfg["ratio_cache"]:
+                data["live_pc_ratio_cache"] = dict(lpc_cfg["ratio_cache"])
         data["ui_scale"] = theme.get_scale()
         self.settings = dict(data)
         return settings_store.save_settings(data)
@@ -998,16 +1020,24 @@ class LiveLooperApp:
             transport = "PLAYING" if self.engine.is_playing else "STOPPED"
             ch_out = self.engine._stream_channels_out() if hasattr(self.engine, "_stream_channels_out") else 2
             ds = self.engine.dual_stats() if hasattr(self.engine, "dual_stats") else None
+            lpc = self.engine.live_pc_stats() if hasattr(self.engine, "live_pc_stats") else None
+            up_preset = str(self.engine.spatial_scene.params["upmix_preset"]) if (hasattr(self.engine, "spatial_scene") and "upmix_preset" in self.engine.spatial_scene.params) else "off"
+            lpc_tag = f" | LIVE-PC [{lpc.get('state', 'ACQUIRE')}]" if (lpc and lpc.get("active")) else (" | LIVE-PC [LOST]" if getattr(self.engine, "live_pc_reconnect_needed", False) else "")
+            up_tag = f" | UPMIX:{up_preset.upper()}" if (up_preset != "off" and ch_out >= 6) else ""
             if ch_out >= 8 and ds and ds.get("active"):
                 sync_st = str(ds.get("state", "ACQUIRE"))
-                self.status_lbl.config(text=f"RUNNING [{transport}] | 6.1.2 8ch [{sync_st}]", fg=color)
+                self.status_lbl.config(text=f"RUNNING [{transport}] | 6.1.2 8ch [{sync_st}]{lpc_tag}{up_tag}", fg=color)
                 usb_note = f"  |  USB {sync_st} {ds.get('ppm', 0.0):+.1f}ppm err {ds.get('align_err_ms', 0.0):+.2f}ms"
             elif getattr(self.engine, "usb_reconnect_needed", False):
-                self.status_lbl.config(text=f"RUNNING [{transport}] | 6.0 [USB LOST]", fg=theme.PALETTE["warn"])
+                self.status_lbl.config(text=f"RUNNING [{transport}] | 6.0 [USB LOST]{lpc_tag}{up_tag}", fg=theme.PALETTE["warn"])
                 usb_note = "  |  USB LOST (6.0 hex)"
             else:
-                self.status_lbl.config(text=f"RUNNING [{transport}]", fg=color)
+                self.status_lbl.config(text=f"RUNNING [{transport}]{lpc_tag}{up_tag}", fg=color)
                 usb_note = ""
+            if lpc and lpc.get("active"):
+                usb_note += f"  |  LIVE-PC {lpc.get('state', 'ACQUIRE')} {lpc.get('ppm', 0.0):+.1f}ppm"
+                if self.rec_btn.cget("state") == "disabled":
+                    self.rec_btn.config(state="normal")
             self.stats_lbl.config(text=format_status(self.engine, with_rtt=False) + usb_note, fg=color)
             measured = self.engine.measured_rtt_ms() is not None
             self.rtt_lbl.config(text=rtt_text(self.engine),
@@ -1207,6 +1237,26 @@ class LiveLooperApp:
         if align_delay_ms is not None: cur["dh612_align_delay_ms"] = float(align_delay_ms)
         rc = getattr(self.engine, "_usb_cfg", {}).get("ratio_cache")
         if isinstance(rc, dict) and rc: cur["usb_ratio_cache"] = dict(rc)
+        lcfg = getattr(self.engine, "_live_pc_cfg", {})
+        if isinstance(lcfg, dict):
+            cur["live_pc_enabled"] = bool(lcfg.get("enabled", cur.get("live_pc_enabled", False)))
+            cur["live_pc_device"] = str(lcfg.get("device_name", cur.get("live_pc_device", "")))
+            cur["live_pc_backend"] = str(lcfg.get("backend", cur.get("live_pc_backend", "auto")))
+            cur["live_pc_gain_db"] = float(lcfg.get("gain_db", cur.get("live_pc_gain_db", 0.0)))
+            lrc = lcfg.get("ratio_cache")
+            if isinstance(lrc, dict) and lrc: cur["live_pc_ratio_cache"] = dict(lrc)
+        self.settings = dict(cur)
+        settings_store.save_settings(cur)
+
+    def save_live_pc_settings(self, enabled=None, device_name=None, backend=None, gain_db=None):
+        cur = settings_store.load_settings()
+        if hasattr(self, "audio_panel"): cur.update(self.audio_panel.get_settings())
+        if enabled is not None: cur["live_pc_enabled"] = bool(enabled)
+        if device_name is not None: cur["live_pc_device"] = str(device_name)
+        if backend is not None: cur["live_pc_backend"] = str(backend)
+        if gain_db is not None: cur["live_pc_gain_db"] = float(gain_db)
+        lrc = getattr(self.engine, "_live_pc_cfg", {}).get("ratio_cache")
+        if isinstance(lrc, dict) and lrc: cur["live_pc_ratio_cache"] = dict(lrc)
         self.settings = dict(cur)
         settings_store.save_settings(cur)
 

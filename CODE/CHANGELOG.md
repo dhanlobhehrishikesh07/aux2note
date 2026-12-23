@@ -1,5 +1,20 @@
 # Changelog
 
+## v083 Phase A Complete: Live PC Audio (3-Clock Sync) + Industry-Grade Pure-Math 6.1.2 STFT Upmixer (A1–A5)
+- **Sub-Phase A1 — Live PC Audio Input & 3rd-Clock Drift Sync (`live_pc_input.py`, `settings_store.py`, `telemetry.py`):**
+  - Added feedback-safe capture guard (`validate_live_pc_source`) blocking self-capture of active Realtek 6ch / AB17X USB outputs while discovering isolated **VB-Cable**, **VoiceMeeter**, and **WASAPI Loopback (`pyaudiowpatch`)** endpoints.
+  - Built lock-free 3rd-clock `LivePCInputBridge` wrapping `DriftCompensatedRing` + `DriftEstimator` (Lagrange-3 ASRC, zero callback heap allocations, rate-mismatch check, 1.5 s stall watchdog, gain trim, peak metering), resolving **C19**.
+  - Persisted `live_pc_*` machine settings in `settings_store.py` and added 300-sample 3rd-clock rolling history in `telemetry.py`.
+- **Sub-Phase A2 — Pure-Math 6.1.2 STFT Upmixer (`upmix_612.py`, `spatial_params.py`):**
+  - 512-point sqrt-Hann COLA STFT (`HOP=256`, **10.67 ms** algorithmic latency @ 48 kHz, arbitrary block size FIFOs, **~16% CPU** @ block 256).
+  - ERB-smoothed Primary-Ambient Extraction (`gamma`, `phi+`, `psi`), vocal/dialogue front anchoring (`FL/FR`) + overhead vocal ducking, wide-pan hexagonal ear-ring steering (`SL/SR`), >250 Hz overhead canopy lift (`TL/TR`), automatic mono detection + streaming Transient-vs-Sustain split, constant-power normalization, vectorized Schroeder all-pass decorrelators, Haas micro-delays, and 8 registered `"6.1.2 Upmix"` parameters with 6 presets.
+- **Sub-Phase A3 — Engine & Export Integration (`audio_engine.py`, `quad_mixer.py`, `spatial_export.py`):**
+  - Wired `LivePCInputBridge` + `Upmixer612` ahead of group levels, Master FX, `LR4SubTap` (Altec `.1` sub), `EarAlignmentDelay` (`D`), and the linked 8-channel limiter. Live PC monitors continuously while stopped and can record onto armed tracks in output-only mode. Added `upmix_*` to `LIVE_KEYS`, kept `Off` mode bit-exact, and added offline `render_hex612_bed` parity.
+- **Sub-Phase A4 — All 7 Tabs & Top Bar (`app.py`, `tab_audio.py`, `tab_mixer.py`, `tab_layout.py`, `tab_tracks.py`, `tab_spatial.py`, `debug_center.py`, `debug_log.py`, `tab_lab.py`):**
+  - Integrated Live PC controls + `IN-SYNC` light (`Audio`), top-bar `LIVE-PC` & `UPMIX` status (`app.py`), mirrored `Upmix612Strip` (`Mixer` & `Layout`), `LIVE PC` badge (`Tracks`), `UPMIX`/`LIVE-PC` HUD (`3D Stage`), 3rd-clock plot/CSV/report (`Debug`), and `6.1.2 Live PC + Upmix` preset + `meta.json` (`Lab`).
+- **Sub-Phase A5 — Verification & Docs (`test_upmix_612.py`, `test_live_pc_input.py`, `test_phase_a_gui.py`, `HANDOFF_PHASE_A.md`):**
+  - Verified 158/158 `.py` compile check, Phase A DSP/sync/engine suites, 6.1.2/hex/quad regression suites, and live `xvfb-run` 7-tab GUI suites.
+
 ## v082 Complete 6.1.2 Full-Stack & All-Tabs GUI Integration Audit
 - **Full 7-tab & live Tkinter (`xvfb-run`) integration pass (23 Dec 2026):**
   - Fixed `speaker_sets.hex612_levels_readout` (`NameError: hex612_effective_db` -> `hex612_group_gains_db`) and `spatial_params.py` (`kind="choice"` -> `kind="enum"` so Layout dropdowns render as read-only Comboboxes).

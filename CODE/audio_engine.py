@@ -27,6 +27,8 @@ from desk_quad import casio_column_map, ORIENT_BACK
 from output_router import OutputRouter
 from spatial_params import PARAM_BY_KEY
 from dual_output import DualOutputBridge, EarAlignmentDelay, LR4SubTap
+from live_pc_input import LivePCInputBridge, enumerate_live_pc_sources, find_live_pc_source
+from upmix_612 import Upmixer612
 from quad_mixer import (QuadMixer, active_speaker_set, quad_decision, quad_reason,
                         KIND_3D, KIND_L, KIND_R, AMBIENCE_KEY, LEVEL_KEYS)
 from spatial_audio import SpatialPanner, SpatialRoomFX, DelayBankSpatialMixer
@@ -171,6 +173,20 @@ class AudioEngine:
         self._usb_zero = np.zeros((max(2048, int(block_size)), 2), dtype=np.float32)
         self._spktest_8ch = np.zeros((max(2048, int(block_size)), 8), dtype=np.float32)
         self._usb_pushed_this_block = False; self._cb_perf_start = 0.0; self._cb_dac_minus_cur = float("nan"); self._cb_status_flag = 0
+        self.live_pc_bridge = None
+        self._live_pc_cfg = {"enabled": False, "device_name": "", "backend": "auto", "gain_db": 0.0, "ratio_cache": {}}
+        self.live_pc_reconnect_needed = False
+        self.live_pc_monitor_enabled = True
+        self.live_pc_record_enabled = True
+        self._upmixer = Upmixer612(sample_rate=float(sample_rate), max_block=max(2048, int(block_size)))
+        self._upmix_was_on = False
+        self._live_pc_buf = np.zeros((max(2048, int(block_size)), 2), dtype=np.float32)
+        self._upmix_in_buf = np.zeros((max(2048, int(block_size)), 2), dtype=np.float32)
+        self._upmix_out_8ch = np.zeros((max(2048, int(block_size)), 8), dtype=np.float32)
+        self._plain_mix_l = np.zeros(max(2048, int(block_size)), dtype=np.float32)
+        self._plain_mix_r = np.zeros(max(2048, int(block_size)), dtype=np.float32)
+        self._has_plain_upmix = False
+        self._live_pc_has_audio = False
 
     # ------------------------------------------------------------------ #
     # Device / stream lifecycle
@@ -297,6 +313,8 @@ class AudioEngine:
         self._sub_tap = LR4SubTap(fc_hz=self._sub_tap.fc_hz, sample_rate=float(rate), max_block=max(2048, int(self.block_size)))
         self._ear_delay = EarAlignmentDelay(sample_rate=float(rate), max_ms=200.0, n_channels=6, max_block=max(2048, int(self.block_size)))
         self._height_smooth = ParamSmoother(rate, 10.0)
+        self._upmixer = Upmixer612(sample_rate=float(rate), max_block=max(2048, int(self.block_size)))
+        self._upmix_was_on = False
 
     def open_stream(self, in_device, out_device, cfg=None):
         """Open the audio stream, walking the fallback ladder.
@@ -429,7 +447,10 @@ class AudioEngine:
                 except Exception: pass
             if step.channels_out >= 6 and self._usb_cfg.get("enabled") and self._usb_cfg.get("device_name"):
                 self._open_configured_usb(step)
+            if self._live_pc_cfg.get("enabled") and self._live_pc_cfg.get("device_name"):
+                self._open_configured_live_pc(step)
             self._ear_delay.reset()
+            self._upmixer.reset()
             self._quad_state = None
             self.quad_sync(log_reason=step.channels_out >= cfg.channels_out)
             if not step.exclusive:
@@ -452,6 +473,12 @@ class AudioEngine:
 
     def close_stream(self):
         self._save_locked_usb_ratio()
+        self._save_locked_live_pc_ratio()
+        if getattr(self, "live_pc_bridge", None) is not None:
+            try: self.live_pc_bridge.stop()
+            except Exception: pass
+            self.live_pc_bridge = None; self.telemetry.record_live_pc_stats(None)
+            self._log("[LIVE-PC] Live PC audio capture stopped.", "SYS")
         if getattr(self, "dual_bridge", None) is not None:
             try: self.dual_bridge.stop()
             except Exception: pass
@@ -840,6 +867,17 @@ class AudioEngine:
                 else:
                     st = bridge.stats(); self.telemetry.record_usb_stats(st)
                     if st.get("state") == "LOCKED": self._save_locked_usb_ratio()
+            lpc = getattr(self, "live_pc_bridge", None)
+            if lpc is not None:
+                if lpc.is_stalled(timeout_s=1.5):
+                    self._log("[LIVE-PC] Live PC capture source lost or stalled; ear speakers uninterrupted.", "WARN")
+                    try: lpc.stop()
+                    except Exception: pass
+                    self.live_pc_bridge = None; self.live_pc_reconnect_needed = True
+                    self.telemetry.record_live_pc_stats({"state": "LOST", "lost": True})
+                else:
+                    lst = lpc.stats(); self.telemetry.record_live_pc_stats(lst)
+                    if lst.get("state") == "LOCKED": self._save_locked_live_pc_ratio()
             self.quad_sync()
             if not self._clock_warned:
                 cd = self.telemetry.clock_drift_info(self.sample_rate)
@@ -972,6 +1010,22 @@ class AudioEngine:
         pg = self._play_smooth.step(1.0 if self.is_playing else 0.0, frames)
         stopped = _scalar_float(pg) and pg == 0.0
 
+        self._live_pc_has_audio = False
+        lpc = getattr(self, "live_pc_bridge", None)
+        if lpc is not None and lpc.is_active and frames:
+            if self._live_pc_buf.shape[0] < frames:
+                self._live_pc_buf = np.zeros((frames, 2), dtype=np.float32)
+            self._live_pc_has_audio = lpc.pull(
+                self._live_pc_buf, frames, perf_t=self._cb_perf_start, status_flag=self._cb_status_flag
+            )
+            if self._live_pc_has_audio:
+                lpc_pk = max(lpc.peak_l, lpc.peak_r)
+                if lpc_pk > self.input_peak:
+                    self.input_peak = lpc_pk
+                if self.live_pc_record_enabled and self.active_config is not None and self.active_config.output_only:
+                    np.add(self._live_pc_buf[:frames, 0], self._live_pc_buf[:frames, 1], out=input_signal)
+                    np.multiply(input_signal, np.float32(0.5), out=input_signal)
+
         # 1) Mix every already-existing, non-recording track first, so the
         #    "outline" loopback below can capture what's already playing.
         quad = self._quad_for_block(frames)
@@ -1029,6 +1083,9 @@ class AudioEngine:
             mono_in = input_signal * self.monitor_gain
             mix_l += mono_in
             mix_r += mono_in
+        if self._live_pc_has_audio and self.live_pc_monitor_enabled and quad is None:
+            mix_l += self._live_pc_buf[:frames, 0]
+            mix_r += self._live_pc_buf[:frames, 1]
 
         # Master bus: full FX chain, then a soft safety limiter.
         mg = self._master_smooth.step(self.master_gain, frames)
@@ -1162,6 +1219,122 @@ class AudioEngine:
         b = getattr(self, "dual_bridge", None)
         return b.stats() if b is not None else None
 
+    def _primary_output_name(self):
+        cfg = self.active_config
+        if cfg is not None and cfg.out_device is not None:
+            try: return str(sd.query_devices()[cfg.out_device].get("name", ""))
+            except Exception: return str(cfg.out_device)
+        return ""
+
+    def _usb_output_name(self):
+        b = getattr(self, "dual_bridge", None)
+        return str(b.device_name) if (b is not None and b.device_name) else str(self._usb_cfg.get("device_name", ""))
+
+    def _live_pc_pair_key(self):
+        lpc = getattr(self, "live_pc_bridge", None)
+        if lpc is None: return None
+        return f"{self._primary_output_name()}||{lpc.device_name or lpc.device_id}"
+
+    def _save_locked_live_pc_ratio(self):
+        lpc = getattr(self, "live_pc_bridge", None)
+        if lpc is None or not lpc.is_active: return
+        st = lpc.stats()
+        if st.get("state") == "LOCKED":
+            key = self._live_pc_pair_key(); ratio = float(st.get("ratio", 1.0))
+            if key and 0.995 <= ratio <= 1.005:
+                self._live_pc_cfg.setdefault("ratio_cache", {})[key] = ratio
+
+    def configure_live_pc_input(self, enabled=False, device_name="", backend="auto", gain_db=0.0, ratio_cache=None):
+        self._live_pc_cfg["enabled"] = bool(enabled)
+        self._live_pc_cfg["device_name"] = str(device_name or "")
+        self._live_pc_cfg["backend"] = str(backend or "auto")
+        self._live_pc_cfg["gain_db"] = float(max(-24.0, min(12.0, float(gain_db))))
+        if isinstance(ratio_cache, dict):
+            self._live_pc_cfg["ratio_cache"] = dict(ratio_cache)
+        if getattr(self, "live_pc_bridge", None) is not None:
+            self.live_pc_bridge.set_gain_db(self._live_pc_cfg["gain_db"])
+
+    def list_live_pc_sources(self, pawp_module=None):
+        return enumerate_live_pc_sources(
+            sd_module=sd, pawp_module=pawp_module,
+            primary_out_name=self._primary_output_name(),
+            usb_out_name=self._usb_output_name(),
+        )
+
+    def _open_configured_live_pc(self, step=None, pawp_module=None):
+        sources = self.list_live_pc_sources(pawp_module=pawp_module)
+        hit = find_live_pc_source(sources, self._live_pc_cfg.get("device_name", ""), self._live_pc_cfg.get("backend", "auto"))
+        if hit is None:
+            self._log(f"[LIVE-PC] Configured source '{self._live_pc_cfg.get('device_name', '')}' not found; Live PC input idle.", "WARN")
+            self.live_pc_reconnect_needed = True
+            return False
+        try:
+            return self.set_live_pc_input(
+                hit["id"], device_name=hit["name"], backend=hit["backend"],
+                hostapi_name=hit.get("hostapi", ""), channels=hit.get("channels", 2),
+                gain_db=self._live_pc_cfg.get("gain_db", 0.0), pawp_module=pawp_module,
+            )
+        except Exception as e:
+            self._log(f"[LIVE-PC] Could not start Live PC capture ({e}).", "WARN")
+            self.live_pc_reconnect_needed = True
+            return False
+
+    def set_live_pc_input(self, device_id, device_name="", backend="sounddevice", hostapi_name="",
+                          channels=2, gain_db=None, pawp_module=None):
+        self._save_locked_live_pc_ratio()
+        if getattr(self, "live_pc_bridge", None) is not None:
+            self.live_pc_bridge.stop(); self.live_pc_bridge = None
+            self.telemetry.record_live_pc_stats(None)
+        if device_id is None and backend != "synthetic":
+            self.live_pc_reconnect_needed = False
+            self._log("[LIVE-PC] Live PC audio input stopped.", "SYS")
+            return False
+        init_ratio = 1.0
+        cache = self._live_pc_cfg.get("ratio_cache", {})
+        if cache and device_name:
+            for k, v in cache.items():
+                if k.endswith("||" + device_name) and 0.995 <= float(v) <= 1.005:
+                    init_ratio = float(v); break
+        gdb = float(self._live_pc_cfg.get("gain_db", 0.0) if gain_db is None else gain_db)
+        bridge = LivePCInputBridge(
+            device_id=device_id, sample_rate=self.sample_rate, block_size=self.block_size,
+            device_name=device_name, backend=backend, hostapi_name=hostapi_name,
+            channels=channels, initial_ratio=init_ratio, gain_db=gdb,
+        )
+        bridge.start(
+            sd_module=sd, pawp_module=pawp_module,
+            primary_out_name=self._primary_output_name(),
+            usb_out_name=self._usb_output_name(),
+        )
+        self.live_pc_bridge = bridge
+        self.live_pc_reconnect_needed = False
+        self._upmixer.reset()
+        self._log(
+            f"[LIVE-PC] Active: {device_name or ('ID ' + str(device_id))} [{backend}] "
+            f"@ {bridge.actual_samplerate:.0f} Hz (3rd-clock DLL+PI sync ON, init_ratio={init_ratio:.6f}).",
+            "SUCCESS",
+        )
+        return True
+
+    def stop_live_pc_input(self):
+        return self.set_live_pc_input(None)
+
+    def reconnect_live_pc_input(self, pawp_module=None):
+        if not self.is_active:
+            return False
+        ok = self._open_configured_live_pc(self.active_config, pawp_module=pawp_module)
+        if ok:
+            self.live_pc_reconnect_needed = False
+        return ok
+
+    def live_pc_stats(self):
+        b = getattr(self, "live_pc_bridge", None)
+        return b.stats() if b is not None else None
+
+    def upmix_stats(self):
+        u = getattr(self, "_upmixer", None)
+        return u.status_dict() if u is not None else {"preset": "off"}
+
     def _stream_channels_out(self):
         cfg = self.active_config
         base = int(getattr(cfg, "channels_out", 2)) if cfg is not None else 2
@@ -1266,6 +1439,36 @@ class AudioEngine:
         n_ch = quad.n_channels; q = quad.out[:frames]; ps = self.spatial_scene.params
         is_612 = (n_ch == 8); lat_mode = str(ps["dh612_latency_mode"]) if is_612 else "live"
         aligned_mode = is_612 and (lat_mode == "aligned")
+        upmix_preset = str(ps["upmix_preset"]) if "upmix_preset" in ps else "off"
+        upmix_on = (upmix_preset != "off") and (n_ch >= 6)
+        want_lpc = bool(self._live_pc_has_audio and self.live_pc_monitor_enabled)
+        want_plain = bool(upmix_on and self._has_plain_upmix)
+        if upmix_on and (want_lpc or want_plain):
+            if not self._upmix_was_on:
+                self._upmixer.reset()
+                self._upmix_was_on = True
+            self._upmixer.update_from_params(ps)
+            if self._upmix_in_buf.shape[0] < frames:
+                self._upmix_in_buf = np.zeros((frames, 2), dtype=np.float32)
+                self._upmix_out_8ch = np.zeros((frames, 8), dtype=np.float32)
+            uin = self._upmix_in_buf[:frames]
+            if want_lpc:
+                np.copyto(uin, self._live_pc_buf[:frames, :2])
+            else:
+                uin.fill(0.0)
+            if want_plain:
+                uin[:, 0] += self._plain_mix_l[:frames]
+                uin[:, 1] += self._plain_mix_r[:frames]
+            uout = self._upmix_out_8ch[:frames]
+            self._upmixer.process_block(uin, uout, frames)
+            q[:, :n_ch] += uout[:, :n_ch]
+        else:
+            if self._upmix_was_on:
+                self._upmixer.reset()
+                self._upmix_was_on = False
+            if want_lpc:
+                q[:, 0] += self._live_pc_buf[:frames, 0]
+                q[:, 1] += self._live_pc_buf[:frames, 1]
         if not aligned_mode: q[:, 0] += mix_l; q[:, 1] += mix_r
         quad.set_levels_from_params(ps); quad.apply_levels(q, frames)
         fx = self._quad_fx
@@ -1326,12 +1529,8 @@ class AudioEngine:
             self.peak_l = self.peak_r = 0.0
 
     def _mix_tracks_quad(self, quad, tracks, armed_recording, any_solo, pos, frames, pg, stopped):
-        """Quad twin of `_mix_tracks_direct`: every track becomes one or two rows of the quad
-        mixer instead of being summed into mix_l / mix_r. Result in `quad.out[:frames]`.
-        3D tracks: one mono row (track FX, then volume / mute / solo gain) + position and spread.
-        Other tracks: two rows (left, right) with the stereo path's smoothed pan gains, fixed to
-        FL and FR. Doppler, air absorption, source physics, room bus, head tracking and XTC are
-        not part of the quad bed (same as `render_quad_bed`)."""
+        """Quad twin of `_mix_tracks_direct` with Phase A 6.1.2 plain-track upmix routing."""
+        self._has_plain_upmix = False
         if stopped:
             for t in tracks:
                 if t in armed_recording:
@@ -1350,6 +1549,20 @@ class AudioEngine:
         t_mid = (pos + 0.5 * frames) / sr
         mrot = scene.effective_rotation_deg(t_mid) if scene_on else 0.0
         quad.begin_block(frames, tracks)
+        ps = getattr(scene, "params", None)
+        use_plain_upmix = (
+            quad.n_channels >= 6
+            and ps is not None
+            and "upmix_preset" in ps
+            and str(ps["upmix_preset"]) != "off"
+            and bool(ps["upmix_apply_to_tracks"])
+        )
+        if use_plain_upmix:
+            if len(self._plain_mix_l) < frames:
+                self._plain_mix_l = np.zeros(frames, dtype=np.float32)
+                self._plain_mix_r = np.zeros(frames, dtype=np.float32)
+            self._plain_mix_l[:frames].fill(0.0)
+            self._plain_mix_r[:frames].fill(0.0)
 
         for t in tracks:
             if t in armed_recording:
@@ -1409,12 +1622,17 @@ class AudioEngine:
                     t.peak = 0.0
                     continue
                 t.peak = _abs_peak(samples) * t.gain
-                sl = quad.slot_for(t, KIND_L)
-                sr_ = quad.slot_for(t, KIND_R)
-                if sl < 0 or sr_ < 0:
-                    continue
-                np.multiply(samples, lg, out=quad.row(sl))
-                np.multiply(samples, rg, out=quad.row(sr_))
+                if use_plain_upmix:
+                    self._plain_mix_l[:frames] += samples * lg
+                    self._plain_mix_r[:frames] += samples * rg
+                    self._has_plain_upmix = True
+                else:
+                    sl = quad.slot_for(t, KIND_L)
+                    sr_ = quad.slot_for(t, KIND_R)
+                    if sl < 0 or sr_ < 0:
+                        continue
+                    np.multiply(samples, lg, out=quad.row(sl))
+                    np.multiply(samples, rg, out=quad.row(sr_))
 
         quad.render(frames)
 

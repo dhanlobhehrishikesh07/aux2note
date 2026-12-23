@@ -671,11 +671,25 @@ def _render_speaker_bed(
     if fold and bool(ps["bass_mgmt_enabled"]) and any(sp.small and sp.enabled for sp in spks):
         bass = BassManagementProcessor(spks, sample_rate, ps)
 
+    use_upmix = (
+        n_ch >= 6
+        and "upmix_preset" in ps
+        and str(ps["upmix_preset"]) != "off"
+        and bool(ps["upmix_apply_to_tracks"])
+    )
+    upmixer = None
+    if use_upmix:
+        from upmix_612 import Upmixer612
+        upmixer = Upmixer612(sample_rate=float(sample_rate), max_block=max(2048, int(block_size)))
+        upmixer.update_from_params(ps)
+
     out = np.zeros((total_len, n_ch), dtype=np.float32)
     pos = 0
     while pos < total_len:
         n = min(block_size, total_len - pos)
         block = np.zeros((n, n_ch), dtype=np.float32)
+        plain_st = np.zeros((n, 2), dtype=np.float32) if use_upmix else None
+        has_plain = False
         t_mid = (pos + 0.5 * n) / float(sample_rate)
         for loop_idx in range(loops):
             timeline_pos = pos - loop_idx * arr_len
@@ -685,12 +699,25 @@ def _render_speaker_bed(
                 mono = _render_track_mono(t, chain, timeline_pos, n)
                 if not np.any(mono):
                     continue
-                x, y, z, _, _, _ = _track_3d_pos(t, t_mid, sc)
                 sp = getattr(t, "spatial", None)
+                is_3d = bool(sc.enabled and sp is not None and sp.enabled)
+                if use_upmix and not is_3d:
+                    pan = max(-1.0, min(1.0, float(getattr(t, "pan", 0.0))))
+                    lg = float(t.gain) * (1.0 - max(pan, 0.0))
+                    rg = float(t.gain) * (1.0 + min(pan, 0.0))
+                    plain_st[:, 0] += mono * np.float32(lg)
+                    plain_st[:, 1] += mono * np.float32(rg)
+                    has_plain = True
+                    continue
+                x, y, z, _, _, _ = _track_3d_pos(t, t_mid, sc)
                 spread = sp.spread if sp is not None else 0.0
                 sp_deg = max(float(ps["vbap_spread_deg"]), float(spread) * 90.0)
                 g_new = engine.compute_gains((x, y, z), include_distance=True, spread_deg=sp_deg)
                 smoothers[idx].apply_add(mono, g_new, block)
+        if use_upmix and has_plain:
+            u8 = np.zeros((n, 8), dtype=np.float32)
+            upmixer.process_block(plain_st, u8, n)
+            block[:, :n_ch] += u8[:, :n_ch]
 
         feeds = np.empty((n, n_ch), dtype=np.float64)
         for ch in range(n_ch):

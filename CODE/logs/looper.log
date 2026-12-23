@@ -2798,3 +2798,594 @@
 15:14:05 INFO  [SYS] Input loopback monitoring ON.
 15:14:05 INFO  [SYS] Output loopback into recordings ON.
 15:14:05 INFO  [SYS] Clean input (DC blocker + noise expander) OFF.
+17:16:05 INFO  [SUCCESS] [6.1.2] Secondary USB output active: [1] Headphones (AB17X USB Audio) @ 48000 Hz, latency=12.0 ms (DLL+PI drift sync ON, init_ratio=1.000000).
+17:16:05 INFO  [SUCCESS] [6.1.2] 8-speaker dome mode on: FL FR SL SR RL RR (Realtek 6ch, unfiltered) + TL TR + LR4 Sub (AB17X USB Altec VS4121). PI drift sync active.
+17:16:05 INFO  [SUCCESS] [6.1.2] Attached 'Headphones (AB17X USB Audio)' [Windows WASAPI] + desk_hex_612 (kept map 2,3,0,1,5,4).
+17:16:05 INFO  [SUCCESS] [LIVE-PC] Active: CABLE Output (VB-Audio Virtual Cable) [sounddevice] @ 48000 Hz (3rd-clock DLL+PI sync ON, init_ratio=1.000000).
+17:16:05 INFO  [SYS] [6.1.2] Auto-selected Upmix preset: Music Dome (editable in Mixer / Layout).
+17:16:05 INFO  [SUCCESS] [LIVE-PC] Exported 3rd-clock sync CSV (2 rows): /tmp/tmphbha7yv1/lpc.csv
+17:16:06 INFO  [SYS] [LIVE-PC] Live PC audio input stopped.
+17:16:06 INFO  [SYS] [6.1.2] Secondary USB output stopped.
+17:16:07 INFO  [SUCCESS] [6.1.2] Secondary USB output active: [1] Headphones (AB17X USB Audio) @ 48000 Hz, latency=14.0 ms (DLL+PI drift sync ON, init_ratio=1.000000).
+17:16:07 INFO  [SUCCESS] [6.1.2] 8-speaker dome mode on: FL FR SL SR RL RR (Realtek 6ch, unfiltered) + TL TR + LR4 Sub (AB17X USB Altec VS4121). PI drift sync active.
+17:16:07 INFO  [SUCCESS] [6.1.2] Attached 'Headphones (AB17X USB Audio)' [Windows WASAPI] + desk_hex_612 (kept map 2,3,0,1,5,4).
+17:16:07 INFO  [SYS] [6.1.2] Estimated Ear Delay D = 34.0 ms (USB 14.0 + ring 20.0 - Realtek 0.0). For acoustic calibration, run run_probe_612.bat.
+17:16:07 INFO  [SYS] [SPKTEST] Playing single-speaker tone: SUB
+17:16:07 INFO  [SYS] [SPKTEST] Speaker test off.
+17:16:07 INFO  [SUCCESS] [6.1.2] Exported sync CSV (2 rows): /tmp/tmpp77y9msv/sync.csv
+17:16:07 INFO  [SYS] [CAPTURE] Raw capture started (2 s max).
+17:16:07 INFO  [SYS] [CAPTURE] Raw capture stopped: 0.0 s, 1 blocks.
+17:16:09 INFO  [SYS] [6.1.2] Secondary USB output stopped.
+17:16:10 INFO  [SYS] row 0
+17:16:10 INFO  [SYS] row 1
+17:16:10 INFO  [SYS] row 2
+17:16:10 INFO  [SYS] row 3
+17:16:10 INFO  [SYS] row 4
+17:16:10 INFO  [SYS] row 5
+17:16:10 INFO  [SYS] row 6
+17:16:10 INFO  [SYS] row 7
+17:16:10 INFO  [SYS] row 8
+17:16:10 INFO  [SYS] row 9
+17:16:10 INFO  [SYS] row 10
+17:16:10 INFO  [SYS] row 11
+17:16:10 INFO  [SYS] row 12
+17:16:10 INFO  [SYS] row 13
+17:16:10 INFO  [SYS] row 14
+17:16:10 INFO  [SYS] row 15
+17:16:10 INFO  [SYS] row 16
+17:16:10 INFO  [SYS] row 17
+17:16:10 INFO  [SYS] row 18
+17:16:10 INFO  [SYS] row 19
+17:16:10 INFO  [SYS] row 20
+17:16:10 INFO  [SYS] row 21
+17:16:10 INFO  [SYS] row 22
+17:16:10 INFO  [SYS] row 23
+17:16:10 INFO  [SYS] row 24
+17:16:10 INFO  [SYS] row 25
+17:16:10 INFO  [SYS] row 26
+17:16:10 INFO  [SYS] row 27
+17:16:10 INFO  [SYS] row 28
+17:16:10 INFO  [SYS] row 29
+17:16:10 INFO  [SYS] row 30
+17:16:10 INFO  [SYS] row 31
+17:16:10 INFO  [SYS] row 32
+17:16:10 INFO  [SYS] row 33
+17:16:10 INFO  [SYS] row 34
+17:16:10 INFO  [SYS] row 35
+17:16:10 INFO  [SYS] row 36
+17:16:10 INFO  [SYS] row 37
+17:16:10 INFO  [SYS] row 38
+17:16:10 INFO  [SYS] row 39
+17:16:10 INFO  [SYS] row 40
+17:16:10 INFO  [SYS] row 41
+17:16:10 INFO  [SYS] row 42
+17:16:10 INFO  [SYS] row 43
+17:16:10 INFO  [SYS] row 44
+17:16:10 INFO  [SYS] row 45
+17:16:10 INFO  [SYS] row 46
+17:16:10 INFO  [SYS] row 47
+17:16:10 INFO  [SYS] row 48
+17:16:10 INFO  [SYS] row 49
+17:16:10 INFO  [SYS] row 50
+17:16:10 INFO  [SYS] row 51
+17:16:10 INFO  [SYS] row 52
+17:16:10 INFO  [SYS] row 53
+17:16:10 INFO  [SYS] row 54
+17:16:10 INFO  [SYS] row 55
+17:16:10 INFO  [SYS] row 56
+17:16:10 INFO  [SYS] row 57
+17:16:10 INFO  [SYS] row 58
+17:16:10 INFO  [SYS] row 59
+17:16:10 INFO  [SYS] row 60
+17:16:10 INFO  [SYS] row 61
+17:16:10 INFO  [SYS] row 62
+17:16:10 INFO  [SYS] row 63
+17:16:10 INFO  [SYS] row 64
+17:16:10 INFO  [SYS] row 65
+17:16:10 INFO  [SYS] row 66
+17:16:10 INFO  [SYS] row 67
+17:16:10 INFO  [SYS] row 68
+17:16:10 INFO  [SYS] row 69
+17:16:10 INFO  [SYS] row 70
+17:16:10 INFO  [SYS] row 71
+17:16:10 INFO  [SYS] row 72
+17:16:10 INFO  [SYS] row 73
+17:16:10 INFO  [SYS] row 74
+17:16:10 INFO  [SYS] row 75
+17:16:10 INFO  [SYS] row 76
+17:16:10 INFO  [SYS] row 77
+17:16:10 INFO  [SYS] row 78
+17:16:10 INFO  [SYS] row 79
+17:16:10 INFO  [SYS] row 80
+17:16:10 INFO  [SYS] row 81
+17:16:10 INFO  [SYS] row 82
+17:16:10 INFO  [SYS] row 83
+17:16:10 INFO  [SYS] row 84
+17:16:10 INFO  [SYS] row 85
+17:16:10 INFO  [SYS] row 86
+17:16:10 INFO  [SYS] row 87
+17:16:10 INFO  [SYS] row 88
+17:16:10 INFO  [SYS] row 89
+17:16:10 INFO  [SYS] row 90
+17:16:10 INFO  [SYS] row 91
+17:16:10 INFO  [SYS] row 92
+17:16:10 INFO  [SYS] row 93
+17:16:10 INFO  [SYS] row 94
+17:16:10 INFO  [SYS] row 95
+17:16:10 INFO  [SYS] row 96
+17:16:10 INFO  [SYS] row 97
+17:16:10 INFO  [SYS] row 98
+17:16:10 INFO  [SYS] row 99
+17:16:10 INFO  [SYS] row 100
+17:16:10 INFO  [SYS] row 101
+17:16:10 INFO  [SYS] row 102
+17:16:10 INFO  [SYS] row 103
+17:16:10 INFO  [SYS] row 104
+17:16:10 INFO  [SYS] row 105
+17:16:10 INFO  [SYS] row 106
+17:16:10 INFO  [SYS] row 107
+17:16:10 INFO  [SYS] row 108
+17:16:10 INFO  [SYS] row 109
+17:16:10 INFO  [SYS] row 110
+17:16:10 INFO  [SYS] row 111
+17:16:10 INFO  [SYS] row 112
+17:16:10 INFO  [SYS] row 113
+17:16:10 INFO  [SYS] row 114
+17:16:10 INFO  [SYS] row 115
+17:16:10 INFO  [SYS] row 116
+17:16:10 INFO  [SYS] row 117
+17:16:10 INFO  [SYS] row 118
+17:16:10 INFO  [SYS] row 119
+17:16:10 INFO  [SYS] row 120
+17:16:10 INFO  [SYS] row 121
+17:16:10 INFO  [SYS] row 122
+17:16:10 INFO  [SYS] row 123
+17:16:10 INFO  [SYS] row 124
+17:16:10 INFO  [SYS] row 125
+17:16:10 INFO  [SYS] row 126
+17:16:10 INFO  [SYS] row 127
+17:16:10 INFO  [SYS] row 128
+17:16:10 INFO  [SYS] row 129
+17:16:10 INFO  [SYS] row 130
+17:16:10 INFO  [SYS] row 131
+17:16:10 INFO  [SYS] row 132
+17:16:10 INFO  [SYS] row 133
+17:16:10 INFO  [SYS] row 134
+17:16:10 INFO  [SYS] row 135
+17:16:10 INFO  [SYS] row 136
+17:16:10 INFO  [SYS] row 137
+17:16:10 INFO  [SYS] row 138
+17:16:10 INFO  [SYS] row 139
+17:16:10 INFO  [SYS] row 140
+17:16:10 INFO  [SYS] row 141
+17:16:10 INFO  [SYS] row 142
+17:16:10 INFO  [SYS] row 143
+17:16:10 INFO  [SYS] row 144
+17:16:10 INFO  [SYS] row 145
+17:16:10 INFO  [SYS] row 146
+17:16:10 INFO  [SYS] row 147
+17:16:10 INFO  [SYS] row 148
+17:16:10 INFO  [SYS] row 149
+17:16:10 INFO  [SYS] row 150
+17:16:10 INFO  [SYS] row 151
+17:16:10 INFO  [SYS] row 152
+17:16:10 INFO  [SYS] row 153
+17:16:10 INFO  [SYS] row 154
+17:16:10 INFO  [SYS] row 155
+17:16:10 INFO  [SYS] row 156
+17:16:10 INFO  [SYS] row 157
+17:16:10 INFO  [SYS] row 158
+17:16:10 INFO  [SYS] row 159
+17:16:10 INFO  [SYS] row 160
+17:16:10 INFO  [SYS] row 161
+17:16:10 INFO  [SYS] row 162
+17:16:10 INFO  [SYS] row 163
+17:16:10 INFO  [SYS] row 164
+17:16:10 INFO  [SYS] row 165
+17:16:10 INFO  [SYS] row 166
+17:16:10 INFO  [SYS] row 167
+17:16:10 INFO  [SYS] row 168
+17:16:10 INFO  [SYS] row 169
+17:16:10 INFO  [SYS] row 170
+17:16:10 INFO  [SYS] row 171
+17:16:10 INFO  [SYS] row 172
+17:16:10 INFO  [SYS] row 173
+17:16:10 INFO  [SYS] row 174
+17:16:10 INFO  [SYS] row 175
+17:16:10 INFO  [SYS] row 176
+17:16:10 INFO  [SYS] row 177
+17:16:10 INFO  [SYS] row 178
+17:16:10 INFO  [SYS] row 179
+17:16:10 INFO  [SYS] row 180
+17:16:10 INFO  [SYS] row 181
+17:16:10 INFO  [SYS] row 182
+17:16:10 INFO  [SYS] row 183
+17:16:10 INFO  [SYS] row 184
+17:16:10 INFO  [SYS] row 185
+17:16:10 INFO  [SYS] row 186
+17:16:10 INFO  [SYS] row 187
+17:16:10 INFO  [SYS] row 188
+17:16:10 INFO  [SYS] row 189
+17:16:10 INFO  [SYS] row 190
+17:16:10 INFO  [SYS] row 191
+17:16:10 INFO  [SYS] row 192
+17:16:10 INFO  [SYS] row 193
+17:16:10 INFO  [SYS] row 194
+17:16:10 INFO  [SYS] row 195
+17:16:10 INFO  [SYS] row 196
+17:16:10 INFO  [SYS] row 197
+17:16:10 INFO  [SYS] row 198
+17:16:10 INFO  [SYS] row 199
+17:16:10 INFO  [SYS] later 0
+17:16:10 INFO  [SYS] later 1
+17:16:10 INFO  [SYS] later 2
+17:16:10 INFO  [SYS] later 3
+17:16:10 INFO  [SYS] later 4
+17:16:10 INFO  [SYS] later 5
+17:16:10 INFO  [SYS] later 6
+17:16:10 INFO  [SYS] later 7
+17:16:10 INFO  [SYS] later 8
+17:16:10 INFO  [SYS] later 9
+17:16:10 INFO  [SYS] later 10
+17:16:10 INFO  [SYS] later 11
+17:16:10 INFO  [SYS] later 12
+17:16:10 INFO  [SYS] later 13
+17:16:10 INFO  [SYS] later 14
+17:16:10 INFO  [SYS] later 15
+17:16:10 INFO  [SYS] later 16
+17:16:10 INFO  [SYS] later 17
+17:16:10 INFO  [SYS] later 18
+17:16:10 INFO  [SYS] later 19
+17:16:10 INFO  [SYS] after clear
+17:16:13 INFO  [SYS] just info
+17:16:13 ERROR [ERROR] real problem
+17:16:15 INFO  [SYS] marker for report
+17:16:15 INFO  [SUCCESS] Debug report copied to the clipboard and saved: /tmp/aux2note_work/aux2note/CODE/logs/report_20261223_171615.txt
+17:16:15 INFO  [SYS] needle 0
+17:16:15 INFO  [SYS] needle 1
+17:16:15 INFO  [SYS] needle 2
+17:16:15 INFO  [SYS] haystack
+17:16:16 INFO  [SYS] Added empty track 'Track 1'. Arm it and hit Record to capture audio.
+17:16:16 INFO  [SYS] Added empty track 'Track 2'. Arm it and hit Record to capture audio.
+17:16:17 INFO  [SYS] Added empty track 'Track 1'. Arm it and hit Record to capture audio.
+17:16:18 INFO  [SYS] Added empty track 'Track 1'. Arm it and hit Record to capture audio.
+17:16:18 INFO  [SYS] Added empty track 'Track 1'. Arm it and hit Record to capture audio.
+17:16:19 INFO  [SYS] Added empty track 'Track 2'. Arm it and hit Record to capture audio.
+17:16:19 INFO  [SYS] Added empty track 'Track 3'. Arm it and hit Record to capture audio.
+17:16:19 INFO  [SYS] Added empty track 'Track 1'. Arm it and hit Record to capture audio.
+17:16:20 INFO  [SYS] Added empty track 'Track 1'. Arm it and hit Record to capture audio.
+17:16:21 INFO  [SYS] Added empty track 'Track 1'. Arm it and hit Record to capture audio.
+17:16:22 INFO  [SYS] Added empty track 'Track 1'. Arm it and hit Record to capture audio.
+17:16:22 INFO  [SYS] Added empty track 'Track 2'. Arm it and hit Record to capture audio.
+17:16:22 INFO  [SYS] Added empty track 'Track 3'. Arm it and hit Record to capture audio.
+17:16:23 INFO  [SYS] Added empty track 'Track 1'. Arm it and hit Record to capture audio.
+17:16:24 INFO  [SYS] Added empty track 'Track 1'. Arm it and hit Record to capture audio.
+17:16:25 INFO  [SYS] Added empty track 'Track 1'. Arm it and hit Record to capture audio.
+17:16:26 INFO  [SYS] Added empty track 'Track 1'. Arm it and hit Record to capture audio.
+17:16:26 INFO  [SYS] Added empty track 'Track 2'. Arm it and hit Record to capture audio.
+17:16:28 INFO  [SYS] Added empty track 'Track 1'. Arm it and hit Record to capture audio.
+17:16:28 INFO  [SYS] Added empty track 'Track 2'. Arm it and hit Record to capture audio.
+17:16:29 INFO  [SYS] Added empty track 'Track 1'. Arm it and hit Record to capture audio.
+17:16:29 INFO  [SYS] Added empty track 'Track 2'. Arm it and hit Record to capture audio.
+17:16:29 INFO  [SYS] Added empty track 'Track 3'. Arm it and hit Record to capture audio.
+17:16:29 INFO  [SYS] Removed track 'Track 2'.
+17:16:30 INFO  [SYS] Added empty track 'Track 1'. Arm it and hit Record to capture audio.
+17:16:30 INFO  [SYS] Added empty track 'Track 2'. Arm it and hit Record to capture audio.
+17:16:30 INFO  [SYS] Added empty track 'Track 3'. Arm it and hit Record to capture audio.
+17:16:31 INFO  [SYS] Added empty track 'Track 1'. Arm it and hit Record to capture audio.
+17:16:32 INFO  [SYS] Added empty track 'Track 1'. Arm it and hit Record to capture audio.
+17:16:32 INFO  [SYS] Added empty track 'Track 2'. Arm it and hit Record to capture audio.
+17:16:32 INFO  [SYS] Added empty track 'Track 3'. Arm it and hit Record to capture audio.
+17:16:33 INFO  [SYS] Added empty track 'Track 1'. Arm it and hit Record to capture audio.
+17:16:33 INFO  [SYS] Added empty track 'Track 2'. Arm it and hit Record to capture audio.
+17:16:34 INFO  [SYS] Added empty track 'Track 1'. Arm it and hit Record to capture audio.
+17:16:35 INFO  [SYS] Added empty track 'Track 1'. Arm it and hit Record to capture audio.
+17:16:35 INFO  [SYS] Added empty track 'Track 2'. Arm it and hit Record to capture audio.
+17:16:35 INFO  [SYS] Added empty track 'Track 3'. Arm it and hit Record to capture audio.
+17:16:35 INFO  [SYS] Added empty track 'Track 1'. Arm it and hit Record to capture audio.
+17:16:37 INFO  [SYS] Added empty track 'Track 1'. Arm it and hit Record to capture audio.
+17:16:37 INFO  [SYS] Added empty track 'Track 2'. Arm it and hit Record to capture audio.
+17:16:37 INFO  [SYS] Added empty track 'Track 3'. Arm it and hit Record to capture audio.
+17:16:38 INFO  [SYS] Added empty track 'Track 1'. Arm it and hit Record to capture audio.
+17:16:38 INFO  [SYS] Added empty track 'Track 2'. Arm it and hit Record to capture audio.
+17:16:38 INFO  [SYS] Added empty track 'Track 3'. Arm it and hit Record to capture audio.
+17:16:40 INFO  [SYS] [CAPTURE] Raw capture started (5 s max).
+17:16:40 INFO  [SYS] [CAPTURE] Raw capture stopped: 5.0 s, 1500 blocks (buffer full).
+17:16:41 INFO  [SYS] [CAPTURE] Raw capture started (5 s max).
+17:16:41 INFO  [SYS] [CAPTURE] Raw capture stopped: 5.0 s, 1500 blocks (buffer full).
+17:16:43 INFO  [SYS] [CAPTURE] Raw capture started (5 s max).
+17:16:43 INFO  [SYS] [CAPTURE] Raw capture stopped: 5.0 s, 1500 blocks (buffer full).
+17:16:44 INFO  [SYS] [CAPTURE] Raw capture started (5 s max).
+17:16:44 INFO  [SYS] [CAPTURE] Raw capture stopped: 0.0 s, 0 blocks.
+17:16:45 INFO  [SYS] [CAPTURE] Raw capture started (5 s max).
+17:16:45 INFO  [SYS] [CAPTURE] Raw capture stopped: 0.0 s, 0 blocks.
+17:16:47 INFO  [SYS] [CAPTURE] Raw capture started (5 s max).
+17:16:47 INFO  [SYS] [CAPTURE] Raw capture stopped: 0.3 s, 91 blocks.
+17:16:48 INFO  [SYS] [CAPTURE] Raw capture started (5 s max).
+17:16:48 INFO  [SYS] [CAPTURE] Raw capture stopped: 5.0 s, 1500 blocks (buffer full).
+17:16:51 INFO  [SYS] UI scale 120%.
+17:16:51 INFO  [SYS] UI scale 100%.
+17:16:51 INFO  [SYS] [CAPTURE] Raw capture started (5 s max).
+17:16:51 INFO  [SYS] [CAPTURE] Raw capture stopped: 0.0 s, 0 blocks.
+17:16:53 INFO  [SYS] [CAPTURE] Raw capture started (30 s max).
+17:16:53 INFO  [SYS] [CAPTURE] Raw capture stopped: 1.0 s, 301 blocks.
+17:16:55 INFO  [SYS] [CAPTURE] Raw capture started (5 s max).
+17:16:55 INFO  [SYS] [CAPTURE] Raw capture stopped: 0.5 s, 151 blocks.
+17:16:56 INFO  [SYS] Added empty track 'Track 1'. Arm it and hit Record to capture audio.
+17:16:56 INFO  [SYS] Added empty track 'Track 2'. Arm it and hit Record to capture audio.
+17:16:56 INFO  [SYS] Added empty track 'Track 1'. Arm it and hit Record to capture audio.
+17:16:56 INFO  [SYS] Added empty track 'Track 2'. Arm it and hit Record to capture audio.
+17:16:57 INFO  [SYS] Added empty track 'Track 1'. Arm it and hit Record to capture audio.
+17:16:57 INFO  [SYS] Added empty track 'Track 2'. Arm it and hit Record to capture audio.
+17:16:58 INFO  [SYS] Added empty track 'Track 1'. Arm it and hit Record to capture audio.
+17:16:58 INFO  [SYS] Added empty track 'Track 2'. Arm it and hit Record to capture audio.
+17:16:59 INFO  [SYS] Added empty track 'Track 1'. Arm it and hit Record to capture audio.
+17:16:59 INFO  [SYS] Added empty track 'Track 2'. Arm it and hit Record to capture audio.
+17:16:59 INFO  [SYS] Added empty track 'Track 3'. Arm it and hit Record to capture audio.
+17:16:59 INFO  [SYS] Added empty track 'Track 4'. Arm it and hit Record to capture audio.
+17:16:59 INFO  [SYS] Added empty track 'Track 5'. Arm it and hit Record to capture audio.
+17:16:59 INFO  [SYS] Added empty track 'Track 6'. Arm it and hit Record to capture audio.
+17:16:59 INFO  [SYS] Added empty track 'Track 7'. Arm it and hit Record to capture audio.
+17:16:59 INFO  [SYS] Added empty track 'Track 8'. Arm it and hit Record to capture audio.
+17:16:59 INFO  [SYS] Added empty track 'Track 9'. Arm it and hit Record to capture audio.
+17:16:59 INFO  [SYS] Added empty track 'Track 10'. Arm it and hit Record to capture audio.
+17:16:59 INFO  [SYS] Added empty track 'Track 11'. Arm it and hit Record to capture audio.
+17:16:59 INFO  [SYS] Added empty track 'Track 12'. Arm it and hit Record to capture audio.
+17:17:03 INFO  [SYS] Added empty track 'Track 1'. Arm it and hit Record to capture audio.
+17:17:03 INFO  [SYS] Added empty track 'Track 2'. Arm it and hit Record to capture audio.
+17:17:04 INFO  [SYS] Added empty track 'Track 1'. Arm it and hit Record to capture audio.
+17:17:04 INFO  [SYS] Added empty track 'Track 2'. Arm it and hit Record to capture audio.
+17:17:05 INFO  [SYS] Added empty track 'Track 1'. Arm it and hit Record to capture audio.
+17:17:05 INFO  [SYS] Added empty track 'Track 2'. Arm it and hit Record to capture audio.
+17:17:06 INFO  [SYS] Added empty track 'Track 1'. Arm it and hit Record to capture audio.
+17:17:06 INFO  [SYS] Added empty track 'Track 2'. Arm it and hit Record to capture audio.
+17:17:06 INFO  [SYS] Added empty track 'Track 3'. Arm it and hit Record to capture audio.
+17:17:06 INFO  [SYS] Removed track 'Track 2'.
+17:17:06 INFO  [SYS] Removed track 'Track 1'.
+17:17:06 INFO  [SYS] Removed track 'Track 3'.
+17:17:07 INFO  [SYS] Added empty track 'Track 1'. Arm it and hit Record to capture audio.
+17:17:07 INFO  [SYS] Added empty track 'Track 2'. Arm it and hit Record to capture audio.
+17:17:08 INFO  [SYS] Added empty track 'Track 1'. Arm it and hit Record to capture audio.
+17:17:08 INFO  [SYS] Added empty track 'Track 2'. Arm it and hit Record to capture audio.
+17:17:08 INFO  [SYS] Added empty track 'Track 3'. Arm it and hit Record to capture audio.
+17:17:08 INFO  [SYS] Added empty track 'Track 1'. Arm it and hit Record to capture audio.
+17:17:09 INFO  [SYS] Added empty track 'Track 2'. Arm it and hit Record to capture audio.
+17:17:09 INFO  [SYS] Added empty track 'Track 3'. Arm it and hit Record to capture audio.
+17:17:09 DEBUG [BOOT] Scanning audio drivers in background...
+17:17:09 INFO  [SYS] Added empty track 'Track 1'. Arm it and hit Record to capture audio.
+17:17:10 DEBUG [BOOT] Scanning audio drivers in background...
+17:17:10 INFO  [SYS] Clean input (DC blocker + noise expander) OFF.
+17:17:10 INFO  [SYS] Input loopback monitoring ON.
+17:17:10 CRIT  [CRIT] Unexpected error in thread LL-DeviceScan: main thread is not in main loop
+17:17:10 DEBUG [DEBUG] Traceback (most recent call last):
+17:17:10 DEBUG [DEBUG]   File "/usr/local/lib/python3.10/threading.py", line 1016, in _bootstrap_inner
+17:17:10 DEBUG [DEBUG]     self.run()
+17:17:10 DEBUG [DEBUG]   File "/usr/local/lib/python3.10/threading.py", line 953, in run
+17:17:10 DEBUG [DEBUG]     self._target(*self._args, **self._kwargs)
+17:17:10 DEBUG [DEBUG]   File "/tmp/aux2note_work/aux2note/CODE/app.py", line 673, in _scan_bg
+17:17:10 DEBUG [DEBUG]     self.root.after(0, lambda p=payload: self._finish_refresh_devices(*p))
+17:17:10 DEBUG [DEBUG]   File "/usr/local/lib/python3.10/tkinter/__init__.py", line 850, in after
+17:17:10 DEBUG [DEBUG]     name = self._register(callit)
+17:17:10 DEBUG [DEBUG]   File "/usr/local/lib/python3.10/tkinter/__init__.py", line 1557, in _register
+17:17:10 DEBUG [DEBUG]     self.tk.createcommand(name, f)
+17:17:10 DEBUG [DEBUG] RuntimeError: main thread is not in main loop
+17:17:11 DEBUG [BOOT] Scanning audio drivers in background...
+17:17:11 CRIT  [CRIT] Unexpected error in thread LL-DeviceScan: main thread is not in main loop
+17:17:11 DEBUG [DEBUG] Traceback (most recent call last):
+17:17:11 DEBUG [DEBUG]   File "/usr/local/lib/python3.10/threading.py", line 1016, in _bootstrap_inner
+17:17:11 DEBUG [DEBUG]     self.run()
+17:17:11 DEBUG [DEBUG]   File "/usr/local/lib/python3.10/threading.py", line 953, in run
+17:17:11 DEBUG [DEBUG]     self._target(*self._args, **self._kwargs)
+17:17:11 DEBUG [DEBUG]   File "/tmp/aux2note_work/aux2note/CODE/app.py", line 673, in _scan_bg
+17:17:11 DEBUG [DEBUG]     self.root.after(0, lambda p=payload: self._finish_refresh_devices(*p))
+17:17:11 DEBUG [DEBUG]   File "/usr/local/lib/python3.10/tkinter/__init__.py", line 850, in after
+17:17:11 DEBUG [DEBUG]     name = self._register(callit)
+17:17:11 DEBUG [DEBUG]   File "/usr/local/lib/python3.10/tkinter/__init__.py", line 1557, in _register
+17:17:11 DEBUG [DEBUG]     self.tk.createcommand(name, f)
+17:17:11 DEBUG [DEBUG] RuntimeError: main thread is not in main loop
+17:17:12 DEBUG [BOOT] Scanning audio drivers in background...
+17:17:12 INFO  [INFO] shell test line
+17:17:12 CRIT  [CRIT] Unexpected error in thread LL-DeviceScan: main thread is not in main loop
+17:17:12 DEBUG [DEBUG] Traceback (most recent call last):
+17:17:12 DEBUG [DEBUG]   File "/usr/local/lib/python3.10/threading.py", line 1016, in _bootstrap_inner
+17:17:12 DEBUG [DEBUG]     self.run()
+17:17:12 DEBUG [DEBUG]   File "/usr/local/lib/python3.10/threading.py", line 953, in run
+17:17:12 DEBUG [DEBUG]     self._target(*self._args, **self._kwargs)
+17:17:12 DEBUG [DEBUG]   File "/tmp/aux2note_work/aux2note/CODE/app.py", line 673, in _scan_bg
+17:17:12 DEBUG [DEBUG]     self.root.after(0, lambda p=payload: self._finish_refresh_devices(*p))
+17:17:12 DEBUG [DEBUG]   File "/usr/local/lib/python3.10/tkinter/__init__.py", line 850, in after
+17:17:12 DEBUG [DEBUG]     name = self._register(callit)
+17:17:12 DEBUG [DEBUG]   File "/usr/local/lib/python3.10/tkinter/__init__.py", line 1557, in _register
+17:17:12 DEBUG [DEBUG]     self.tk.createcommand(name, f)
+17:17:12 DEBUG [DEBUG] RuntimeError: main thread is not in main loop
+17:17:12 DEBUG [BOOT] Scanning audio drivers in background...
+17:17:13 CRIT  [CRIT] Unexpected error in thread LL-DeviceScan: main thread is not in main loop
+17:17:13 DEBUG [DEBUG] Traceback (most recent call last):
+17:17:13 DEBUG [DEBUG]   File "/usr/local/lib/python3.10/threading.py", line 1016, in _bootstrap_inner
+17:17:13 DEBUG [DEBUG]     self.run()
+17:17:13 DEBUG [DEBUG]   File "/usr/local/lib/python3.10/threading.py", line 953, in run
+17:17:13 DEBUG [DEBUG]     self._target(*self._args, **self._kwargs)
+17:17:13 DEBUG [DEBUG]   File "/tmp/aux2note_work/aux2note/CODE/app.py", line 673, in _scan_bg
+17:17:13 DEBUG [DEBUG]     self.root.after(0, lambda p=payload: self._finish_refresh_devices(*p))
+17:17:13 DEBUG [DEBUG]   File "/usr/local/lib/python3.10/tkinter/__init__.py", line 850, in after
+17:17:13 DEBUG [DEBUG]     name = self._register(callit)
+17:17:13 DEBUG [DEBUG]   File "/usr/local/lib/python3.10/tkinter/__init__.py", line 1557, in _register
+17:17:13 DEBUG [DEBUG]     self.tk.createcommand(name, f)
+17:17:13 DEBUG [DEBUG] RuntimeError: main thread is not in main loop
+17:17:13 DEBUG [BOOT] Scanning audio drivers in background...
+17:17:13 CRIT  [CRIT] Unexpected error in thread LL-DeviceScan: main thread is not in main loop
+17:17:13 DEBUG [DEBUG] Traceback (most recent call last):
+17:17:13 DEBUG [DEBUG]   File "/usr/local/lib/python3.10/threading.py", line 1016, in _bootstrap_inner
+17:17:13 DEBUG [DEBUG]     self.run()
+17:17:13 DEBUG [DEBUG]   File "/usr/local/lib/python3.10/threading.py", line 953, in run
+17:17:13 DEBUG [DEBUG]     self._target(*self._args, **self._kwargs)
+17:17:13 DEBUG [DEBUG]   File "/tmp/aux2note_work/aux2note/CODE/app.py", line 673, in _scan_bg
+17:17:13 DEBUG [DEBUG]     self.root.after(0, lambda p=payload: self._finish_refresh_devices(*p))
+17:17:13 DEBUG [DEBUG]   File "/usr/local/lib/python3.10/tkinter/__init__.py", line 850, in after
+17:17:13 DEBUG [DEBUG]     name = self._register(callit)
+17:17:13 DEBUG [DEBUG]   File "/usr/local/lib/python3.10/tkinter/__init__.py", line 1557, in _register
+17:17:13 DEBUG [DEBUG]     self.tk.createcommand(name, f)
+17:17:13 DEBUG [DEBUG] RuntimeError: main thread is not in main loop
+17:17:14 DEBUG [BOOT] Scanning audio drivers in background...
+17:17:14 CRIT  [CRIT] Unexpected error in thread LL-DeviceScan: main thread is not in main loop
+17:17:14 DEBUG [DEBUG] Traceback (most recent call last):
+17:17:14 DEBUG [DEBUG]   File "/usr/local/lib/python3.10/threading.py", line 1016, in _bootstrap_inner
+17:17:14 DEBUG [DEBUG]     self.run()
+17:17:14 DEBUG [DEBUG]   File "/usr/local/lib/python3.10/threading.py", line 953, in run
+17:17:14 DEBUG [DEBUG]     self._target(*self._args, **self._kwargs)
+17:17:14 DEBUG [DEBUG]   File "/tmp/aux2note_work/aux2note/CODE/app.py", line 673, in _scan_bg
+17:17:14 DEBUG [DEBUG]     self.root.after(0, lambda p=payload: self._finish_refresh_devices(*p))
+17:17:14 DEBUG [DEBUG]   File "/usr/local/lib/python3.10/tkinter/__init__.py", line 850, in after
+17:17:14 DEBUG [DEBUG]     name = self._register(callit)
+17:17:14 DEBUG [DEBUG]   File "/usr/local/lib/python3.10/tkinter/__init__.py", line 1557, in _register
+17:17:14 DEBUG [DEBUG]     self.tk.createcommand(name, f)
+17:17:14 DEBUG [DEBUG] RuntimeError: main thread is not in main loop
+17:17:15 DEBUG [BOOT] Scanning audio drivers in background...
+17:17:15 CRIT  [CRIT] Unexpected error in thread LL-DeviceScan: main thread is not in main loop
+17:17:15 DEBUG [DEBUG] Traceback (most recent call last):
+17:17:15 DEBUG [DEBUG]   File "/usr/local/lib/python3.10/threading.py", line 1016, in _bootstrap_inner
+17:17:15 DEBUG [DEBUG]     self.run()
+17:17:15 DEBUG [DEBUG]   File "/usr/local/lib/python3.10/threading.py", line 953, in run
+17:17:15 DEBUG [DEBUG]     self._target(*self._args, **self._kwargs)
+17:17:15 DEBUG [DEBUG]   File "/tmp/aux2note_work/aux2note/CODE/app.py", line 673, in _scan_bg
+17:17:15 DEBUG [DEBUG]     self.root.after(0, lambda p=payload: self._finish_refresh_devices(*p))
+17:17:15 DEBUG [DEBUG]   File "/usr/local/lib/python3.10/tkinter/__init__.py", line 850, in after
+17:17:15 DEBUG [DEBUG]     name = self._register(callit)
+17:17:15 DEBUG [DEBUG]   File "/usr/local/lib/python3.10/tkinter/__init__.py", line 1557, in _register
+17:17:15 DEBUG [DEBUG]     self.tk.createcommand(name, f)
+17:17:15 DEBUG [DEBUG] RuntimeError: main thread is not in main loop
+17:17:15 DEBUG [BOOT] Scanning audio drivers in background...
+17:17:16 CRIT  [CRIT] Unexpected error in thread LL-DeviceScan: main thread is not in main loop
+17:17:16 DEBUG [DEBUG] Traceback (most recent call last):
+17:17:16 DEBUG [DEBUG]   File "/usr/local/lib/python3.10/threading.py", line 1016, in _bootstrap_inner
+17:17:16 DEBUG [DEBUG]     self.run()
+17:17:16 DEBUG [DEBUG]   File "/usr/local/lib/python3.10/threading.py", line 953, in run
+17:17:16 DEBUG [DEBUG]     self._target(*self._args, **self._kwargs)
+17:17:16 DEBUG [DEBUG]   File "/tmp/aux2note_work/aux2note/CODE/app.py", line 673, in _scan_bg
+17:17:16 DEBUG [DEBUG]     self.root.after(0, lambda p=payload: self._finish_refresh_devices(*p))
+17:17:16 DEBUG [DEBUG]   File "/usr/local/lib/python3.10/tkinter/__init__.py", line 850, in after
+17:17:16 DEBUG [DEBUG]     name = self._register(callit)
+17:17:16 DEBUG [DEBUG]   File "/usr/local/lib/python3.10/tkinter/__init__.py", line 1557, in _register
+17:17:16 DEBUG [DEBUG]     self.tk.createcommand(name, f)
+17:17:16 DEBUG [DEBUG] RuntimeError: main thread is not in main loop
+17:17:16 DEBUG [BOOT] Scanning audio drivers in background...
+17:17:16 CRIT  [CRIT] Unexpected error in thread LL-DeviceScan: main thread is not in main loop
+17:17:16 DEBUG [DEBUG] Traceback (most recent call last):
+17:17:16 DEBUG [DEBUG]   File "/usr/local/lib/python3.10/threading.py", line 1016, in _bootstrap_inner
+17:17:16 DEBUG [DEBUG]     self.run()
+17:17:16 DEBUG [DEBUG]   File "/usr/local/lib/python3.10/threading.py", line 953, in run
+17:17:16 DEBUG [DEBUG]     self._target(*self._args, **self._kwargs)
+17:17:16 DEBUG [DEBUG]   File "/tmp/aux2note_work/aux2note/CODE/app.py", line 673, in _scan_bg
+17:17:16 DEBUG [DEBUG]     self.root.after(0, lambda p=payload: self._finish_refresh_devices(*p))
+17:17:16 DEBUG [DEBUG]   File "/usr/local/lib/python3.10/tkinter/__init__.py", line 850, in after
+17:17:16 DEBUG [DEBUG]     name = self._register(callit)
+17:17:16 DEBUG [DEBUG]   File "/usr/local/lib/python3.10/tkinter/__init__.py", line 1557, in _register
+17:17:16 DEBUG [DEBUG]     self.tk.createcommand(name, f)
+17:17:16 DEBUG [DEBUG] RuntimeError: main thread is not in main loop
+17:17:17 DEBUG [BOOT] Scanning audio drivers in background...
+17:17:17 INFO  [SYS] Added empty track 'Track 1'. Arm it and hit Record to capture audio.
+17:17:17 INFO  [SYS] Added empty track 'Track 2'. Arm it and hit Record to capture audio.
+17:17:17 INFO  [SYS] Added empty track 'Track 3'. Arm it and hit Record to capture audio.
+17:17:17 INFO  [SYS] Removed track 'Track 2'.
+17:17:17 CRIT  [CRIT] Unexpected error in thread LL-DeviceScan: main thread is not in main loop
+17:17:17 DEBUG [DEBUG] Traceback (most recent call last):
+17:17:17 DEBUG [DEBUG]   File "/usr/local/lib/python3.10/threading.py", line 1016, in _bootstrap_inner
+17:17:17 DEBUG [DEBUG]     self.run()
+17:17:17 DEBUG [DEBUG]   File "/usr/local/lib/python3.10/threading.py", line 953, in run
+17:17:17 DEBUG [DEBUG]     self._target(*self._args, **self._kwargs)
+17:17:17 DEBUG [DEBUG]   File "/tmp/aux2note_work/aux2note/CODE/app.py", line 673, in _scan_bg
+17:17:17 DEBUG [DEBUG]     self.root.after(0, lambda p=payload: self._finish_refresh_devices(*p))
+17:17:17 DEBUG [DEBUG]   File "/usr/local/lib/python3.10/tkinter/__init__.py", line 850, in after
+17:17:17 DEBUG [DEBUG]     name = self._register(callit)
+17:17:17 DEBUG [DEBUG]   File "/usr/local/lib/python3.10/tkinter/__init__.py", line 1557, in _register
+17:17:17 DEBUG [DEBUG]     self.tk.createcommand(name, f)
+17:17:17 DEBUG [DEBUG] RuntimeError: main thread is not in main loop
+17:17:18 DEBUG [BOOT] Scanning audio drivers in background...
+17:17:18 CRIT  [CRIT] Unexpected error in thread LL-DeviceScan: main thread is not in main loop
+17:17:18 DEBUG [DEBUG] Traceback (most recent call last):
+17:17:18 DEBUG [DEBUG]   File "/usr/local/lib/python3.10/threading.py", line 1016, in _bootstrap_inner
+17:17:18 DEBUG [DEBUG]     self.run()
+17:17:18 DEBUG [DEBUG]   File "/usr/local/lib/python3.10/threading.py", line 953, in run
+17:17:18 DEBUG [DEBUG]     self._target(*self._args, **self._kwargs)
+17:17:18 DEBUG [DEBUG]   File "/tmp/aux2note_work/aux2note/CODE/app.py", line 673, in _scan_bg
+17:17:18 DEBUG [DEBUG]     self.root.after(0, lambda p=payload: self._finish_refresh_devices(*p))
+17:17:18 DEBUG [DEBUG]   File "/usr/local/lib/python3.10/tkinter/__init__.py", line 850, in after
+17:17:18 DEBUG [DEBUG]     name = self._register(callit)
+17:17:18 DEBUG [DEBUG]   File "/usr/local/lib/python3.10/tkinter/__init__.py", line 1557, in _register
+17:17:18 DEBUG [DEBUG]     self.tk.createcommand(name, f)
+17:17:18 DEBUG [DEBUG] RuntimeError: main thread is not in main loop
+17:17:18 DEBUG [BOOT] Scanning audio drivers in background...
+17:17:19 CRIT  [CRIT] Unexpected error in thread LL-DeviceScan: main thread is not in main loop
+17:17:19 DEBUG [DEBUG] Traceback (most recent call last):
+17:17:19 DEBUG [DEBUG]   File "/usr/local/lib/python3.10/threading.py", line 1016, in _bootstrap_inner
+17:17:19 DEBUG [DEBUG]     self.run()
+17:17:19 DEBUG [DEBUG]   File "/usr/local/lib/python3.10/threading.py", line 953, in run
+17:17:19 DEBUG [DEBUG]     self._target(*self._args, **self._kwargs)
+17:17:19 DEBUG [DEBUG]   File "/tmp/aux2note_work/aux2note/CODE/app.py", line 673, in _scan_bg
+17:17:19 DEBUG [DEBUG]     self.root.after(0, lambda p=payload: self._finish_refresh_devices(*p))
+17:17:19 DEBUG [DEBUG]   File "/usr/local/lib/python3.10/tkinter/__init__.py", line 850, in after
+17:17:19 DEBUG [DEBUG]     name = self._register(callit)
+17:17:19 DEBUG [DEBUG]   File "/usr/local/lib/python3.10/tkinter/__init__.py", line 1557, in _register
+17:17:19 DEBUG [DEBUG]     self.tk.createcommand(name, f)
+17:17:19 DEBUG [DEBUG] RuntimeError: main thread is not in main loop
+17:17:19 DEBUG [BOOT] Scanning audio drivers in background...
+17:17:19 CRIT  [CRIT] Unexpected error in thread LL-DeviceScan: main thread is not in main loop
+17:17:19 DEBUG [DEBUG] Traceback (most recent call last):
+17:17:19 DEBUG [DEBUG]   File "/usr/local/lib/python3.10/threading.py", line 1016, in _bootstrap_inner
+17:17:19 DEBUG [DEBUG]     self.run()
+17:17:19 DEBUG [DEBUG]   File "/usr/local/lib/python3.10/threading.py", line 953, in run
+17:17:19 DEBUG [DEBUG]     self._target(*self._args, **self._kwargs)
+17:17:19 DEBUG [DEBUG]   File "/tmp/aux2note_work/aux2note/CODE/app.py", line 673, in _scan_bg
+17:17:19 DEBUG [DEBUG]     self.root.after(0, lambda p=payload: self._finish_refresh_devices(*p))
+17:17:19 DEBUG [DEBUG]   File "/usr/local/lib/python3.10/tkinter/__init__.py", line 850, in after
+17:17:19 DEBUG [DEBUG]     name = self._register(callit)
+17:17:19 DEBUG [DEBUG]   File "/usr/local/lib/python3.10/tkinter/__init__.py", line 1557, in _register
+17:17:19 DEBUG [DEBUG]     self.tk.createcommand(name, f)
+17:17:19 DEBUG [DEBUG] RuntimeError: main thread is not in main loop
+17:17:20 DEBUG [BOOT] Scanning audio drivers in background...
+17:17:20 INFO  [SYS] Added empty track 'Track 1'. Arm it and hit Record to capture audio.
+17:17:20 INFO  [SYS] Added empty track 'Track 2'. Arm it and hit Record to capture audio.
+17:17:20 INFO  [SYS] Added empty track 'Track 3'. Arm it and hit Record to capture audio.
+17:17:21 DEBUG [BOOT] Scanning audio drivers in background...
+17:17:21 CRIT  [CRIT] Unexpected error in thread LL-DeviceScan: main thread is not in main loop
+17:17:21 DEBUG [DEBUG] Traceback (most recent call last):
+17:17:21 DEBUG [DEBUG]   File "/usr/local/lib/python3.10/threading.py", line 1016, in _bootstrap_inner
+17:17:21 DEBUG [DEBUG]     self.run()
+17:17:21 DEBUG [DEBUG]   File "/usr/local/lib/python3.10/threading.py", line 953, in run
+17:17:21 DEBUG [DEBUG]     self._target(*self._args, **self._kwargs)
+17:17:21 DEBUG [DEBUG]   File "/tmp/aux2note_work/aux2note/CODE/app.py", line 673, in _scan_bg
+17:17:21 DEBUG [DEBUG]     self.root.after(0, lambda p=payload: self._finish_refresh_devices(*p))
+17:17:21 DEBUG [DEBUG]   File "/usr/local/lib/python3.10/tkinter/__init__.py", line 850, in after
+17:17:21 DEBUG [DEBUG]     name = self._register(callit)
+17:17:21 DEBUG [DEBUG]   File "/usr/local/lib/python3.10/tkinter/__init__.py", line 1557, in _register
+17:17:21 DEBUG [DEBUG]     self.tk.createcommand(name, f)
+17:17:21 DEBUG [DEBUG] RuntimeError: main thread is not in main loop
+17:17:22 DEBUG [BOOT] Scanning audio drivers in background...
+17:17:22 CRIT  [CRIT] Unexpected error in thread LL-DeviceScan: main thread is not in main loop
+17:17:22 DEBUG [DEBUG] Traceback (most recent call last):
+17:17:22 DEBUG [DEBUG]   File "/usr/local/lib/python3.10/threading.py", line 1016, in _bootstrap_inner
+17:17:22 DEBUG [DEBUG]     self.run()
+17:17:22 DEBUG [DEBUG]   File "/usr/local/lib/python3.10/threading.py", line 953, in run
+17:17:22 DEBUG [DEBUG]     self._target(*self._args, **self._kwargs)
+17:17:22 DEBUG [DEBUG]   File "/tmp/aux2note_work/aux2note/CODE/app.py", line 673, in _scan_bg
+17:17:22 DEBUG [DEBUG]     self.root.after(0, lambda p=payload: self._finish_refresh_devices(*p))
+17:17:22 DEBUG [DEBUG]   File "/usr/local/lib/python3.10/tkinter/__init__.py", line 850, in after
+17:17:22 DEBUG [DEBUG]     name = self._register(callit)
+17:17:22 DEBUG [DEBUG]   File "/usr/local/lib/python3.10/tkinter/__init__.py", line 1557, in _register
+17:17:22 DEBUG [DEBUG]     self.tk.createcommand(name, f)
+17:17:22 DEBUG [DEBUG] RuntimeError: main thread is not in main loop
+17:17:22 DEBUG [BOOT] Scanning audio drivers in background...
+17:17:23 CRIT  [CRIT] Unexpected error in thread LL-DeviceScan: main thread is not in main loop
+17:17:23 DEBUG [DEBUG] Traceback (most recent call last):
+17:17:23 DEBUG [DEBUG]   File "/usr/local/lib/python3.10/threading.py", line 1016, in _bootstrap_inner
+17:17:23 DEBUG [DEBUG]     self.run()
+17:17:23 DEBUG [DEBUG]   File "/usr/local/lib/python3.10/threading.py", line 953, in run
+17:17:23 DEBUG [DEBUG]     self._target(*self._args, **self._kwargs)
+17:17:23 DEBUG [DEBUG]   File "/tmp/aux2note_work/aux2note/CODE/app.py", line 673, in _scan_bg
+17:17:23 DEBUG [DEBUG]     self.root.after(0, lambda p=payload: self._finish_refresh_devices(*p))
+17:17:23 DEBUG [DEBUG]   File "/usr/local/lib/python3.10/tkinter/__init__.py", line 850, in after
+17:17:23 DEBUG [DEBUG]     name = self._register(callit)
+17:17:23 DEBUG [DEBUG]   File "/usr/local/lib/python3.10/tkinter/__init__.py", line 1557, in _register
+17:17:23 DEBUG [DEBUG]     self.tk.createcommand(name, f)
+17:17:23 DEBUG [DEBUG] RuntimeError: main thread is not in main loop
+17:17:23 DEBUG [BOOT] Scanning audio drivers in background...

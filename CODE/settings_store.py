@@ -48,6 +48,11 @@ DEFAULT_SETTINGS = {
     "dh612_latency_mode": "aligned",
     "dh612_align_delay_ms": 0.0,
     "usb_ratio_cache": {},
+    "live_pc_enabled": False,
+    "live_pc_device": "",
+    "live_pc_backend": "auto",
+    "live_pc_gain_db": 0.0,
+    "live_pc_ratio_cache": {},
 }
 
 
@@ -105,6 +110,14 @@ def sanitize(data):
     rc = d.get("usb_ratio_cache")
     if isinstance(rc, dict):
         out["usb_ratio_cache"] = {rk: float(rv) for rk, rv in rc.items() if isinstance(rk, str) and isinstance(rv, (int, float)) and not isinstance(rv, bool) and 0.995 <= float(rv) <= 1.005}
+    if isinstance(d.get("live_pc_enabled"), bool): out["live_pc_enabled"] = d["live_pc_enabled"]
+    if isinstance(d.get("live_pc_device"), str): out["live_pc_device"] = d["live_pc_device"]
+    if d.get("live_pc_backend") in ("auto", "sounddevice", "wasapi_loopback"): out["live_pc_backend"] = d["live_pc_backend"]
+    lg = d.get("live_pc_gain_db")
+    if isinstance(lg, (int, float)) and not isinstance(lg, bool) and -24.0 <= float(lg) <= 12.0: out["live_pc_gain_db"] = float(lg)
+    lrc = d.get("live_pc_ratio_cache")
+    if isinstance(lrc, dict):
+        out["live_pc_ratio_cache"] = {rk: float(rv) for rk, rv in lrc.items() if isinstance(rk, str) and isinstance(rv, (int, float)) and not isinstance(rv, bool) and 0.995 <= float(rv) <= 1.005}
     return out
 
 

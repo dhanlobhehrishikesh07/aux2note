@@ -1,5 +1,11 @@
 # Change log (reconstructed from saved folders)
 
+## M48
+
+v083: live PC audio input with a third clock sync, and a 6.1.2 upmixer.
+
+[Details](versions/M48.md)
+
 ## M47
 
 v082 (with v081): audit of all tabs and fixes for settings saving and mounting.

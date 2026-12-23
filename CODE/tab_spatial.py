@@ -993,6 +993,13 @@ class Tab(BaseTab):
 
         omode = str(scene.params["output_mode"]) if hasattr(scene, "params") else "headphones"
         bed_note = f"  |  BED {scene.layout_preset.upper()} (Head Tracking & XTC bypassed)" if omode == "multi_speakers" else ""
+        up_p = str(scene.params["upmix_preset"]) if (hasattr(scene, "params") and "upmix_preset" in scene.params) else "off"
+        if up_p != "off":
+            us = self.engine.upmix_stats() if hasattr(self.engine, "upmix_stats") else {}
+            bed_note += f"  |  UPMIX:{up_p.upper()} ({'MONO' if us.get('is_mono') else 'PAE'} coh={us.get('coherence', 1.0):.2f})"
+        lpc = self.engine.live_pc_stats() if hasattr(self.engine, "live_pc_stats") else None
+        if lpc and lpc.get("active"):
+            bed_note += f"  |  LIVE-PC [{lpc.get('state', 'ACQUIRE')}]"
         hud_lines = [
             f"3D Stage: {n_3d_active}/{n_tracks} active 3D  |  Mode: {scene.listening_mode.upper()}{bed_note}  |  t = {t_sec:.2f} s" + (f"  |  CB {self.engine.cpu_load() * 100:.0f}% / MT {self.engine.lookahead_cpu_load() * 100:.0f}%" if self.engine.lookahead_active else f"  |  CPU {self.engine.cpu_load() * 100:.0f}%")
         ]

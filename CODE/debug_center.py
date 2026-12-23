@@ -421,7 +421,16 @@ class DebugCenter(ttk.LabelFrame):
             for i, v in enumerate(arr):
                 pts.extend((pad_l + 2 + i * dx, mid_y - max(-1.0, min(1.0, float(v) / smax)) * (gh * 0.45)))
             if len(pts) >= 4: c.create_line(*pts, fill=col, width=1.5)
-        self.usb_sync_lbl.config(text=f"6.1.2 USB Sync [{tel.usb_state}]: ppm={tel.usb_ppm:+.1f} | err={tel.usb_align_err_ms:+.2f} ms | fill={tel.usb_fill_ms:.1f} ms | xruns={tel.usb_xruns}")
+        lpc_ppm, lpc_err, _ = tel.live_pc_history() if hasattr(tel, "live_pc_history") else ([], [], [])
+        if len(lpc_ppm) >= 2:
+            dx_l = (w - pad_l - 6) / float(max(1, len(lpc_ppm) - 1))
+            pts_l = []
+            for i, v in enumerate(lpc_ppm):
+                pts_l.extend((pad_l + 2 + i * dx_l, mid_y - max(-1.0, min(1.0, float(v) / 500.0)) * (gh * 0.45)))
+            if len(pts_l) >= 4:
+                c.create_line(*pts_l, fill="#FFCC00", width=1.2)
+        lpc_txt = f"  ||  LIVE-PC [{tel.live_pc_state}]: {tel.live_pc_ppm:+.1f} ppm err={tel.live_pc_align_err_ms:+.2f} ms" if getattr(tel, "live_pc_state", "IDLE") != "IDLE" else ""
+        self.usb_sync_lbl.config(text=f"6.1.2 USB Sync [{tel.usb_state}]: ppm={tel.usb_ppm:+.1f} | err={tel.usb_align_err_ms:+.2f} ms | fill={tel.usb_fill_ms:.1f} ms | xruns={tel.usb_xruns}{lpc_txt}")
 
     def export_usb_sync_csv(self, out_path=None):
         import csv, os, time as _t
@@ -434,6 +443,19 @@ class DebugCenter(ttk.LabelFrame):
             w = csv.writer(fh); w.writerow(("sample_idx", "ppm", "align_err_ms", "fill_ms"))
             for i in range(len(ppm)): w.writerow((i, f"{float(ppm[i]):.3f}", f"{float(err[i]):.4f}", f"{float(fill[i]):.3f}"))
         self.dlog.add(f"[6.1.2] Exported sync CSV ({len(ppm)} rows): {out_path}", "SUCCESS")
+        return out_path
+
+    def export_live_pc_sync_csv(self, out_path=None):
+        import csv, os, time as _t
+        tel = self.engine.telemetry
+        ppm, err, fill = tel.live_pc_history() if hasattr(tel, "live_pc_history") else ([], [], [])
+        if out_path is None:
+            os.makedirs(self.dlog.log_dir, exist_ok=True)
+            out_path = os.path.join(self.dlog.log_dir, _t.strftime("live_pc_sync_612_%Y%m%d_%H%M%S.csv"))
+        with open(out_path, "w", encoding="utf-8", newline="") as fh:
+            w = csv.writer(fh); w.writerow(("sample_idx", "ppm", "align_err_ms", "fill_ms"))
+            for i in range(len(ppm)): w.writerow((i, f"{float(ppm[i]):.3f}", f"{float(err[i]):.4f}", f"{float(fill[i]):.3f}"))
+        self.dlog.add(f"[LIVE-PC] Exported 3rd-clock sync CSV ({len(ppm)} rows): {out_path}", "SUCCESS")
         return out_path
 
     def show_report(self):

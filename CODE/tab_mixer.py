@@ -30,6 +30,7 @@ import desk_quad as dq
 import speaker_sets as ssets
 import quad_mixer
 import spatial_params as sp_reg
+import upmix_612 as u612
 import ui_theme as theme
 from scroll_frame import ScrollableFrame
 from tabs import BaseTab
@@ -567,6 +568,102 @@ class Hex612LevelsStrip(tk.Frame):
             except tk.TclError: pass
 
 
+class Upmix612Strip(tk.Frame):
+    """Phase A4: Compact 6.1.2 Pure-Math STFT Upmixer strip (mirrored with Layout tab)."""
+
+    def __init__(self, parent, tab):
+        p = theme.PALETTE
+        super().__init__(parent, bg=p["surface1"], highlightbackground=p["border"], highlightthickness=1)
+        self.tab = tab; self._syncing = False; self.vars = {}
+        n_cols = len(u612.UPMIX_SLIDER_SPECS)
+
+        head = tk.Frame(self, bg=p["surface1"])
+        head.grid(row=0, column=0, columnspan=n_cols, sticky="ew", padx=8, pady=(2, 0))
+        tk.Label(head, text="6.1.2 IMMERSIVE UPMIX (LAYER 1 DSP)", bg=p["surface1"], fg="#00CFFF", font=theme.font("UI_BOLD")).pack(side="left")
+
+        self.preset_var = tk.StringVar(value=u612.UPMIX_PRESET_LABELS["off"])
+        self.preset_combo = ttk.Combobox(head, textvariable=self.preset_var, state="readonly", width=18, values=[lbl for _, lbl in u612.UPMIX_PRESETS])
+        self.preset_combo.pack(side="left", padx=(8, 6))
+        self.preset_combo.bind("<<ComboboxSelected>>", self._on_preset_selected)
+
+        self.apply_tracks_var = tk.BooleanVar(value=True)
+        self.apply_tracks_chk = tk.Checkbutton(
+            head, text="Upmix Plain Tracks", variable=self.apply_tracks_var,
+            command=self._on_apply_tracks, bg=p["surface1"], fg=p["text"],
+            selectcolor=p["surface2"], activebackground=p["surface1"], font=theme.font("SMALL"),
+        )
+        self.apply_tracks_chk.pack(side="left", padx=(4, 8))
+
+        self.info_lbl = tk.Label(head, text="", bg=p["surface1"], fg=p["muted"], font=theme.font("MONO"), anchor="w")
+        self.info_lbl.pack(side="left", padx=(6, 0))
+        tk.Button(head, text="Reset Upmix", command=self.reset_all, bg=p["surface2"], fg=p["text"], relief="flat", font=theme.font("SMALL"), padx=6, pady=0).pack(side="right")
+
+        for i, (key, label) in enumerate(u612.UPMIX_SLIDER_SPECS):
+            spec = sp_reg.PARAM_BY_KEY[key]
+            cell = tk.Frame(self, bg=p["surface1"])
+            cell.grid(row=1, column=i, sticky="ew", padx=(6, 4), pady=(0, 2))
+            self.columnconfigure(i, weight=1)
+            tk.Label(cell, text=label, bg=p["surface1"], fg=p["muted"], font=theme.font("SMALL")).pack(side="left")
+            var = tk.DoubleVar(value=float(spec.default)); self.vars[key] = var
+            res = 0.5 if key == "upmix_haas_ms" else 0.05
+            tk.Scale(
+                cell, from_=spec.min, to=spec.max, resolution=res, orient="horizontal",
+                variable=var, showvalue=True, length=theme.scaled(78),
+                bg=p["surface1"], troughcolor=p["surface2"], fg="#00CFFF",
+                highlightthickness=0, bd=0, sliderlength=theme.scaled(12),
+                command=lambda _v, k=key: self._on_slider(k),
+            ).pack(side="left", fill="x", expand=True, padx=2)
+        self.sync()
+
+    def _params(self): return self.tab.engine.spatial_scene.params
+
+    def _on_preset_selected(self, _e=None):
+        if self._syncing: return
+        lbl = self.preset_var.get()
+        key = next((k for k, v in u612.UPMIX_PRESETS if v == lbl), "off")
+        u612.apply_upmix_preset(self._params(), key)
+        self.sync(); self.tab.mirror_upmix_to_layout()
+
+    def _on_apply_tracks(self):
+        if self._syncing: return
+        self._params().set("upmix_apply_to_tracks", bool(self.apply_tracks_var.get()), strict=False)
+        self.tab.mirror_upmix_to_layout()
+
+    def _on_slider(self, key):
+        if self._syncing: return
+        self._params().set(key, float(self.vars[key].get()), strict=False)
+        self.update_status(); self.tab.mirror_upmix_to_layout()
+
+    def reset_all(self):
+        u612.apply_upmix_preset(self._params(), "off")
+        self._params().set("upmix_apply_to_tracks", True, strict=False)
+        self.sync(); self.tab.mirror_upmix_to_layout()
+
+    def sync(self):
+        self._syncing = True
+        try:
+            ps = self._params()
+            pk = str(ps["upmix_preset"])
+            self.preset_var.set(u612.UPMIX_PRESET_LABELS.get(pk, u612.UPMIX_PRESET_LABELS["off"]))
+            self.apply_tracks_var.set(bool(ps["upmix_apply_to_tracks"]))
+            for k, v in self.vars.items(): v.set(float(ps[k]))
+            self.update_status()
+        finally:
+            self._syncing = False
+
+    def update_status(self):
+        e = self.tab.engine; ps = self._params(); pk = str(ps["upmix_preset"])
+        us = e.upmix_stats() if hasattr(e, "upmix_stats") else {"preset": pk}
+        if pk == "off":
+            self.info_lbl.configure(text="bypassed (bit-exact direct)", fg=theme.PALETTE["muted"])
+        else:
+            mode_tag = "MONO-3D" if us.get("is_mono") else "STEREO-PAE"
+            self.info_lbl.configure(
+                text=f"STFT {us.get('latency_ms', 10.67):.1f}ms | {mode_tag} | coh={us.get('coherence', 1.0):.2f} | tr={us.get('transient_ratio', 0.0):.2f}",
+                fg="#00CFFF",
+            )
+
+
 class Tab(BaseTab):
     title = "Mixer"
 
@@ -590,6 +687,7 @@ class Tab(BaseTab):
         self.levels_strip = QuadLevelsStrip(self, self)
         self.hex_levels_strip = HexLevelsStrip(self, self)
         self.hex612_levels_strip = Hex612LevelsStrip(self, self)
+        self.upmix_strip = Upmix612Strip(self, self)
         self._update_active_levels_strip()
         self._rebuild_tracks()
         theme.add_scale_listener(self._on_scale)
@@ -609,9 +707,11 @@ class Tab(BaseTab):
             self.levels_strip.destroy()
             self.hex_levels_strip.destroy()
             self.hex612_levels_strip.destroy()
+            self.upmix_strip.destroy()
             self.levels_strip = QuadLevelsStrip(self, self)
             self.hex_levels_strip = HexLevelsStrip(self, self)
             self.hex612_levels_strip = Hex612LevelsStrip(self, self)
+            self.upmix_strip = Upmix612Strip(self, self)
             self._update_active_levels_strip()
             self._rebuild_tracks()
             self.sync_states()
@@ -660,12 +760,14 @@ class Tab(BaseTab):
     def _update_active_levels_strip(self):
         if self._is_hex612_ui():
             self.levels_strip.grid_remove(); self.hex_levels_strip.grid_remove()
-            self.hex612_levels_strip.grid(row=1, column=0, columnspan=2, sticky="ew", padx=8, pady=(0, 8))
+            self.hex612_levels_strip.grid(row=1, column=0, columnspan=2, sticky="ew", padx=8, pady=(0, 4))
+            self.upmix_strip.grid(row=2, column=0, columnspan=2, sticky="ew", padx=8, pady=(0, 8))
         elif self._is_hex_ui():
             self.levels_strip.grid_remove(); self.hex612_levels_strip.grid_remove()
-            self.hex_levels_strip.grid(row=1, column=0, columnspan=2, sticky="ew", padx=8, pady=(0, 8))
+            self.hex_levels_strip.grid(row=1, column=0, columnspan=2, sticky="ew", padx=8, pady=(0, 4))
+            self.upmix_strip.grid(row=2, column=0, columnspan=2, sticky="ew", padx=8, pady=(0, 8))
         else:
-            self.hex_levels_strip.grid_remove(); self.hex612_levels_strip.grid_remove()
+            self.hex_levels_strip.grid_remove(); self.hex612_levels_strip.grid_remove(); self.upmix_strip.grid_remove()
             self.levels_strip.grid(row=1, column=0, columnspan=2, sticky="ew", padx=8, pady=(0, 8))
 
     # ---- Quad / Hex levels: mirrored with the Layout tab ------------------------------ #
@@ -674,11 +776,21 @@ class Tab(BaseTab):
         self.levels_strip.sync()
         self.hex_levels_strip.sync()
         self.hex612_levels_strip.sync()
+        self.upmix_strip.sync()
         self._update_active_levels_strip()
 
     def mirror_levels_to_layout(self):
         layout = getattr(self.app, "tab_widgets", {}).get("layout")
         sync = getattr(layout, "sync_levels", None)
+        if sync is not None:
+            sync()
+
+    def sync_upmix(self):
+        self.upmix_strip.sync()
+
+    def mirror_upmix_to_layout(self):
+        layout = getattr(self.app, "tab_widgets", {}).get("layout")
+        sync = getattr(layout, "sync_upmix", None)
         if sync is not None:
             sync()
 
@@ -705,4 +817,5 @@ class Tab(BaseTab):
         self.hex_levels_strip.update_status()
         self.hex612_levels_strip.update_status()
         self.hex612_levels_strip.update_meters(live)
+        self.upmix_strip.update_status()
         self._update_active_levels_strip()

@@ -156,6 +156,8 @@ def engine_snapshot(engine):
         ("split stream", split_text(engine, long=True)),
         ("USB drift (6.1.2)", (lambda ds: "-" if not ds else f"[{ds.get('state', 'IDLE')}] {ds.get('device_name') or 'ID ' + str(ds.get('device_id'))} | {ds['ppm']:+.1f} ppm ({ds['ms_per_min']:+.2f} ms/min) | err {ds.get('align_err_ms', 0.0):+.2f} ms | fill {ds['fill_ms']:.1f} ms | lat {ds.get('actual_latency_ms', 0.0):.1f} ms | xruns {ds['underruns']}u/{ds['overruns']}o")(getattr(engine, "dual_stats", lambda: None)())),
         ("6.1.2 mode / D (ms)", (lambda sc: "-" if sc is None or not hasattr(sc, "params") else f"{sc.params['dh612_latency_mode']} / D={float(sc.params['dh612_align_delay_ms']):.1f} ms")(getattr(engine, "spatial_scene", None))),
+        ("Live PC (3rd clock)", (lambda ls: "-" if not ls else f"[{ls.get('state', 'IDLE')}] {ls.get('device_name') or ls.get('backend')} | {ls['ppm']:+.1f} ppm | err {ls.get('align_err_ms', 0.0):+.2f} ms | fill {ls['fill_ms']:.1f} ms | xruns {ls['underruns']}u/{ls['overruns']}o")(getattr(engine, "live_pc_stats", lambda: None)())),
+        ("6.1.2 Upmix (Layer 1)", (lambda us, sc: "-" if not us else f"{us.get('preset', 'off')} | lat={us.get('latency_ms', 0.0):.1f} ms | coh={us.get('coherence', 1.0):.2f} | mono={us.get('mono_blend', 0.0):.2f}")(getattr(engine, "upmix_stats", lambda: None)(), getattr(engine, "spatial_scene", None))),
         ("blocks processed", s["blocks"]),
         ("tracks", len(engine.tracks)),
         ("playhead (s)", f"{engine.playhead / float(engine.sample_rate):.2f}"),
