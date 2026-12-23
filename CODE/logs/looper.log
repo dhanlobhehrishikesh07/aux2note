@@ -3389,3 +3389,982 @@
 17:17:23 DEBUG [DEBUG]     self.tk.createcommand(name, f)
 17:17:23 DEBUG [DEBUG] RuntimeError: main thread is not in main loop
 17:17:23 DEBUG [BOOT] Scanning audio drivers in background...
+18:18:45 INFO  [SUCCESS] [6.1.2] Secondary USB output active: [1] Headphones (AB17X USB Audio) @ 48000 Hz, latency=12.0 ms (DLL+PI drift sync ON, init_ratio=1.000000).
+18:18:45 INFO  [SUCCESS] [6.1.2] 8-speaker dome mode on: FL FR SL SR RL RR (Realtek 6ch, unfiltered) + TL TR + LR4 Sub (AB17X USB Altec VS4121). PI drift sync active.
+18:18:45 INFO  [SUCCESS] [6.1.2] Attached 'Headphones (AB17X USB Audio)' [Windows WASAPI] + desk_hex_612 (kept map 2,3,0,1,5,4).
+18:18:45 INFO  [SUCCESS] [LIVE-PC] Active: CABLE Output (VB-Audio Virtual Cable) [sounddevice] @ 48000 Hz (3rd-clock DLL+PI sync ON, init_ratio=1.000000).
+18:18:45 INFO  [SYS] [6.1.2] Auto-selected Upmix preset: Music Dome (editable in Mixer / Layout).
+18:18:46 INFO  [SUCCESS] [LIVE-PC] Exported 3rd-clock sync CSV (2 rows): /tmp/tmp6ugdplck/lpc.csv
+18:18:47 INFO  [SYS] [LIVE-PC] Live PC audio input stopped.
+18:18:47 INFO  [SYS] [6.1.2] Secondary USB output stopped.
+18:18:47 INFO  [SUCCESS] [6.1.2] Secondary USB output active: [1] Headphones (AB17X USB Audio) @ 48000 Hz, latency=14.0 ms (DLL+PI drift sync ON, init_ratio=1.000000).
+18:18:47 INFO  [SUCCESS] [6.1.2] 8-speaker dome mode on: FL FR SL SR RL RR (Realtek 6ch, unfiltered) + TL TR + LR4 Sub (AB17X USB Altec VS4121). PI drift sync active.
+18:18:47 INFO  [SUCCESS] [6.1.2] Attached 'Headphones (AB17X USB Audio)' [Windows WASAPI] + desk_hex_612 (kept map 2,3,0,1,5,4).
+18:18:47 INFO  [SYS] [6.1.2] Estimated Ear Delay D = 42.0 ms (USB 14.0 + ring 28.0 - Realtek 0.0). For acoustic calibration, run run_probe_612.bat.
+18:18:47 INFO  [SYS] [SPKTEST] Playing single-speaker tone: SUB
+18:18:47 INFO  [SYS] [SPKTEST] Speaker test off.
+18:18:47 INFO  [SUCCESS] [6.1.2] Exported sync CSV (2 rows): /tmp/tmp_914i9uj/sync.csv
+18:18:47 INFO  [SYS] [CAPTURE] Raw capture started (2 s max).
+18:18:47 INFO  [SYS] [CAPTURE] Raw capture stopped: 0.0 s, 1 blocks.
+18:18:49 INFO  [SYS] [6.1.2] Secondary USB output stopped.
+18:18:49 INFO  [SYS] Added empty track 'Track 1'. Arm it and hit Record to capture audio.
+18:18:49 INFO  [SYS] Added empty track 'Track 2'. Arm it and hit Record to capture audio.
+18:18:50 INFO  [SYS] Added empty track 'Track 1'. Arm it and hit Record to capture audio.
+18:18:50 INFO  [SYS] Added empty track 'Track 2'. Arm it and hit Record to capture audio.
+18:18:50 INFO  [SYS] Added empty track 'Track 1'. Arm it and hit Record to capture audio.
+18:18:50 INFO  [SYS] Added empty track 'Track 2'. Arm it and hit Record to capture audio.
+18:18:51 INFO  [SYS] Added empty track 'Track 1'. Arm it and hit Record to capture audio.
+18:18:51 INFO  [SYS] Added empty track 'Track 2'. Arm it and hit Record to capture audio.
+18:18:52 INFO  [SYS] Added empty track 'Track 1'. Arm it and hit Record to capture audio.
+18:18:52 INFO  [SYS] Added empty track 'Track 2'. Arm it and hit Record to capture audio.
+18:18:52 INFO  [SYS] Added empty track 'Track 3'. Arm it and hit Record to capture audio.
+18:18:52 INFO  [SYS] Added empty track 'Track 4'. Arm it and hit Record to capture audio.
+18:18:52 INFO  [SYS] Added empty track 'Track 5'. Arm it and hit Record to capture audio.
+18:18:52 INFO  [SYS] Added empty track 'Track 6'. Arm it and hit Record to capture audio.
+18:18:52 INFO  [SYS] Added empty track 'Track 7'. Arm it and hit Record to capture audio.
+18:18:52 INFO  [SYS] Added empty track 'Track 8'. Arm it and hit Record to capture audio.
+18:18:52 INFO  [SYS] Added empty track 'Track 9'. Arm it and hit Record to capture audio.
+18:18:52 INFO  [SYS] Added empty track 'Track 10'. Arm it and hit Record to capture audio.
+18:18:52 INFO  [SYS] Added empty track 'Track 11'. Arm it and hit Record to capture audio.
+18:18:52 INFO  [SYS] Added empty track 'Track 12'. Arm it and hit Record to capture audio.
+18:18:54 INFO  [SYS] Added empty track 'Track 1'. Arm it and hit Record to capture audio.
+18:18:54 INFO  [SYS] Added empty track 'Track 2'. Arm it and hit Record to capture audio.
+18:18:55 INFO  [SYS] Added empty track 'Track 1'. Arm it and hit Record to capture audio.
+18:18:55 INFO  [SYS] Added empty track 'Track 2'. Arm it and hit Record to capture audio.
+18:18:56 INFO  [SYS] Added empty track 'Track 1'. Arm it and hit Record to capture audio.
+18:18:56 INFO  [SYS] Added empty track 'Track 2'. Arm it and hit Record to capture audio.
+18:18:56 INFO  [SYS] Added empty track 'Track 1'. Arm it and hit Record to capture audio.
+18:18:56 INFO  [SYS] Added empty track 'Track 2'. Arm it and hit Record to capture audio.
+18:18:56 INFO  [SYS] Added empty track 'Track 3'. Arm it and hit Record to capture audio.
+18:18:56 INFO  [SYS] Removed track 'Track 2'.
+18:18:56 INFO  [SYS] Removed track 'Track 1'.
+18:18:56 INFO  [SYS] Removed track 'Track 3'.
+18:18:57 INFO  [SYS] Added empty track 'Track 1'. Arm it and hit Record to capture audio.
+18:18:57 INFO  [SYS] Added empty track 'Track 2'. Arm it and hit Record to capture audio.
+18:18:57 INFO  [SYS] Added empty track 'Track 1'. Arm it and hit Record to capture audio.
+18:18:57 INFO  [SYS] Added empty track 'Track 2'. Arm it and hit Record to capture audio.
+18:18:57 INFO  [SYS] Added empty track 'Track 3'. Arm it and hit Record to capture audio.
+18:18:58 INFO  [SYS] Added empty track 'Track 1'. Arm it and hit Record to capture audio.
+18:18:58 INFO  [SYS] Added empty track 'Track 2'. Arm it and hit Record to capture audio.
+18:18:58 INFO  [SYS] Added empty track 'Track 3'. Arm it and hit Record to capture audio.
+18:38:07 INFO  [SUCCESS] [6.1.2] Secondary USB output active: [1] Headphones (AB17X USB Audio) @ 48000 Hz, latency=12.0 ms (DLL+PI drift sync ON, init_ratio=1.000000).
+18:38:07 INFO  [SUCCESS] [6.1.2] 8-speaker dome mode on: FL FR SL SR RL RR (Realtek 6ch, unfiltered) + TL TR + LR4 Sub (AB17X USB Altec VS4121). PI drift sync active.
+18:38:07 INFO  [SUCCESS] [6.1.2] Attached 'Headphones (AB17X USB Audio)' [Windows WASAPI] + desk_hex_612 (kept map 2,3,0,1,5,4).
+18:38:07 INFO  [SUCCESS] [LIVE-PC] Active: CABLE Output (VB-Audio Virtual Cable) [sounddevice] @ 48000 Hz (3rd-clock DLL+PI sync ON, init_ratio=1.000000).
+18:38:07 INFO  [SYS] [6.1.2] Auto-selected Upmix preset: Music Dome (editable in Mixer / Layout).
+18:38:08 INFO  [SUCCESS] [LIVE-PC] Exported 3rd-clock sync CSV (2 rows): /tmp/tmpnh5s0n8f/lpc.csv
+18:38:10 INFO  [SYS] [LIVE-PC] Live PC audio input stopped.
+18:38:10 INFO  [SYS] [6.1.2] Secondary USB output stopped.
+18:38:11 INFO  [SUCCESS] [6.1.2] Secondary USB output active: [1] Headphones (AB17X USB Audio) @ 48000 Hz, latency=14.0 ms (DLL+PI drift sync ON, init_ratio=1.000000).
+18:38:11 INFO  [SUCCESS] [6.1.2] 8-speaker dome mode on: FL FR SL SR RL RR (Realtek 6ch, unfiltered) + TL TR + LR4 Sub (AB17X USB Altec VS4121). PI drift sync active.
+18:38:11 INFO  [SUCCESS] [6.1.2] Attached 'Headphones (AB17X USB Audio)' [Windows WASAPI] + desk_hex_612 (kept map 2,3,0,1,5,4).
+18:38:11 INFO  [SYS] [6.1.2] Estimated Ear Delay D = 42.0 ms (USB 14.0 + ring 28.0 - Realtek 0.0). For acoustic calibration, run run_probe_612.bat.
+18:38:11 INFO  [SYS] [6.1.2] Secondary USB output stopped.
+18:38:13 INFO  [SYS] row 0
+18:38:13 INFO  [SYS] row 1
+18:38:13 INFO  [SYS] row 2
+18:38:13 INFO  [SYS] row 3
+18:38:13 INFO  [SYS] row 4
+18:38:13 INFO  [SYS] row 5
+18:38:13 INFO  [SYS] row 6
+18:38:13 INFO  [SYS] row 7
+18:38:13 INFO  [SYS] row 8
+18:38:13 INFO  [SYS] row 9
+18:38:13 INFO  [SYS] row 10
+18:38:13 INFO  [SYS] row 11
+18:38:13 INFO  [SYS] row 12
+18:38:13 INFO  [SYS] row 13
+18:38:13 INFO  [SYS] row 14
+18:38:13 INFO  [SYS] row 15
+18:38:13 INFO  [SYS] row 16
+18:38:13 INFO  [SYS] row 17
+18:38:13 INFO  [SYS] row 18
+18:38:13 INFO  [SYS] row 19
+18:38:13 INFO  [SYS] row 20
+18:38:13 INFO  [SYS] row 21
+18:38:13 INFO  [SYS] row 22
+18:38:13 INFO  [SYS] row 23
+18:38:13 INFO  [SYS] row 24
+18:38:13 INFO  [SYS] row 25
+18:38:13 INFO  [SYS] row 26
+18:38:13 INFO  [SYS] row 27
+18:38:13 INFO  [SYS] row 28
+18:38:13 INFO  [SYS] row 29
+18:38:13 INFO  [SYS] row 30
+18:38:13 INFO  [SYS] row 31
+18:38:13 INFO  [SYS] row 32
+18:38:13 INFO  [SYS] row 33
+18:38:13 INFO  [SYS] row 34
+18:38:13 INFO  [SYS] row 35
+18:38:13 INFO  [SYS] row 36
+18:38:13 INFO  [SYS] row 37
+18:38:13 INFO  [SYS] row 38
+18:38:13 INFO  [SYS] row 39
+18:38:13 INFO  [SYS] row 40
+18:38:13 INFO  [SYS] row 41
+18:38:13 INFO  [SYS] row 42
+18:38:13 INFO  [SYS] row 43
+18:38:13 INFO  [SYS] row 44
+18:38:13 INFO  [SYS] row 45
+18:38:13 INFO  [SYS] row 46
+18:38:13 INFO  [SYS] row 47
+18:38:13 INFO  [SYS] row 48
+18:38:13 INFO  [SYS] row 49
+18:38:13 INFO  [SYS] row 50
+18:38:13 INFO  [SYS] row 51
+18:38:13 INFO  [SYS] row 52
+18:38:13 INFO  [SYS] row 53
+18:38:13 INFO  [SYS] row 54
+18:38:13 INFO  [SYS] row 55
+18:38:13 INFO  [SYS] row 56
+18:38:13 INFO  [SYS] row 57
+18:38:13 INFO  [SYS] row 58
+18:38:13 INFO  [SYS] row 59
+18:38:13 INFO  [SYS] row 60
+18:38:13 INFO  [SYS] row 61
+18:38:13 INFO  [SYS] row 62
+18:38:13 INFO  [SYS] row 63
+18:38:13 INFO  [SYS] row 64
+18:38:13 INFO  [SYS] row 65
+18:38:13 INFO  [SYS] row 66
+18:38:13 INFO  [SYS] row 67
+18:38:13 INFO  [SYS] row 68
+18:38:13 INFO  [SYS] row 69
+18:38:13 INFO  [SYS] row 70
+18:38:13 INFO  [SYS] row 71
+18:38:13 INFO  [SYS] row 72
+18:38:13 INFO  [SYS] row 73
+18:38:13 INFO  [SYS] row 74
+18:38:13 INFO  [SYS] row 75
+18:38:13 INFO  [SYS] row 76
+18:38:13 INFO  [SYS] row 77
+18:38:13 INFO  [SYS] row 78
+18:38:13 INFO  [SYS] row 79
+18:38:13 INFO  [SYS] row 80
+18:38:13 INFO  [SYS] row 81
+18:38:13 INFO  [SYS] row 82
+18:38:13 INFO  [SYS] row 83
+18:38:13 INFO  [SYS] row 84
+18:38:13 INFO  [SYS] row 85
+18:38:13 INFO  [SYS] row 86
+18:38:13 INFO  [SYS] row 87
+18:38:13 INFO  [SYS] row 88
+18:38:13 INFO  [SYS] row 89
+18:38:13 INFO  [SYS] row 90
+18:38:13 INFO  [SYS] row 91
+18:38:13 INFO  [SYS] row 92
+18:38:13 INFO  [SYS] row 93
+18:38:13 INFO  [SYS] row 94
+18:38:13 INFO  [SYS] row 95
+18:38:13 INFO  [SYS] row 96
+18:38:13 INFO  [SYS] row 97
+18:38:13 INFO  [SYS] row 98
+18:38:13 INFO  [SYS] row 99
+18:38:13 INFO  [SYS] row 100
+18:38:13 INFO  [SYS] row 101
+18:38:13 INFO  [SYS] row 102
+18:38:13 INFO  [SYS] row 103
+18:38:13 INFO  [SYS] row 104
+18:38:13 INFO  [SYS] row 105
+18:38:13 INFO  [SYS] row 106
+18:38:13 INFO  [SYS] row 107
+18:38:13 INFO  [SYS] row 108
+18:38:13 INFO  [SYS] row 109
+18:38:13 INFO  [SYS] row 110
+18:38:13 INFO  [SYS] row 111
+18:38:13 INFO  [SYS] row 112
+18:38:13 INFO  [SYS] row 113
+18:38:13 INFO  [SYS] row 114
+18:38:13 INFO  [SYS] row 115
+18:38:13 INFO  [SYS] row 116
+18:38:13 INFO  [SYS] row 117
+18:38:13 INFO  [SYS] row 118
+18:38:13 INFO  [SYS] row 119
+18:38:13 INFO  [SYS] row 120
+18:38:13 INFO  [SYS] row 121
+18:38:13 INFO  [SYS] row 122
+18:38:13 INFO  [SYS] row 123
+18:38:13 INFO  [SYS] row 124
+18:38:13 INFO  [SYS] row 125
+18:38:13 INFO  [SYS] row 126
+18:38:13 INFO  [SYS] row 127
+18:38:13 INFO  [SYS] row 128
+18:38:13 INFO  [SYS] row 129
+18:38:13 INFO  [SYS] row 130
+18:38:13 INFO  [SYS] row 131
+18:38:13 INFO  [SYS] row 132
+18:38:13 INFO  [SYS] row 133
+18:38:13 INFO  [SYS] row 134
+18:38:13 INFO  [SYS] row 135
+18:38:13 INFO  [SYS] row 136
+18:38:13 INFO  [SYS] row 137
+18:38:13 INFO  [SYS] row 138
+18:38:13 INFO  [SYS] row 139
+18:38:13 INFO  [SYS] row 140
+18:38:13 INFO  [SYS] row 141
+18:38:13 INFO  [SYS] row 142
+18:38:13 INFO  [SYS] row 143
+18:38:13 INFO  [SYS] row 144
+18:38:13 INFO  [SYS] row 145
+18:38:13 INFO  [SYS] row 146
+18:38:13 INFO  [SYS] row 147
+18:38:13 INFO  [SYS] row 148
+18:38:13 INFO  [SYS] row 149
+18:38:13 INFO  [SYS] row 150
+18:38:13 INFO  [SYS] row 151
+18:38:13 INFO  [SYS] row 152
+18:38:13 INFO  [SYS] row 153
+18:38:13 INFO  [SYS] row 154
+18:38:13 INFO  [SYS] row 155
+18:38:13 INFO  [SYS] row 156
+18:38:13 INFO  [SYS] row 157
+18:38:13 INFO  [SYS] row 158
+18:38:13 INFO  [SYS] row 159
+18:38:13 INFO  [SYS] row 160
+18:38:13 INFO  [SYS] row 161
+18:38:13 INFO  [SYS] row 162
+18:38:13 INFO  [SYS] row 163
+18:38:13 INFO  [SYS] row 164
+18:38:13 INFO  [SYS] row 165
+18:38:13 INFO  [SYS] row 166
+18:38:13 INFO  [SYS] row 167
+18:38:13 INFO  [SYS] row 168
+18:38:13 INFO  [SYS] row 169
+18:38:13 INFO  [SYS] row 170
+18:38:13 INFO  [SYS] row 171
+18:38:13 INFO  [SYS] row 172
+18:38:13 INFO  [SYS] row 173
+18:38:13 INFO  [SYS] row 174
+18:38:13 INFO  [SYS] row 175
+18:38:13 INFO  [SYS] row 176
+18:38:13 INFO  [SYS] row 177
+18:38:13 INFO  [SYS] row 178
+18:38:13 INFO  [SYS] row 179
+18:38:13 INFO  [SYS] row 180
+18:38:13 INFO  [SYS] row 181
+18:38:13 INFO  [SYS] row 182
+18:38:13 INFO  [SYS] row 183
+18:38:13 INFO  [SYS] row 184
+18:38:13 INFO  [SYS] row 185
+18:38:13 INFO  [SYS] row 186
+18:38:13 INFO  [SYS] row 187
+18:38:13 INFO  [SYS] row 188
+18:38:13 INFO  [SYS] row 189
+18:38:13 INFO  [SYS] row 190
+18:38:13 INFO  [SYS] row 191
+18:38:13 INFO  [SYS] row 192
+18:38:13 INFO  [SYS] row 193
+18:38:13 INFO  [SYS] row 194
+18:38:13 INFO  [SYS] row 195
+18:38:13 INFO  [SYS] row 196
+18:38:13 INFO  [SYS] row 197
+18:38:13 INFO  [SYS] row 198
+18:38:13 INFO  [SYS] row 199
+18:38:13 INFO  [SYS] later 0
+18:38:13 INFO  [SYS] later 1
+18:38:13 INFO  [SYS] later 2
+18:38:13 INFO  [SYS] later 3
+18:38:13 INFO  [SYS] later 4
+18:38:13 INFO  [SYS] later 5
+18:38:13 INFO  [SYS] later 6
+18:38:13 INFO  [SYS] later 7
+18:38:13 INFO  [SYS] later 8
+18:38:13 INFO  [SYS] later 9
+18:38:13 INFO  [SYS] later 10
+18:38:13 INFO  [SYS] later 11
+18:38:13 INFO  [SYS] later 12
+18:38:13 INFO  [SYS] later 13
+18:38:13 INFO  [SYS] later 14
+18:38:13 INFO  [SYS] later 15
+18:38:13 INFO  [SYS] later 16
+18:38:13 INFO  [SYS] later 17
+18:38:13 INFO  [SYS] later 18
+18:38:13 INFO  [SYS] later 19
+18:38:13 INFO  [SYS] after clear
+18:38:18 INFO  [SYS] just info
+18:38:18 ERROR [ERROR] real problem
+18:38:21 INFO  [SYS] marker for report
+18:38:21 INFO  [SUCCESS] Debug report copied to the clipboard and saved: /tmp/aux2note_v086/aux2note/CODE/logs/report_20261223_183821.txt
+18:38:22 INFO  [SYS] needle 0
+18:38:22 INFO  [SYS] needle 1
+18:38:22 INFO  [SYS] needle 2
+18:38:22 INFO  [SYS] haystack
+18:38:23 INFO  [SYS] Added empty track 'Track 1'. Arm it and hit Record to capture audio.
+18:38:23 INFO  [SYS] Added empty track 'Track 2'. Arm it and hit Record to capture audio.
+18:38:24 INFO  [SYS] Added empty track 'Track 1'. Arm it and hit Record to capture audio.
+18:38:24 INFO  [SYS] Added empty track 'Track 2'. Arm it and hit Record to capture audio.
+18:38:26 INFO  [SYS] Added empty track 'Track 1'. Arm it and hit Record to capture audio.
+18:38:26 INFO  [SYS] Added empty track 'Track 2'. Arm it and hit Record to capture audio.
+18:38:27 INFO  [SYS] Added empty track 'Track 1'. Arm it and hit Record to capture audio.
+18:38:27 INFO  [SYS] Added empty track 'Track 2'. Arm it and hit Record to capture audio.
+18:38:28 INFO  [SYS] Added empty track 'Track 1'. Arm it and hit Record to capture audio.
+18:38:28 INFO  [SYS] Added empty track 'Track 2'. Arm it and hit Record to capture audio.
+18:38:30 INFO  [SYS] Added empty track 'Track 1'. Arm it and hit Record to capture audio.
+18:38:30 INFO  [SYS] Added empty track 'Track 2'. Arm it and hit Record to capture audio.
+18:38:30 INFO  [SYS] Added empty track 'Track 3'. Arm it and hit Record to capture audio.
+18:38:30 INFO  [SYS] Added empty track 'Track 4'. Arm it and hit Record to capture audio.
+18:38:30 INFO  [SYS] Added empty track 'Track 5'. Arm it and hit Record to capture audio.
+18:38:30 INFO  [SYS] Added empty track 'Track 6'. Arm it and hit Record to capture audio.
+18:38:30 INFO  [SYS] Added empty track 'Track 7'. Arm it and hit Record to capture audio.
+18:38:30 INFO  [SYS] Added empty track 'Track 8'. Arm it and hit Record to capture audio.
+18:38:30 INFO  [SYS] Added empty track 'Track 9'. Arm it and hit Record to capture audio.
+18:38:30 INFO  [SYS] Added empty track 'Track 10'. Arm it and hit Record to capture audio.
+18:38:30 INFO  [SYS] Added empty track 'Track 11'. Arm it and hit Record to capture audio.
+18:38:30 INFO  [SYS] Added empty track 'Track 12'. Arm it and hit Record to capture audio.
+18:38:36 INFO  [SYS] Added empty track 'Track 1'. Arm it and hit Record to capture audio.
+18:38:36 INFO  [SYS] Added empty track 'Track 2'. Arm it and hit Record to capture audio.
+18:38:37 INFO  [SYS] Added empty track 'Track 1'. Arm it and hit Record to capture audio.
+18:38:37 INFO  [SYS] Added empty track 'Track 2'. Arm it and hit Record to capture audio.
+18:38:38 INFO  [SYS] Added empty track 'Track 1'. Arm it and hit Record to capture audio.
+18:38:38 INFO  [SYS] Added empty track 'Track 2'. Arm it and hit Record to capture audio.
+18:38:40 INFO  [SYS] Added empty track 'Track 1'. Arm it and hit Record to capture audio.
+18:38:40 INFO  [SYS] Added empty track 'Track 2'. Arm it and hit Record to capture audio.
+18:38:40 INFO  [SYS] Added empty track 'Track 3'. Arm it and hit Record to capture audio.
+18:38:40 INFO  [SYS] Removed track 'Track 2'.
+18:38:40 INFO  [SYS] Removed track 'Track 1'.
+18:38:40 INFO  [SYS] Removed track 'Track 3'.
+18:38:41 INFO  [SYS] Added empty track 'Track 1'. Arm it and hit Record to capture audio.
+18:38:41 INFO  [SYS] Added empty track 'Track 2'. Arm it and hit Record to capture audio.
+18:38:42 INFO  [SYS] Added empty track 'Track 1'. Arm it and hit Record to capture audio.
+18:38:42 INFO  [SYS] Added empty track 'Track 2'. Arm it and hit Record to capture audio.
+18:38:42 INFO  [SYS] Added empty track 'Track 3'. Arm it and hit Record to capture audio.
+18:38:44 INFO  [SYS] Added empty track 'Track 1'. Arm it and hit Record to capture audio.
+18:38:44 INFO  [SYS] Added empty track 'Track 2'. Arm it and hit Record to capture audio.
+18:38:44 INFO  [SYS] Added empty track 'Track 3'. Arm it and hit Record to capture audio.
+18:38:55 INFO  [SUCCESS] [6.1.2] Secondary USB output active: [1] Headphones (AB17X USB Audio) @ 48000 Hz, latency=12.0 ms (DLL+PI drift sync ON, init_ratio=1.000000).
+18:38:55 INFO  [SUCCESS] [6.1.2] 8-speaker dome mode on: FL FR SL SR RL RR (Realtek 6ch, unfiltered) + TL TR + LR4 Sub (AB17X USB Altec VS4121). PI drift sync active.
+18:38:55 INFO  [SUCCESS] [6.1.2] Attached 'Headphones (AB17X USB Audio)' [Windows WASAPI] + desk_hex_612 (kept map 2,3,0,1,5,4).
+18:38:55 INFO  [SUCCESS] [LIVE-PC] Active: CABLE Output (VB-Audio Virtual Cable) [sounddevice] @ 48000 Hz (3rd-clock DLL+PI sync ON, init_ratio=1.000000).
+18:38:55 INFO  [SYS] [6.1.2] Auto-selected Upmix preset: Music Dome (editable in Mixer / Layout).
+18:38:55 INFO  [SUCCESS] [LIVE-PC] Exported 3rd-clock sync CSV (2 rows): /tmp/tmpscbavoo_/lpc.csv
+18:38:57 INFO  [SYS] [LIVE-PC] Live PC audio input stopped.
+18:38:57 INFO  [SYS] [6.1.2] Secondary USB output stopped.
+18:38:58 INFO  [SUCCESS] [6.1.2] Secondary USB output active: [1] Headphones (AB17X USB Audio) @ 48000 Hz, latency=14.0 ms (DLL+PI drift sync ON, init_ratio=1.000000).
+18:38:58 INFO  [SUCCESS] [6.1.2] 8-speaker dome mode on: FL FR SL SR RL RR (Realtek 6ch, unfiltered) + TL TR + LR4 Sub (AB17X USB Altec VS4121). PI drift sync active.
+18:38:58 INFO  [SUCCESS] [6.1.2] Attached 'Headphones (AB17X USB Audio)' [Windows WASAPI] + desk_hex_612 (kept map 2,3,0,1,5,4).
+18:38:58 INFO  [SYS] [6.1.2] Estimated Ear Delay D = 42.0 ms (USB 14.0 + ring 28.0 - Realtek 0.0). For acoustic calibration, run run_probe_612.bat.
+18:38:58 INFO  [SYS] [6.1.2] Secondary USB output stopped.
+18:39:00 INFO  [SYS] row 0
+18:39:00 INFO  [SYS] row 1
+18:39:00 INFO  [SYS] row 2
+18:39:00 INFO  [SYS] row 3
+18:39:00 INFO  [SYS] row 4
+18:39:00 INFO  [SYS] row 5
+18:39:00 INFO  [SYS] row 6
+18:39:00 INFO  [SYS] row 7
+18:39:00 INFO  [SYS] row 8
+18:39:00 INFO  [SYS] row 9
+18:39:00 INFO  [SYS] row 10
+18:39:00 INFO  [SYS] row 11
+18:39:00 INFO  [SYS] row 12
+18:39:00 INFO  [SYS] row 13
+18:39:00 INFO  [SYS] row 14
+18:39:00 INFO  [SYS] row 15
+18:39:00 INFO  [SYS] row 16
+18:39:00 INFO  [SYS] row 17
+18:39:00 INFO  [SYS] row 18
+18:39:00 INFO  [SYS] row 19
+18:39:00 INFO  [SYS] row 20
+18:39:00 INFO  [SYS] row 21
+18:39:00 INFO  [SYS] row 22
+18:39:00 INFO  [SYS] row 23
+18:39:00 INFO  [SYS] row 24
+18:39:00 INFO  [SYS] row 25
+18:39:00 INFO  [SYS] row 26
+18:39:00 INFO  [SYS] row 27
+18:39:00 INFO  [SYS] row 28
+18:39:00 INFO  [SYS] row 29
+18:39:00 INFO  [SYS] row 30
+18:39:00 INFO  [SYS] row 31
+18:39:00 INFO  [SYS] row 32
+18:39:00 INFO  [SYS] row 33
+18:39:00 INFO  [SYS] row 34
+18:39:00 INFO  [SYS] row 35
+18:39:00 INFO  [SYS] row 36
+18:39:00 INFO  [SYS] row 37
+18:39:00 INFO  [SYS] row 38
+18:39:00 INFO  [SYS] row 39
+18:39:00 INFO  [SYS] row 40
+18:39:00 INFO  [SYS] row 41
+18:39:00 INFO  [SYS] row 42
+18:39:00 INFO  [SYS] row 43
+18:39:00 INFO  [SYS] row 44
+18:39:00 INFO  [SYS] row 45
+18:39:00 INFO  [SYS] row 46
+18:39:00 INFO  [SYS] row 47
+18:39:00 INFO  [SYS] row 48
+18:39:00 INFO  [SYS] row 49
+18:39:00 INFO  [SYS] row 50
+18:39:00 INFO  [SYS] row 51
+18:39:00 INFO  [SYS] row 52
+18:39:00 INFO  [SYS] row 53
+18:39:00 INFO  [SYS] row 54
+18:39:00 INFO  [SYS] row 55
+18:39:00 INFO  [SYS] row 56
+18:39:00 INFO  [SYS] row 57
+18:39:00 INFO  [SYS] row 58
+18:39:00 INFO  [SYS] row 59
+18:39:00 INFO  [SYS] row 60
+18:39:00 INFO  [SYS] row 61
+18:39:00 INFO  [SYS] row 62
+18:39:00 INFO  [SYS] row 63
+18:39:00 INFO  [SYS] row 64
+18:39:00 INFO  [SYS] row 65
+18:39:00 INFO  [SYS] row 66
+18:39:00 INFO  [SYS] row 67
+18:39:00 INFO  [SYS] row 68
+18:39:00 INFO  [SYS] row 69
+18:39:00 INFO  [SYS] row 70
+18:39:00 INFO  [SYS] row 71
+18:39:00 INFO  [SYS] row 72
+18:39:00 INFO  [SYS] row 73
+18:39:00 INFO  [SYS] row 74
+18:39:00 INFO  [SYS] row 75
+18:39:00 INFO  [SYS] row 76
+18:39:00 INFO  [SYS] row 77
+18:39:00 INFO  [SYS] row 78
+18:39:00 INFO  [SYS] row 79
+18:39:00 INFO  [SYS] row 80
+18:39:00 INFO  [SYS] row 81
+18:39:00 INFO  [SYS] row 82
+18:39:00 INFO  [SYS] row 83
+18:39:00 INFO  [SYS] row 84
+18:39:00 INFO  [SYS] row 85
+18:39:00 INFO  [SYS] row 86
+18:39:00 INFO  [SYS] row 87
+18:39:00 INFO  [SYS] row 88
+18:39:00 INFO  [SYS] row 89
+18:39:00 INFO  [SYS] row 90
+18:39:00 INFO  [SYS] row 91
+18:39:00 INFO  [SYS] row 92
+18:39:00 INFO  [SYS] row 93
+18:39:00 INFO  [SYS] row 94
+18:39:00 INFO  [SYS] row 95
+18:39:00 INFO  [SYS] row 96
+18:39:00 INFO  [SYS] row 97
+18:39:00 INFO  [SYS] row 98
+18:39:00 INFO  [SYS] row 99
+18:39:00 INFO  [SYS] row 100
+18:39:00 INFO  [SYS] row 101
+18:39:00 INFO  [SYS] row 102
+18:39:00 INFO  [SYS] row 103
+18:39:00 INFO  [SYS] row 104
+18:39:00 INFO  [SYS] row 105
+18:39:00 INFO  [SYS] row 106
+18:39:00 INFO  [SYS] row 107
+18:39:00 INFO  [SYS] row 108
+18:39:00 INFO  [SYS] row 109
+18:39:00 INFO  [SYS] row 110
+18:39:00 INFO  [SYS] row 111
+18:39:00 INFO  [SYS] row 112
+18:39:00 INFO  [SYS] row 113
+18:39:00 INFO  [SYS] row 114
+18:39:00 INFO  [SYS] row 115
+18:39:00 INFO  [SYS] row 116
+18:39:00 INFO  [SYS] row 117
+18:39:00 INFO  [SYS] row 118
+18:39:00 INFO  [SYS] row 119
+18:39:00 INFO  [SYS] row 120
+18:39:00 INFO  [SYS] row 121
+18:39:00 INFO  [SYS] row 122
+18:39:00 INFO  [SYS] row 123
+18:39:00 INFO  [SYS] row 124
+18:39:00 INFO  [SYS] row 125
+18:39:00 INFO  [SYS] row 126
+18:39:00 INFO  [SYS] row 127
+18:39:00 INFO  [SYS] row 128
+18:39:00 INFO  [SYS] row 129
+18:39:00 INFO  [SYS] row 130
+18:39:00 INFO  [SYS] row 131
+18:39:00 INFO  [SYS] row 132
+18:39:00 INFO  [SYS] row 133
+18:39:00 INFO  [SYS] row 134
+18:39:00 INFO  [SYS] row 135
+18:39:00 INFO  [SYS] row 136
+18:39:00 INFO  [SYS] row 137
+18:39:00 INFO  [SYS] row 138
+18:39:00 INFO  [SYS] row 139
+18:39:00 INFO  [SYS] row 140
+18:39:00 INFO  [SYS] row 141
+18:39:00 INFO  [SYS] row 142
+18:39:00 INFO  [SYS] row 143
+18:39:00 INFO  [SYS] row 144
+18:39:00 INFO  [SYS] row 145
+18:39:00 INFO  [SYS] row 146
+18:39:00 INFO  [SYS] row 147
+18:39:00 INFO  [SYS] row 148
+18:39:00 INFO  [SYS] row 149
+18:39:00 INFO  [SYS] row 150
+18:39:00 INFO  [SYS] row 151
+18:39:00 INFO  [SYS] row 152
+18:39:00 INFO  [SYS] row 153
+18:39:00 INFO  [SYS] row 154
+18:39:00 INFO  [SYS] row 155
+18:39:00 INFO  [SYS] row 156
+18:39:00 INFO  [SYS] row 157
+18:39:00 INFO  [SYS] row 158
+18:39:00 INFO  [SYS] row 159
+18:39:00 INFO  [SYS] row 160
+18:39:00 INFO  [SYS] row 161
+18:39:00 INFO  [SYS] row 162
+18:39:00 INFO  [SYS] row 163
+18:39:00 INFO  [SYS] row 164
+18:39:00 INFO  [SYS] row 165
+18:39:00 INFO  [SYS] row 166
+18:39:00 INFO  [SYS] row 167
+18:39:00 INFO  [SYS] row 168
+18:39:00 INFO  [SYS] row 169
+18:39:00 INFO  [SYS] row 170
+18:39:00 INFO  [SYS] row 171
+18:39:00 INFO  [SYS] row 172
+18:39:00 INFO  [SYS] row 173
+18:39:00 INFO  [SYS] row 174
+18:39:00 INFO  [SYS] row 175
+18:39:00 INFO  [SYS] row 176
+18:39:00 INFO  [SYS] row 177
+18:39:00 INFO  [SYS] row 178
+18:39:00 INFO  [SYS] row 179
+18:39:00 INFO  [SYS] row 180
+18:39:00 INFO  [SYS] row 181
+18:39:00 INFO  [SYS] row 182
+18:39:00 INFO  [SYS] row 183
+18:39:00 INFO  [SYS] row 184
+18:39:00 INFO  [SYS] row 185
+18:39:00 INFO  [SYS] row 186
+18:39:00 INFO  [SYS] row 187
+18:39:00 INFO  [SYS] row 188
+18:39:00 INFO  [SYS] row 189
+18:39:00 INFO  [SYS] row 190
+18:39:00 INFO  [SYS] row 191
+18:39:00 INFO  [SYS] row 192
+18:39:00 INFO  [SYS] row 193
+18:39:00 INFO  [SYS] row 194
+18:39:00 INFO  [SYS] row 195
+18:39:00 INFO  [SYS] row 196
+18:39:00 INFO  [SYS] row 197
+18:39:00 INFO  [SYS] row 198
+18:39:00 INFO  [SYS] row 199
+18:39:00 INFO  [SYS] later 0
+18:39:00 INFO  [SYS] later 1
+18:39:00 INFO  [SYS] later 2
+18:39:00 INFO  [SYS] later 3
+18:39:00 INFO  [SYS] later 4
+18:39:00 INFO  [SYS] later 5
+18:39:00 INFO  [SYS] later 6
+18:39:00 INFO  [SYS] later 7
+18:39:00 INFO  [SYS] later 8
+18:39:00 INFO  [SYS] later 9
+18:39:00 INFO  [SYS] later 10
+18:39:00 INFO  [SYS] later 11
+18:39:00 INFO  [SYS] later 12
+18:39:00 INFO  [SYS] later 13
+18:39:00 INFO  [SYS] later 14
+18:39:00 INFO  [SYS] later 15
+18:39:00 INFO  [SYS] later 16
+18:39:00 INFO  [SYS] later 17
+18:39:00 INFO  [SYS] later 18
+18:39:00 INFO  [SYS] later 19
+18:39:00 INFO  [SYS] after clear
+18:39:05 INFO  [SYS] just info
+18:39:05 ERROR [ERROR] real problem
+18:39:07 INFO  [SYS] marker for report
+18:39:07 INFO  [SUCCESS] Debug report copied to the clipboard and saved: /tmp/aux2note_v086/aux2note/CODE/logs/report_20261223_183907.txt
+18:39:08 INFO  [SYS] needle 0
+18:39:08 INFO  [SYS] needle 1
+18:39:08 INFO  [SYS] needle 2
+18:39:08 INFO  [SYS] haystack
+18:39:09 INFO  [SYS] Added empty track 'Track 1'. Arm it and hit Record to capture audio.
+18:39:09 INFO  [SYS] Added empty track 'Track 2'. Arm it and hit Record to capture audio.
+18:39:10 INFO  [SYS] Added empty track 'Track 1'. Arm it and hit Record to capture audio.
+18:39:10 INFO  [SYS] Added empty track 'Track 2'. Arm it and hit Record to capture audio.
+18:39:12 INFO  [SYS] Added empty track 'Track 1'. Arm it and hit Record to capture audio.
+18:39:12 INFO  [SYS] Added empty track 'Track 2'. Arm it and hit Record to capture audio.
+18:39:13 INFO  [SYS] Added empty track 'Track 1'. Arm it and hit Record to capture audio.
+18:39:13 INFO  [SYS] Added empty track 'Track 2'. Arm it and hit Record to capture audio.
+18:39:15 INFO  [SYS] Added empty track 'Track 1'. Arm it and hit Record to capture audio.
+18:39:15 INFO  [SYS] Added empty track 'Track 2'. Arm it and hit Record to capture audio.
+18:39:16 INFO  [SYS] Added empty track 'Track 1'. Arm it and hit Record to capture audio.
+18:39:16 INFO  [SYS] Added empty track 'Track 2'. Arm it and hit Record to capture audio.
+18:39:16 INFO  [SYS] Added empty track 'Track 3'. Arm it and hit Record to capture audio.
+18:39:16 INFO  [SYS] Added empty track 'Track 4'. Arm it and hit Record to capture audio.
+18:39:16 INFO  [SYS] Added empty track 'Track 5'. Arm it and hit Record to capture audio.
+18:39:16 INFO  [SYS] Added empty track 'Track 6'. Arm it and hit Record to capture audio.
+18:39:16 INFO  [SYS] Added empty track 'Track 7'. Arm it and hit Record to capture audio.
+18:39:16 INFO  [SYS] Added empty track 'Track 8'. Arm it and hit Record to capture audio.
+18:39:16 INFO  [SYS] Added empty track 'Track 9'. Arm it and hit Record to capture audio.
+18:39:16 INFO  [SYS] Added empty track 'Track 10'. Arm it and hit Record to capture audio.
+18:39:16 INFO  [SYS] Added empty track 'Track 11'. Arm it and hit Record to capture audio.
+18:39:16 INFO  [SYS] Added empty track 'Track 12'. Arm it and hit Record to capture audio.
+18:39:22 INFO  [SYS] Added empty track 'Track 1'. Arm it and hit Record to capture audio.
+18:39:22 INFO  [SYS] Added empty track 'Track 2'. Arm it and hit Record to capture audio.
+18:39:24 INFO  [SYS] Added empty track 'Track 1'. Arm it and hit Record to capture audio.
+18:39:24 INFO  [SYS] Added empty track 'Track 2'. Arm it and hit Record to capture audio.
+18:39:25 INFO  [SYS] Added empty track 'Track 1'. Arm it and hit Record to capture audio.
+18:39:25 INFO  [SYS] Added empty track 'Track 2'. Arm it and hit Record to capture audio.
+18:39:26 INFO  [SYS] Added empty track 'Track 1'. Arm it and hit Record to capture audio.
+18:39:26 INFO  [SYS] Added empty track 'Track 2'. Arm it and hit Record to capture audio.
+18:39:26 INFO  [SYS] Added empty track 'Track 3'. Arm it and hit Record to capture audio.
+18:39:27 INFO  [SYS] Removed track 'Track 2'.
+18:39:27 INFO  [SYS] Removed track 'Track 1'.
+18:39:27 INFO  [SYS] Removed track 'Track 3'.
+18:39:28 INFO  [SYS] Added empty track 'Track 1'. Arm it and hit Record to capture audio.
+18:39:28 INFO  [SYS] Added empty track 'Track 2'. Arm it and hit Record to capture audio.
+18:39:29 INFO  [SYS] Added empty track 'Track 1'. Arm it and hit Record to capture audio.
+18:39:29 INFO  [SYS] Added empty track 'Track 2'. Arm it and hit Record to capture audio.
+18:39:30 INFO  [SYS] Added empty track 'Track 3'. Arm it and hit Record to capture audio.
+18:39:31 INFO  [SYS] Added empty track 'Track 1'. Arm it and hit Record to capture audio.
+18:39:31 INFO  [SYS] Added empty track 'Track 2'. Arm it and hit Record to capture audio.
+18:39:31 INFO  [SYS] Added empty track 'Track 3'. Arm it and hit Record to capture audio.
+18:40:39 INFO  [SUCCESS] [6.1.2] Secondary USB output active: [1] Headphones (AB17X USB Audio) @ 48000 Hz, latency=12.0 ms (DLL+PI drift sync ON, init_ratio=1.000000).
+18:40:39 INFO  [SUCCESS] [6.1.2] 8-speaker dome mode on: FL FR SL SR RL RR (Realtek 6ch, unfiltered) + TL TR + LR4 Sub (AB17X USB Altec VS4121). PI drift sync active.
+18:40:39 INFO  [SUCCESS] [6.1.2] Attached 'Headphones (AB17X USB Audio)' [Windows WASAPI] + desk_hex_612 (kept map 2,3,0,1,5,4).
+18:40:39 INFO  [SUCCESS] [LIVE-PC] Active: CABLE Output (VB-Audio Virtual Cable) [sounddevice] @ 48000 Hz (3rd-clock DLL+PI sync ON, init_ratio=1.000000).
+18:40:39 INFO  [SYS] [6.1.2] Auto-selected Upmix preset: Music Dome (editable in Mixer / Layout).
+18:40:40 INFO  [SUCCESS] [LIVE-PC] Exported 3rd-clock sync CSV (2 rows): /tmp/tmpz7l4jpgs/lpc.csv
+18:40:42 INFO  [SYS] [LIVE-PC] Live PC audio input stopped.
+18:40:42 INFO  [SYS] [6.1.2] Secondary USB output stopped.
+18:40:43 INFO  [SUCCESS] [6.1.2] Secondary USB output active: [1] Headphones (AB17X USB Audio) @ 48000 Hz, latency=14.0 ms (DLL+PI drift sync ON, init_ratio=1.000000).
+18:40:43 INFO  [SUCCESS] [6.1.2] 8-speaker dome mode on: FL FR SL SR RL RR (Realtek 6ch, unfiltered) + TL TR + LR4 Sub (AB17X USB Altec VS4121). PI drift sync active.
+18:40:43 INFO  [SUCCESS] [6.1.2] Attached 'Headphones (AB17X USB Audio)' [Windows WASAPI] + desk_hex_612 (kept map 2,3,0,1,5,4).
+18:40:43 INFO  [SYS] [6.1.2] Estimated Ear Delay D = 42.0 ms (USB 14.0 + ring 28.0 - Realtek 0.0). For acoustic calibration, run run_probe_612.bat.
+18:40:43 INFO  [SYS] [SPKTEST] Playing single-speaker tone: SUB
+18:40:43 INFO  [SYS] [SPKTEST] Speaker test off.
+18:40:43 INFO  [SUCCESS] [6.1.2] Exported sync CSV (2 rows): /tmp/tmpcdmfisrw/sync.csv
+18:40:44 INFO  [SYS] [CAPTURE] Raw capture started (2 s max).
+18:40:44 INFO  [SYS] [CAPTURE] Raw capture stopped: 0.0 s, 1 blocks.
+18:40:46 INFO  [SYS] [6.1.2] Secondary USB output stopped.
+18:40:48 INFO  [SYS] row 0
+18:40:48 INFO  [SYS] row 1
+18:40:48 INFO  [SYS] row 2
+18:40:48 INFO  [SYS] row 3
+18:40:48 INFO  [SYS] row 4
+18:40:48 INFO  [SYS] row 5
+18:40:48 INFO  [SYS] row 6
+18:40:48 INFO  [SYS] row 7
+18:40:48 INFO  [SYS] row 8
+18:40:48 INFO  [SYS] row 9
+18:40:48 INFO  [SYS] row 10
+18:40:48 INFO  [SYS] row 11
+18:40:48 INFO  [SYS] row 12
+18:40:48 INFO  [SYS] row 13
+18:40:48 INFO  [SYS] row 14
+18:40:48 INFO  [SYS] row 15
+18:40:48 INFO  [SYS] row 16
+18:40:48 INFO  [SYS] row 17
+18:40:48 INFO  [SYS] row 18
+18:40:48 INFO  [SYS] row 19
+18:40:48 INFO  [SYS] row 20
+18:40:48 INFO  [SYS] row 21
+18:40:48 INFO  [SYS] row 22
+18:40:48 INFO  [SYS] row 23
+18:40:48 INFO  [SYS] row 24
+18:40:48 INFO  [SYS] row 25
+18:40:48 INFO  [SYS] row 26
+18:40:48 INFO  [SYS] row 27
+18:40:48 INFO  [SYS] row 28
+18:40:48 INFO  [SYS] row 29
+18:40:48 INFO  [SYS] row 30
+18:40:48 INFO  [SYS] row 31
+18:40:48 INFO  [SYS] row 32
+18:40:48 INFO  [SYS] row 33
+18:40:48 INFO  [SYS] row 34
+18:40:48 INFO  [SYS] row 35
+18:40:48 INFO  [SYS] row 36
+18:40:48 INFO  [SYS] row 37
+18:40:48 INFO  [SYS] row 38
+18:40:48 INFO  [SYS] row 39
+18:40:48 INFO  [SYS] row 40
+18:40:48 INFO  [SYS] row 41
+18:40:48 INFO  [SYS] row 42
+18:40:48 INFO  [SYS] row 43
+18:40:48 INFO  [SYS] row 44
+18:40:48 INFO  [SYS] row 45
+18:40:48 INFO  [SYS] row 46
+18:40:48 INFO  [SYS] row 47
+18:40:48 INFO  [SYS] row 48
+18:40:48 INFO  [SYS] row 49
+18:40:48 INFO  [SYS] row 50
+18:40:48 INFO  [SYS] row 51
+18:40:48 INFO  [SYS] row 52
+18:40:48 INFO  [SYS] row 53
+18:40:48 INFO  [SYS] row 54
+18:40:48 INFO  [SYS] row 55
+18:40:48 INFO  [SYS] row 56
+18:40:48 INFO  [SYS] row 57
+18:40:48 INFO  [SYS] row 58
+18:40:48 INFO  [SYS] row 59
+18:40:48 INFO  [SYS] row 60
+18:40:48 INFO  [SYS] row 61
+18:40:48 INFO  [SYS] row 62
+18:40:48 INFO  [SYS] row 63
+18:40:48 INFO  [SYS] row 64
+18:40:48 INFO  [SYS] row 65
+18:40:48 INFO  [SYS] row 66
+18:40:48 INFO  [SYS] row 67
+18:40:48 INFO  [SYS] row 68
+18:40:48 INFO  [SYS] row 69
+18:40:48 INFO  [SYS] row 70
+18:40:48 INFO  [SYS] row 71
+18:40:48 INFO  [SYS] row 72
+18:40:48 INFO  [SYS] row 73
+18:40:48 INFO  [SYS] row 74
+18:40:48 INFO  [SYS] row 75
+18:40:48 INFO  [SYS] row 76
+18:40:48 INFO  [SYS] row 77
+18:40:48 INFO  [SYS] row 78
+18:40:48 INFO  [SYS] row 79
+18:40:48 INFO  [SYS] row 80
+18:40:48 INFO  [SYS] row 81
+18:40:48 INFO  [SYS] row 82
+18:40:48 INFO  [SYS] row 83
+18:40:48 INFO  [SYS] row 84
+18:40:48 INFO  [SYS] row 85
+18:40:48 INFO  [SYS] row 86
+18:40:48 INFO  [SYS] row 87
+18:40:48 INFO  [SYS] row 88
+18:40:48 INFO  [SYS] row 89
+18:40:48 INFO  [SYS] row 90
+18:40:48 INFO  [SYS] row 91
+18:40:48 INFO  [SYS] row 92
+18:40:48 INFO  [SYS] row 93
+18:40:48 INFO  [SYS] row 94
+18:40:48 INFO  [SYS] row 95
+18:40:48 INFO  [SYS] row 96
+18:40:48 INFO  [SYS] row 97
+18:40:48 INFO  [SYS] row 98
+18:40:48 INFO  [SYS] row 99
+18:40:48 INFO  [SYS] row 100
+18:40:48 INFO  [SYS] row 101
+18:40:48 INFO  [SYS] row 102
+18:40:48 INFO  [SYS] row 103
+18:40:48 INFO  [SYS] row 104
+18:40:48 INFO  [SYS] row 105
+18:40:48 INFO  [SYS] row 106
+18:40:48 INFO  [SYS] row 107
+18:40:48 INFO  [SYS] row 108
+18:40:48 INFO  [SYS] row 109
+18:40:48 INFO  [SYS] row 110
+18:40:48 INFO  [SYS] row 111
+18:40:48 INFO  [SYS] row 112
+18:40:48 INFO  [SYS] row 113
+18:40:48 INFO  [SYS] row 114
+18:40:48 INFO  [SYS] row 115
+18:40:48 INFO  [SYS] row 116
+18:40:48 INFO  [SYS] row 117
+18:40:48 INFO  [SYS] row 118
+18:40:48 INFO  [SYS] row 119
+18:40:48 INFO  [SYS] row 120
+18:40:48 INFO  [SYS] row 121
+18:40:48 INFO  [SYS] row 122
+18:40:48 INFO  [SYS] row 123
+18:40:48 INFO  [SYS] row 124
+18:40:48 INFO  [SYS] row 125
+18:40:48 INFO  [SYS] row 126
+18:40:48 INFO  [SYS] row 127
+18:40:48 INFO  [SYS] row 128
+18:40:48 INFO  [SYS] row 129
+18:40:48 INFO  [SYS] row 130
+18:40:48 INFO  [SYS] row 131
+18:40:48 INFO  [SYS] row 132
+18:40:48 INFO  [SYS] row 133
+18:40:48 INFO  [SYS] row 134
+18:40:48 INFO  [SYS] row 135
+18:40:48 INFO  [SYS] row 136
+18:40:48 INFO  [SYS] row 137
+18:40:48 INFO  [SYS] row 138
+18:40:48 INFO  [SYS] row 139
+18:40:48 INFO  [SYS] row 140
+18:40:48 INFO  [SYS] row 141
+18:40:48 INFO  [SYS] row 142
+18:40:48 INFO  [SYS] row 143
+18:40:48 INFO  [SYS] row 144
+18:40:48 INFO  [SYS] row 145
+18:40:48 INFO  [SYS] row 146
+18:40:48 INFO  [SYS] row 147
+18:40:48 INFO  [SYS] row 148
+18:40:48 INFO  [SYS] row 149
+18:40:48 INFO  [SYS] row 150
+18:40:48 INFO  [SYS] row 151
+18:40:48 INFO  [SYS] row 152
+18:40:48 INFO  [SYS] row 153
+18:40:48 INFO  [SYS] row 154
+18:40:48 INFO  [SYS] row 155
+18:40:48 INFO  [SYS] row 156
+18:40:48 INFO  [SYS] row 157
+18:40:48 INFO  [SYS] row 158
+18:40:48 INFO  [SYS] row 159
+18:40:48 INFO  [SYS] row 160
+18:40:48 INFO  [SYS] row 161
+18:40:48 INFO  [SYS] row 162
+18:40:48 INFO  [SYS] row 163
+18:40:48 INFO  [SYS] row 164
+18:40:48 INFO  [SYS] row 165
+18:40:48 INFO  [SYS] row 166
+18:40:48 INFO  [SYS] row 167
+18:40:48 INFO  [SYS] row 168
+18:40:48 INFO  [SYS] row 169
+18:40:48 INFO  [SYS] row 170
+18:40:48 INFO  [SYS] row 171
+18:40:48 INFO  [SYS] row 172
+18:40:48 INFO  [SYS] row 173
+18:40:48 INFO  [SYS] row 174
+18:40:48 INFO  [SYS] row 175
+18:40:48 INFO  [SYS] row 176
+18:40:48 INFO  [SYS] row 177
+18:40:48 INFO  [SYS] row 178
+18:40:48 INFO  [SYS] row 179
+18:40:48 INFO  [SYS] row 180
+18:40:48 INFO  [SYS] row 181
+18:40:48 INFO  [SYS] row 182
+18:40:48 INFO  [SYS] row 183
+18:40:48 INFO  [SYS] row 184
+18:40:48 INFO  [SYS] row 185
+18:40:48 INFO  [SYS] row 186
+18:40:48 INFO  [SYS] row 187
+18:40:48 INFO  [SYS] row 188
+18:40:48 INFO  [SYS] row 189
+18:40:48 INFO  [SYS] row 190
+18:40:48 INFO  [SYS] row 191
+18:40:48 INFO  [SYS] row 192
+18:40:48 INFO  [SYS] row 193
+18:40:48 INFO  [SYS] row 194
+18:40:48 INFO  [SYS] row 195
+18:40:48 INFO  [SYS] row 196
+18:40:48 INFO  [SYS] row 197
+18:40:48 INFO  [SYS] row 198
+18:40:48 INFO  [SYS] row 199
+18:40:48 INFO  [SYS] later 0
+18:40:48 INFO  [SYS] later 1
+18:40:48 INFO  [SYS] later 2
+18:40:48 INFO  [SYS] later 3
+18:40:48 INFO  [SYS] later 4
+18:40:48 INFO  [SYS] later 5
+18:40:48 INFO  [SYS] later 6
+18:40:48 INFO  [SYS] later 7
+18:40:48 INFO  [SYS] later 8
+18:40:48 INFO  [SYS] later 9
+18:40:48 INFO  [SYS] later 10
+18:40:48 INFO  [SYS] later 11
+18:40:48 INFO  [SYS] later 12
+18:40:48 INFO  [SYS] later 13
+18:40:48 INFO  [SYS] later 14
+18:40:48 INFO  [SYS] later 15
+18:40:48 INFO  [SYS] later 16
+18:40:48 INFO  [SYS] later 17
+18:40:48 INFO  [SYS] later 18
+18:40:48 INFO  [SYS] later 19
+18:40:48 INFO  [SYS] after clear
+18:40:53 INFO  [SYS] just info
+18:40:53 ERROR [ERROR] real problem
+18:40:55 INFO  [SYS] marker for report
+18:40:55 INFO  [SUCCESS] Debug report copied to the clipboard and saved: /tmp/aux2note_v086/aux2note/CODE/logs/report_20261223_184055.txt
+18:40:56 INFO  [SYS] needle 0
+18:40:56 INFO  [SYS] needle 1
+18:40:56 INFO  [SYS] needle 2
+18:40:56 INFO  [SYS] haystack
+18:40:57 INFO  [SYS] Added empty track 'Track 1'. Arm it and hit Record to capture audio.
+18:40:57 INFO  [SYS] Added empty track 'Track 2'. Arm it and hit Record to capture audio.
+18:40:59 INFO  [SYS] Added empty track 'Track 1'. Arm it and hit Record to capture audio.
+18:40:59 INFO  [SYS] Added empty track 'Track 2'. Arm it and hit Record to capture audio.
+18:41:00 INFO  [SYS] Added empty track 'Track 1'. Arm it and hit Record to capture audio.
+18:41:00 INFO  [SYS] Added empty track 'Track 2'. Arm it and hit Record to capture audio.
+18:41:01 INFO  [SYS] Added empty track 'Track 1'. Arm it and hit Record to capture audio.
+18:41:01 INFO  [SYS] Added empty track 'Track 2'. Arm it and hit Record to capture audio.
+18:41:03 INFO  [SYS] Added empty track 'Track 1'. Arm it and hit Record to capture audio.
+18:41:03 INFO  [SYS] Added empty track 'Track 2'. Arm it and hit Record to capture audio.
+18:41:04 INFO  [SYS] Added empty track 'Track 1'. Arm it and hit Record to capture audio.
+18:41:04 INFO  [SYS] Added empty track 'Track 2'. Arm it and hit Record to capture audio.
+18:41:04 INFO  [SYS] Added empty track 'Track 3'. Arm it and hit Record to capture audio.
+18:41:04 INFO  [SYS] Added empty track 'Track 4'. Arm it and hit Record to capture audio.
+18:41:04 INFO  [SYS] Added empty track 'Track 5'. Arm it and hit Record to capture audio.
+18:41:04 INFO  [SYS] Added empty track 'Track 6'. Arm it and hit Record to capture audio.
+18:41:04 INFO  [SYS] Added empty track 'Track 7'. Arm it and hit Record to capture audio.
+18:41:04 INFO  [SYS] Added empty track 'Track 8'. Arm it and hit Record to capture audio.
+18:41:04 INFO  [SYS] Added empty track 'Track 9'. Arm it and hit Record to capture audio.
+18:41:04 INFO  [SYS] Added empty track 'Track 10'. Arm it and hit Record to capture audio.
+18:41:04 INFO  [SYS] Added empty track 'Track 11'. Arm it and hit Record to capture audio.
+18:41:04 INFO  [SYS] Added empty track 'Track 12'. Arm it and hit Record to capture audio.
+18:41:10 INFO  [SYS] Added empty track 'Track 1'. Arm it and hit Record to capture audio.
+18:41:10 INFO  [SYS] Added empty track 'Track 2'. Arm it and hit Record to capture audio.
+18:41:11 INFO  [SYS] Added empty track 'Track 1'. Arm it and hit Record to capture audio.
+18:41:11 INFO  [SYS] Added empty track 'Track 2'. Arm it and hit Record to capture audio.
+18:41:12 INFO  [SYS] Added empty track 'Track 1'. Arm it and hit Record to capture audio.
+18:41:12 INFO  [SYS] Added empty track 'Track 2'. Arm it and hit Record to capture audio.
+18:41:14 INFO  [SYS] Added empty track 'Track 1'. Arm it and hit Record to capture audio.
+18:41:14 INFO  [SYS] Added empty track 'Track 2'. Arm it and hit Record to capture audio.
+18:41:14 INFO  [SYS] Added empty track 'Track 3'. Arm it and hit Record to capture audio.
+18:41:14 INFO  [SYS] Removed track 'Track 2'.
+18:41:14 INFO  [SYS] Removed track 'Track 1'.
+18:41:14 INFO  [SYS] Removed track 'Track 3'.
+18:41:15 INFO  [SYS] Added empty track 'Track 1'. Arm it and hit Record to capture audio.
+18:41:15 INFO  [SYS] Added empty track 'Track 2'. Arm it and hit Record to capture audio.
+18:41:16 INFO  [SYS] Added empty track 'Track 1'. Arm it and hit Record to capture audio.
+18:41:16 INFO  [SYS] Added empty track 'Track 2'. Arm it and hit Record to capture audio.
+18:41:16 INFO  [SYS] Added empty track 'Track 3'. Arm it and hit Record to capture audio.
+18:41:18 INFO  [SYS] Added empty track 'Track 1'. Arm it and hit Record to capture audio.
+18:41:18 INFO  [SYS] Added empty track 'Track 2'. Arm it and hit Record to capture audio.
+18:41:18 INFO  [SYS] Added empty track 'Track 3'. Arm it and hit Record to capture audio.
+19:10:26 INFO  [SUCCESS] [6.1.2] Secondary USB output active: [1] Headphones (AB17X USB Audio) @ 48000 Hz, latency=12.0 ms (DLL+PI drift sync ON, init_ratio=1.000000).
+19:10:26 INFO  [SUCCESS] [6.1.2] 8-speaker dome mode on: FL FR SL SR RL RR (Realtek 6ch, unfiltered) + TL TR + LR4 Sub (AB17X USB Altec VS4121). PI drift sync active.
+19:10:26 INFO  [SUCCESS] [6.1.2] Attached 'Headphones (AB17X USB Audio)' [Windows WASAPI] + desk_hex_612 (kept map 2,3,0,1,5,4).
+19:10:26 INFO  [SUCCESS] [AI-WORKER] Started isolated child process: Built-in Causal 2-Stem (Vocal / Music DSP)
+19:10:29 INFO  [SYS] [AI-WORKER] Stopped isolated AI worker.
+19:10:29 INFO  [SYS] [6.1.2] Secondary USB output stopped.
+19:10:30 INFO  [SUCCESS] [6.1.2] Secondary USB output active: [1] Headphones (AB17X USB Audio) @ 48000 Hz, latency=12.0 ms (DLL+PI drift sync ON, init_ratio=1.000000).
+19:10:30 INFO  [SUCCESS] [6.1.2] 8-speaker dome mode on: FL FR SL SR RL RR (Realtek 6ch, unfiltered) + TL TR + LR4 Sub (AB17X USB Altec VS4121). PI drift sync active.
+19:10:30 INFO  [SUCCESS] [6.1.2] Attached 'Headphones (AB17X USB Audio)' [Windows WASAPI] + desk_hex_612 (kept map 2,3,0,1,5,4).
+19:10:30 INFO  [SUCCESS] [LIVE-PC] Active: CABLE Output (VB-Audio Virtual Cable) [sounddevice] @ 48000 Hz (3rd-clock DLL+PI sync ON, init_ratio=1.000000).
+19:10:30 INFO  [SYS] [6.1.2] Auto-selected Upmix preset: Music Dome (editable in Mixer / Layout).
+19:10:31 INFO  [SUCCESS] [LIVE-PC] Exported 3rd-clock sync CSV (2 rows): /tmp/tmpe2lm2u3w/lpc.csv
+19:10:33 INFO  [SYS] [LIVE-PC] Live PC audio input stopped.
+19:10:33 INFO  [SYS] [6.1.2] Secondary USB output stopped.
+19:10:34 INFO  [SUCCESS] [6.1.2] Secondary USB output active: [1] Headphones (AB17X USB Audio) @ 48000 Hz, latency=14.0 ms (DLL+PI drift sync ON, init_ratio=1.000000).
+19:10:34 INFO  [SUCCESS] [6.1.2] 8-speaker dome mode on: FL FR SL SR RL RR (Realtek 6ch, unfiltered) + TL TR + LR4 Sub (AB17X USB Altec VS4121). PI drift sync active.
+19:10:34 INFO  [SUCCESS] [6.1.2] Attached 'Headphones (AB17X USB Audio)' [Windows WASAPI] + desk_hex_612 (kept map 2,3,0,1,5,4).
+19:10:34 INFO  [SYS] [6.1.2] Estimated Ear Delay D = 42.0 ms (USB 14.0 + ring 28.0 - Realtek 0.0). For acoustic calibration, run run_probe_612.bat.
+19:10:34 INFO  [SYS] [SPKTEST] Playing single-speaker tone: SUB
+19:10:34 INFO  [SYS] [SPKTEST] Speaker test off.
+19:10:34 INFO  [SUCCESS] [6.1.2] Exported sync CSV (2 rows): /tmp/tmp3cq893hu/sync.csv
+19:10:34 INFO  [SYS] [CAPTURE] Raw capture started (2 s max).
+19:10:34 INFO  [SYS] [CAPTURE] Raw capture stopped: 0.0 s, 1 blocks.
+19:10:37 INFO  [SYS] [6.1.2] Secondary USB output stopped.
+19:10:38 INFO  [SYS] Added empty track 'Track 1'. Arm it and hit Record to capture audio.
+19:10:38 INFO  [SYS] Added empty track 'Track 2'. Arm it and hit Record to capture audio.
+19:10:39 INFO  [SYS] Added empty track 'Track 1'. Arm it and hit Record to capture audio.
+19:10:39 INFO  [SYS] Added empty track 'Track 2'. Arm it and hit Record to capture audio.
+19:10:41 INFO  [SYS] Added empty track 'Track 1'. Arm it and hit Record to capture audio.
+19:10:41 INFO  [SYS] Added empty track 'Track 2'. Arm it and hit Record to capture audio.
+19:10:42 INFO  [SYS] Added empty track 'Track 1'. Arm it and hit Record to capture audio.
+19:10:42 INFO  [SYS] Added empty track 'Track 2'. Arm it and hit Record to capture audio.
+19:10:43 INFO  [SYS] Added empty track 'Track 1'. Arm it and hit Record to capture audio.
+19:10:43 INFO  [SYS] Added empty track 'Track 2'. Arm it and hit Record to capture audio.
+19:10:43 INFO  [SYS] Added empty track 'Track 3'. Arm it and hit Record to capture audio.
+19:10:43 INFO  [SYS] Added empty track 'Track 4'. Arm it and hit Record to capture audio.
+19:10:43 INFO  [SYS] Added empty track 'Track 5'. Arm it and hit Record to capture audio.
+19:10:43 INFO  [SYS] Added empty track 'Track 6'. Arm it and hit Record to capture audio.
+19:10:43 INFO  [SYS] Added empty track 'Track 7'. Arm it and hit Record to capture audio.
+19:10:43 INFO  [SYS] Added empty track 'Track 8'. Arm it and hit Record to capture audio.
+19:10:43 INFO  [SYS] Added empty track 'Track 9'. Arm it and hit Record to capture audio.
+19:10:43 INFO  [SYS] Added empty track 'Track 10'. Arm it and hit Record to capture audio.
+19:10:43 INFO  [SYS] Added empty track 'Track 11'. Arm it and hit Record to capture audio.
+19:10:43 INFO  [SYS] Added empty track 'Track 12'. Arm it and hit Record to capture audio.
+19:10:48 INFO  [SYS] Added empty track 'Track 1'. Arm it and hit Record to capture audio.
+19:10:48 INFO  [SYS] Added empty track 'Track 2'. Arm it and hit Record to capture audio.
+19:10:49 INFO  [SYS] Added empty track 'Track 1'. Arm it and hit Record to capture audio.
+19:10:49 INFO  [SYS] Added empty track 'Track 2'. Arm it and hit Record to capture audio.
+19:10:50 INFO  [SYS] Added empty track 'Track 1'. Arm it and hit Record to capture audio.
+19:10:50 INFO  [SYS] Added empty track 'Track 2'. Arm it and hit Record to capture audio.
+19:10:51 INFO  [SYS] Added empty track 'Track 1'. Arm it and hit Record to capture audio.
+19:10:51 INFO  [SYS] Added empty track 'Track 2'. Arm it and hit Record to capture audio.
+19:10:51 INFO  [SYS] Added empty track 'Track 3'. Arm it and hit Record to capture audio.
+19:10:51 INFO  [SYS] Removed track 'Track 2'.
+19:10:51 INFO  [SYS] Removed track 'Track 1'.
+19:10:51 INFO  [SYS] Removed track 'Track 3'.
+19:10:52 INFO  [SYS] Added empty track 'Track 1'. Arm it and hit Record to capture audio.
+19:10:52 INFO  [SYS] Added empty track 'Track 2'. Arm it and hit Record to capture audio.
+19:10:53 INFO  [SYS] Added empty track 'Track 1'. Arm it and hit Record to capture audio.
+19:10:53 INFO  [SYS] Added empty track 'Track 2'. Arm it and hit Record to capture audio.
+19:10:53 INFO  [SYS] Added empty track 'Track 3'. Arm it and hit Record to capture audio.
+19:10:54 INFO  [SYS] Added empty track 'Track 1'. Arm it and hit Record to capture audio.
+19:10:54 INFO  [SYS] Added empty track 'Track 2'. Arm it and hit Record to capture audio.
+19:10:54 INFO  [SYS] Added empty track 'Track 3'. Arm it and hit Record to capture audio.

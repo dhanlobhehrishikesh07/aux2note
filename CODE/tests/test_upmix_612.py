@@ -146,3 +146,26 @@ class Upmix612MathTests(unittest.TestCase):
             self.assertGreater(rms_s / rms_f, 0.45)
             self.assertGreater(rms_r / rms_f, 0.35)
             self.assertGreater(rms_h / rms_f, 0.35)
+
+    def test_v085_zero_crackle_clean_sine_thdn_and_no_clicks_on_heights(self):
+        sr = 48000; n = sr; t = np.arange(n, dtype=np.float64) / sr
+        L = 0.25*np.sin(2*math.pi*440*t) + 0.20*np.sin(2*math.pi*880*t) + 0.25*np.sin(2*math.pi*60*t)
+        R = 0.25*np.sin(2*math.pi*440*t) + 0.20*np.sin(2*math.pi*1320*t) + 0.25*np.sin(2*math.pi*60*t)
+        x = np.column_stack((L, R)).astype(np.float32)
+        ps = sp_reg.ParameterSet(); u612.apply_upmix_preset(ps, "cinema")
+        u = u612.Upmixer612(sr); u.update_from_params(ps)
+        y = _run_signal(u, x, 160)
+        steady = y[sr // 4 : 3 * sr // 4]
+        ff = np.fft.rfftfreq(len(steady), 1.0 / sr)
+        msig = np.zeros_like(ff, dtype=bool)
+        for f0 in (60.0, 440.0, 880.0, 1320.0):
+            msig |= (np.abs(ff - f0) < 25.0)
+        win = np.hanning(len(steady))
+        for ch in range(8):
+            sig = steady[:, ch].astype(np.float64)
+            spec = np.abs(np.fft.rfft(sig * win))
+            thdn = 10.0 * math.log10((float(np.sum(spec[~msig] ** 2)) + 1e-18) / (float(np.sum(spec[msig] ** 2)) + 1e-18))
+            d2 = np.abs(np.diff(sig, n=2))
+            crest = float(np.max(d2)) / (float(np.sqrt(np.mean(d2 ** 2))) + 1e-12)
+            self.assertLess(thdn, -45.0, f"ch {ch} THD+N too noisy: {thdn:.1f} dB")
+            self.assertLess(crest, 2.2, f"ch {ch} click crest too high: {crest:.2f}")

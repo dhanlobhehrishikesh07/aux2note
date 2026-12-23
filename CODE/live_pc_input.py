@@ -449,6 +449,8 @@ class LivePCInputBridge:
 
     def stats(self) -> Dict[str, Any]:
         s = self.ring.stats()
+        s["ppm"] = float(-s.get("ppm", 0.0))
+        s["ms_per_min"] = float(-s.get("ms_per_min", 0.0))
         s.update(
             device_id=self.device_id,
             device_name=self.device_name,

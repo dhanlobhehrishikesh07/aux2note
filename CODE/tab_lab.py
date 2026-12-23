@@ -55,6 +55,8 @@ TEST_TYPES = (
      "help": "Plays a 1 kHz tone on the 6.1.2 dual-device setup, captures Realtek + USB outputs, and logs clock drift ppm, alignment error, fill, and xruns into meta.json."},
     {"key": "live_pc_upmix_612", "name": "6.1.2 Live PC + Upmix", "tone": False, "silent": False,
      "help": "Captures live 6.1.2 Realtek + USB outputs while Live PC Audio and the Layer 1 STFT Upmixer run, logging 3-clock drift and upmixer coherence metadata into meta.json."},
+    {"key": "hybrid_ai_612", "name": "6.1.2 Hybrid AI + Upmix", "tone": False, "silent": False,
+     "help": "Captures live 6.1.2 outputs while Layer 2 Multi-Model Hybrid AI (0 ms Conductor + Isolated Causal Worker) and C99 Upmixer612 run, logging AI RTF/fallbacks/semantics into meta.json."},
 )
 TYPE_BY_NAME = {t["name"]: t for t in TEST_TYPES}
 TYPE_BY_KEY = {t["key"]: t for t in TEST_TYPES}
@@ -570,6 +572,10 @@ class Tab(BaseTab):
                 }
             if hasattr(engine, "upmix_stats"):
                 meta["upmix_612"] = engine.upmix_stats()
+            if hasattr(engine, "ai_conductor_stats"):
+                meta["ai_conductor_612"] = engine.ai_conductor_stats()
+            if hasattr(engine, "ai_worker_stats"):
+                meta["ai_worker_612"] = engine.ai_worker_stats()
             rec.to_files(cap["folder"], extra_meta=meta)
             flagged = int(np.count_nonzero(rec.b_status[:rec.n_blocks]))
             self.status_var.set("Saved %.1f s, %d blocks, %d with sound card status flags.\n%s" % (

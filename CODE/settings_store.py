@@ -53,6 +53,8 @@ DEFAULT_SETTINGS = {
     "live_pc_backend": "auto",
     "live_pc_gain_db": 0.0,
     "live_pc_ratio_cache": {},
+    "ai_model_id": "builtin_causal_2stem",
+    "ai_threads": 2,
 }
 
 
@@ -118,6 +120,11 @@ def sanitize(data):
     lrc = d.get("live_pc_ratio_cache")
     if isinstance(lrc, dict):
         out["live_pc_ratio_cache"] = {rk: float(rv) for rk, rv in lrc.items() if isinstance(rk, str) and isinstance(rv, (int, float)) and not isinstance(rv, bool) and 0.995 <= float(rv) <= 1.005}
+    if isinstance(d.get("ai_model_id"), str) and d.get("ai_model_id"):
+        out["ai_model_id"] = d["ai_model_id"]
+    at = d.get("ai_threads")
+    if isinstance(at, int) and not isinstance(at, bool) and 1 <= at <= 16:
+        out["ai_threads"] = at
     return out
 
 

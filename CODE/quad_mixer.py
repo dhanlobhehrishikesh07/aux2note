@@ -20,10 +20,13 @@ LIVE_KEYS = frozenset(
     (
         AMBIENCE_KEY, HEX_AMBIENCE_KEY, "dh_column_map",
         "dh_sub_tap_db", "dh_sub_xover_hz", "dh_sub_sum_mode", "dh_sub_polarity", "dh_usb_trim_db",
-        "dh612_latency_mode", "dh612_live_heights", "dh612_align_delay_ms",
+        "dh612_latency_mode", "dh612_live_heights", "dh612_align_delay_ms", "dh_sub_align_mode",
         "upmix_preset", "upmix_apply_to_tracks", "upmix_vocal_lock",
         "upmix_surround_wrap", "upmix_height_lift", "upmix_ambience",
-        "upmix_mono_width", "upmix_haas_ms",
+        "upmix_mono_width", "upmix_haas_ms", "upmix_room_er",
+        "ai_mode", "ai_conductor_strength", "ai_semantic_height", "ai_semantic_sub",
+        "ai_blend", "ai_vocal_gain_db", "ai_vocal_elev_deg", "ai_vocal_az_deg",
+        "ai_dialogue_dereverb", "ai_music_wrap_boost", "ai_bass_sub_boost_db", "ai_drum_punch",
     ) + tuple(LEVEL_KEYS) + tuple(HEX_LEVEL_KEYS) + tuple(HEX612_LEVEL_KEYS)
 )
 LIMITER_KNEE = 0.8
@@ -179,6 +182,36 @@ class LinkedLimiter:
         return self._col_pk
 
 
+class _FixedPDCDelay:
+    """Zero-allocation integer sample delay for exact 3D-vs-Upmixer PDC alignment (F2)."""
+
+    def __init__(self, n_channels, max_delay=1024, max_block=2048):
+        self.n_ch = int(n_channels)
+        self.max_delay = max(16, int(max_delay))
+        self.cap = self.max_delay + max(int(max_block), 2048) + 16
+        self._buf = np.zeros((self.n_ch, self.cap), dtype=np.float32)
+        self._tmp = np.zeros(max(int(max_block), 2048), dtype=np.float32)
+        self._w = 0
+
+    def reset(self):
+        self._buf.fill(0.0); self._w = 0
+
+    def process_channels_first_inplace(self, y0, n, delay_samples):
+        d = min(self.max_delay, max(0, int(delay_samples)))
+        if n <= 0 or d <= 0: return
+        if n > len(self._tmp): self._tmp = np.zeros(n, dtype=np.float32)
+        cap = self.cap; w = self._w; pos = w % cap; first = min(n, cap - pos)
+        self._buf[:, pos:pos + first] = y0[:, :first]
+        if first < n: self._buf[:, :n - first] = y0[:, first:n]
+        w_end = w + n; self._w = w_end
+        start = (w_end - n - d) % cap; f1 = min(n, cap - start)
+        tmp = self._tmp[:n]
+        for ch in range(self.n_ch):
+            np.copyto(tmp[:f1], self._buf[ch, start:start + f1])
+            if f1 < n: np.copyto(tmp[f1:n], self._buf[ch, :n - f1])
+            np.copyto(y0[ch, :n], tmp)
+
+
 class QuadMixer:
     """One live N-speaker renderer (Quad=4 or Hex=6) plus per-block bookkeeping."""
 
@@ -224,6 +257,7 @@ class QuadMixer:
         self._live = ()
         self._needs_reset = False
         self.gain_updates = 0
+        self._pdc = _FixedPDCDelay(n_ch, max_delay=8192, max_block=mb)
 
     @classmethod
     def build(cls, scene, sig, sample_rate, block_size):
@@ -401,7 +435,7 @@ class QuadMixer:
         self._cur_sd[slot] = sd
         self._chg.append(slot)
 
-    def render(self, frames):
+    def render(self, frames, pre_cal_add=None, pdc_3d_samples=0):
         chg = self._chg
         if chg:
             nchg = len(chg)
@@ -416,11 +450,17 @@ class QuadMixer:
             self._have[idx] = True
             self.gain_updates += nchg
         k = self._hi
-        return self.renderer.process_with_gains(self._rows[:k], self._gains[:, :k], self.out)
+        return self.renderer.process_with_gains(
+            self._rows[:k], self._gains[:, :k], self.out,
+            pre_cal_add=pre_cal_add,
+            pdc_ring=self._pdc if pdc_3d_samples > 0 else None,
+            pdc_samples=pdc_3d_samples,
+        )
 
     def silence(self, frames):
         if not self._needs_reset:
             self.renderer.reset()
+            self._pdc.reset()
             self._needs_reset = True
         o = self.out[:frames]
         o.fill(0.0)

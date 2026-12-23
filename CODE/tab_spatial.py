@@ -1000,6 +1000,10 @@ class Tab(BaseTab):
         lpc = self.engine.live_pc_stats() if hasattr(self.engine, "live_pc_stats") else None
         if lpc and lpc.get("active"):
             bed_note += f"  |  LIVE-PC [{lpc.get('state', 'ACQUIRE')}]"
+        ai_m = str(scene.params["ai_mode"]) if (hasattr(scene, "params") and "ai_mode" in scene.params) else "off"
+        if ai_m != "off":
+            cs = self.engine.ai_conductor_stats() if hasattr(self.engine, "ai_conductor_stats") else {}
+            bed_note += f"  |  AI:{ai_m.upper()} (Sp={cs.get('speech_prob',0)*100:.0f}% Sky={cs.get('sky_prob',0)*100:.0f}%)"
         hud_lines = [
             f"3D Stage: {n_3d_active}/{n_tracks} active 3D  |  Mode: {scene.listening_mode.upper()}{bed_note}  |  t = {t_sec:.2f} s" + (f"  |  CB {self.engine.cpu_load() * 100:.0f}% / MT {self.engine.lookahead_cpu_load() * 100:.0f}%" if self.engine.lookahead_active else f"  |  CPU {self.engine.cpu_load() * 100:.0f}%")
         ]

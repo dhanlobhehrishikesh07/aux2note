@@ -26,9 +26,12 @@ from speaker_test import MultiChannelTestSignal, SingleSpeakerToneSignal, TEST_I
 from desk_quad import casio_column_map, ORIENT_BACK
 from output_router import OutputRouter
 from spatial_params import PARAM_BY_KEY
-from dual_output import DualOutputBridge, EarAlignmentDelay, LR4SubTap
+from dual_output import DualOutputBridge, EarAlignmentDelay, LR4SubTap, lr4_group_delay_ms
 from live_pc_input import LivePCInputBridge, enumerate_live_pc_sources, find_live_pc_source
 from upmix_612 import Upmixer612
+from ai_conductor import AISceneConductor
+from ai_worker import AIStemBridge
+from ai_stem_router import StemDomeRouter
 from quad_mixer import (QuadMixer, active_speaker_set, quad_decision, quad_reason,
                         KIND_3D, KIND_L, KIND_R, AMBIENCE_KEY, LEVEL_KEYS)
 from spatial_audio import SpatialPanner, SpatialRoomFX, DelayBankSpatialMixer
@@ -167,6 +170,7 @@ class AudioEngine:
         self.usb_reconnect_needed = False
         self._sub_tap = LR4SubTap(fc_hz=80.0, sample_rate=float(sample_rate), max_block=max(2048, int(block_size)))
         self._ear_delay = EarAlignmentDelay(sample_rate=float(sample_rate), max_ms=200.0, n_channels=6, max_block=max(2048, int(block_size)))
+        self._ht_sub_delay = EarAlignmentDelay(sample_rate=float(sample_rate), max_ms=30.0, n_channels=2, max_block=max(2048, int(block_size)))
         self._height_smooth = ParamSmoother(sample_rate, 10.0); self._height_smooth.reset(1.0)
         self._q612_buf = np.zeros((max(2048, int(block_size)), 8), dtype=np.float32)
         self._usb_buf = np.zeros((max(2048, int(block_size)), 2), dtype=np.float32)
@@ -180,6 +184,11 @@ class AudioEngine:
         self.live_pc_record_enabled = True
         self._upmixer = Upmixer612(sample_rate=float(sample_rate), max_block=max(2048, int(block_size)))
         self._upmix_was_on = False
+        self._ai_conductor = AISceneConductor(sample_rate=int(sample_rate))
+        self._ai_bridge = AIStemBridge(sample_rate=int(sample_rate), max_block=max(2048, int(block_size)))
+        self._ai_router = StemDomeRouter(max_block=max(2048, int(block_size)))
+        self._ai_stems_buf = np.zeros((max(2048, int(block_size)), 8), dtype=np.float32)
+        self._ai_cfg = {"model_id": "builtin_causal_2stem", "worker_threads": None}
         self._live_pc_buf = np.zeros((max(2048, int(block_size)), 2), dtype=np.float32)
         self._upmix_in_buf = np.zeros((max(2048, int(block_size)), 2), dtype=np.float32)
         self._upmix_out_8ch = np.zeros((max(2048, int(block_size)), 8), dtype=np.float32)
@@ -312,9 +321,14 @@ class AudioEngine:
 
         self._sub_tap = LR4SubTap(fc_hz=self._sub_tap.fc_hz, sample_rate=float(rate), max_block=max(2048, int(self.block_size)))
         self._ear_delay = EarAlignmentDelay(sample_rate=float(rate), max_ms=200.0, n_channels=6, max_block=max(2048, int(self.block_size)))
+        self._ht_sub_delay = EarAlignmentDelay(sample_rate=float(rate), max_ms=30.0, n_channels=2, max_block=max(2048, int(self.block_size)))
         self._height_smooth = ParamSmoother(rate, 10.0)
         self._upmixer = Upmixer612(sample_rate=float(rate), max_block=max(2048, int(self.block_size)))
         self._upmix_was_on = False
+        self._ai_conductor.stop()
+        self._ai_conductor = AISceneConductor(sample_rate=int(rate))
+        self._ai_bridge.stop()
+        self._ai_bridge = AIStemBridge(sample_rate=int(rate), max_block=max(2048, int(self.block_size)))
 
     def open_stream(self, in_device, out_device, cfg=None):
         """Open the audio stream, walking the fallback ladder.
@@ -450,7 +464,10 @@ class AudioEngine:
             if self._live_pc_cfg.get("enabled") and self._live_pc_cfg.get("device_name"):
                 self._open_configured_live_pc(step)
             self._ear_delay.reset()
+            self._ht_sub_delay.reset()
             self._upmixer.reset()
+            self._ai_conductor.reset()
+            self._ai_conductor.start()
             self._quad_state = None
             self.quad_sync(log_reason=step.channels_out >= cfg.channels_out)
             if not step.exclusive:
@@ -474,6 +491,10 @@ class AudioEngine:
     def close_stream(self):
         self._save_locked_usb_ratio()
         self._save_locked_live_pc_ratio()
+        if getattr(self, "_ai_conductor", None) is not None:
+            self._ai_conductor.stop()
+        if getattr(self, "_ai_bridge", None) is not None:
+            self._ai_bridge.stop()
         if getattr(self, "live_pc_bridge", None) is not None:
             try: self.live_pc_bridge.stop()
             except Exception: pass
@@ -524,6 +545,18 @@ class AudioEngine:
             lat = self.stream.latency
             if isinstance(lat, (tuple, list)):
                 return (lat[0] + lat[1]) * 1000.0
+            return float(lat) * 1000.0
+        except Exception:
+            return 0.0
+
+    def output_latency_ms(self):
+        """Strictly the primary output stream latency (ms), excluding input latency (F6)."""
+        if self.stream is None:
+            return 0.0
+        try:
+            lat = self.stream.latency
+            if isinstance(lat, (tuple, list)):
+                return float(lat[1] if len(lat) > 1 else lat[0]) * 1000.0
             return float(lat) * 1000.0
         except Exception:
             return 0.0
@@ -1205,11 +1238,20 @@ class AudioEngine:
         self._log(f"[6.1.2] Secondary USB output active: [{device_id}] {device_name or 'USB'} @ {bridge.actual_samplerate:.0f} Hz, latency={bridge.actual_latency_ms:.1f} ms (DLL+PI drift sync ON, init_ratio={init_ratio:.6f}).", "SUCCESS")
         return True
 
+    def active_sub_align_delay_ms(self):
+        """LR4 crossover group delay (ms) added for sub-to-dome alignment when active (F3)."""
+        if self._stream_channels_out() < 8: return 0.0
+        ps = getattr(self.spatial_scene, "params", None)
+        if ps is None: return 0.0
+        if str(ps["dh_sub_align_mode"]) != "auto": return 0.0
+        if float(ps["dh_sub_tap_db"]) <= -60.0: return 0.0
+        return lr4_group_delay_ms(float(ps["dh_sub_xover_hz"]))
+
     def active_ear_delay_samples(self):
         if self._stream_channels_out() < 8: return 0
         ps = getattr(self.spatial_scene, "params", None)
         if ps is None or str(ps["dh612_latency_mode"]) != "aligned": return 0
-        d_ms = float(ps["dh612_align_delay_ms"])
+        d_ms = float(ps["dh612_align_delay_ms"]) + self.active_sub_align_delay_ms()
         return int(round(d_ms * float(self.sample_rate) / 1000.0)) if d_ms > 0.0 else 0
 
     @property
@@ -1335,6 +1377,31 @@ class AudioEngine:
         u = getattr(self, "_upmixer", None)
         return u.status_dict() if u is not None else {"preset": "off"}
 
+    def ai_conductor_stats(self):
+        c = getattr(self, "_ai_conductor", None)
+        return c.status_dict() if c is not None else {"running": False}
+
+    def start_ai_worker(self, model_id=None, stems_hint=2, worker_threads=None):
+        mid = str(model_id or self._ai_cfg.get("model_id", "builtin_causal_2stem"))
+        wt = worker_threads if worker_threads is not None else self._ai_cfg.get("worker_threads")
+        self._ai_cfg["model_id"] = mid
+        self._ai_cfg["worker_threads"] = wt
+        self._ai_bridge.start(model_id=mid, stems_hint=stems_hint, worker_threads=wt)
+        self._log(f"[AI-WORKER] Started isolated child process: {self._ai_bridge.model_spec.get('name', mid)}", "SUCCESS")
+        return True
+
+    def stop_ai_worker(self):
+        if getattr(self, "_ai_bridge", None) is not None:
+            self._ai_bridge.stop()
+            self._log("[AI-WORKER] Stopped isolated AI worker.", "SYS")
+
+    def ai_worker_stats(self):
+        b = getattr(self, "_ai_bridge", None)
+        st = b.stats() if b is not None else {"running": False, "state": "IDLE"}
+        st["vocal_peak"] = round(float(getattr(self._ai_router, "vocal_peak", 0.0)), 3)
+        st["music_peak"] = round(float(getattr(self._ai_router, "music_peak", 0.0)), 3)
+        return st
+
     def _stream_channels_out(self):
         cfg = self.active_config
         base = int(getattr(cfg, "channels_out", 2)) if cfg is not None else 2
@@ -1439,36 +1506,6 @@ class AudioEngine:
         n_ch = quad.n_channels; q = quad.out[:frames]; ps = self.spatial_scene.params
         is_612 = (n_ch == 8); lat_mode = str(ps["dh612_latency_mode"]) if is_612 else "live"
         aligned_mode = is_612 and (lat_mode == "aligned")
-        upmix_preset = str(ps["upmix_preset"]) if "upmix_preset" in ps else "off"
-        upmix_on = (upmix_preset != "off") and (n_ch >= 6)
-        want_lpc = bool(self._live_pc_has_audio and self.live_pc_monitor_enabled)
-        want_plain = bool(upmix_on and self._has_plain_upmix)
-        if upmix_on and (want_lpc or want_plain):
-            if not self._upmix_was_on:
-                self._upmixer.reset()
-                self._upmix_was_on = True
-            self._upmixer.update_from_params(ps)
-            if self._upmix_in_buf.shape[0] < frames:
-                self._upmix_in_buf = np.zeros((frames, 2), dtype=np.float32)
-                self._upmix_out_8ch = np.zeros((frames, 8), dtype=np.float32)
-            uin = self._upmix_in_buf[:frames]
-            if want_lpc:
-                np.copyto(uin, self._live_pc_buf[:frames, :2])
-            else:
-                uin.fill(0.0)
-            if want_plain:
-                uin[:, 0] += self._plain_mix_l[:frames]
-                uin[:, 1] += self._plain_mix_r[:frames]
-            uout = self._upmix_out_8ch[:frames]
-            self._upmixer.process_block(uin, uout, frames)
-            q[:, :n_ch] += uout[:, :n_ch]
-        else:
-            if self._upmix_was_on:
-                self._upmixer.reset()
-                self._upmix_was_on = False
-            if want_lpc:
-                q[:, 0] += self._live_pc_buf[:frames, 0]
-                q[:, 1] += self._live_pc_buf[:frames, 1]
         if not aligned_mode: q[:, 0] += mix_l; q[:, 1] += mix_r
         quad.set_levels_from_params(ps); quad.apply_levels(q, frames)
         fx = self._quad_fx
@@ -1489,24 +1526,45 @@ class AudioEngine:
         bridge = getattr(self, "dual_bridge", None); has_usb = (is_612 and bridge is not None and bridge.is_active)
         if is_612 and frames:
             sub_db = float(ps["dh_sub_tap_db"])
+            live_mute_heights = (lat_mode == "live" and str(ps["dh612_live_heights"]) == "mute")
+            sub_align_auto = (str(ps["dh_sub_align_mode"]) == "auto") if "dh_sub_align_mode" in ps else False
+            sub_gd_ms = 0.0
             if sub_db > -60.0:
-                self._sub_tap.set_cutoff(float(ps["dh_sub_xover_hz"])); self._sub_tap.set_sum_mode(str(ps["dh_sub_sum_mode"])); self._sub_tap.set_polarity(str(ps["dh_sub_polarity"]))
+                fc_sub = float(ps["dh_sub_xover_hz"])
+                self._sub_tap.set_cutoff(fc_sub)
+                self._sub_tap.set_sum_mode(str(ps["dh_sub_sum_mode"]))
+                user_pol = -1 if str(ps["dh_sub_polarity"]).strip().lower() in ("invert", "inverted", "-1") else 1
+                eff_pol = -user_pol if sub_align_auto else user_pol
+                self._sub_tap.set_polarity(eff_pol)
+                if sub_align_auto:
+                    sub_gd_ms = lr4_group_delay_ms(fc_sub)
+                    self._ht_sub_delay.set_delay_ms(sub_gd_ms)
+                    self._ht_sub_delay.process_inplace(q[:, 6:8], frames)
+                else:
+                    self._ht_sub_delay.set_delay_ms(0.0)
+                    self._ht_sub_delay.process_inplace(q[:, 6:8], frames)
                 sub = self._sub_tap.process_ear_level(q, frames)
                 sub_f32 = (sub * np.float32(10.0 ** (sub_db / 20.0))).astype(np.float32)
-                self.sub_peak = float(np.max(np.abs(sub_f32))) if frames else 0.0
+                self.sub_peak = 0.0 if live_mute_heights else (float(np.max(np.abs(sub_f32))) if frames else 0.0)
                 q[:, 6] += sub_f32; q[:, 7] += sub_f32
+            else:
+                self.sub_peak = 0.0
+                self._ht_sub_delay.set_delay_ms(0.0)
+                self._ht_sub_delay.process_inplace(q[:, 6:8], frames)
             usb_trim = float(ps["dh_usb_trim_db"])
             if usb_trim != 0.0:
                 ug = np.float32(10.0 ** (usb_trim / 20.0)); q[:, 6] *= ug; q[:, 7] *= ug
-            live_mute_heights = (lat_mode == "live" and str(ps["dh612_live_heights"]) == "mute")
             hg = self._height_smooth.step(0.0 if live_mute_heights else 1.0, frames)
             if _scalar_float(hg):
                 if hg == 0.0: q[:, 6] = 0.0; q[:, 7] = 0.0
                 elif hg != 1.0: q[:, 6] *= np.float32(hg); q[:, 7] *= np.float32(hg)
             else:
                 q[:, 6] *= hg; q[:, 7] *= hg
-            self._ear_delay.set_delay_ms(float(ps["dh612_align_delay_ms"]) if aligned_mode else 0.0)
+            ear_d_ms = (float(ps["dh612_align_delay_ms"]) + sub_gd_ms) if aligned_mode else 0.0
+            self._ear_delay.set_delay_ms(ear_d_ms)
             self._ear_delay.process_inplace(q, frames)
+        else:
+            self.sub_peak = 0.0
             if aligned_mode:
                 fg = np.float32(10.0 ** (float(quad.front_db) / 20.0))
                 if _scalar_float(mg):
@@ -1528,9 +1586,63 @@ class AudioEngine:
         else:
             self.peak_l = self.peak_r = 0.0
 
+    def _run_upmix_pre_cal(self, quad, frames, want_lpc, want_plain):
+        """Run Upmixer612 (or direct Live PC L/R) to produce `(frames, 8)` BEFORE per-speaker calibration (F1)."""
+        ps = self.spatial_scene.params
+        upmix_preset = str(ps["upmix_preset"]) if "upmix_preset" in ps else "off"
+        upmix_on = (upmix_preset != "off") and (quad.n_channels >= 6)
+        if upmix_on and (want_lpc or want_plain):
+            if not self._upmix_was_on:
+                self._upmixer.reset()
+                self._upmix_was_on = True
+            self._upmixer.update_from_params(ps)
+            if self._upmix_in_buf.shape[0] < frames:
+                self._upmix_in_buf = np.zeros((frames, 2), dtype=np.float32)
+                self._upmix_out_8ch = np.zeros((frames, 8), dtype=np.float32)
+            uin = self._upmix_in_buf[:frames]
+            if want_lpc:
+                np.copyto(uin, self._live_pc_buf[:frames, :2])
+            else:
+                uin.fill(0.0)
+            if want_plain:
+                uin[:, 0] += self._plain_mix_l[:frames]
+                uin[:, 1] += self._plain_mix_r[:frames]
+            ai_mode = str(ps["ai_mode"]) if "ai_mode" in ps else "off"
+            # Phase B1: 0 ms Multi-Model AI Scene Conductor
+            if ai_mode != "off":
+                self._ai_conductor.push_48k_stereo(uin, frames)
+                self._ai_conductor.apply_to_upmixer(self._upmixer, ps)
+            uout = self._upmix_out_8ch[:frames]
+            # Phase B2/B3: Isolated-Process Live Causal Stems -> 6.1.2 StemDomeRouter + Dynamic PDC
+            if ai_mode in ("hybrid_2stem", "hybrid_4stem") and self._ai_bridge.is_running:
+                if self._ai_stems_buf.shape[0] < frames:
+                    self._ai_stems_buf = np.zeros((frames, 8), dtype=np.float32)
+                derev = float(ps["ai_dialogue_dereverb"]) if "ai_dialogue_dereverb" in ps else 0.0
+                self._ai_bridge.process_block(uin, self._ai_stems_buf, frames, dereverb=derev)
+                self._ai_router.route_into(
+                    self._ai_stems_buf, self._upmixer, ps, uout, frames,
+                    is_4stem=(ai_mode == "hybrid_4stem"),
+                )
+                return uout, self._upmixer.algorithmic_latency_samples + self._ai_bridge.total_latency_samples
+            self._upmixer.process_block(uin, uout, frames)
+            return uout, self._upmixer.algorithmic_latency_samples
+        if self._upmix_was_on:
+            self._upmixer.reset()
+            self._upmix_was_on = False
+        if want_lpc:
+            if self._upmix_out_8ch.shape[0] < frames:
+                self._upmix_out_8ch = np.zeros((frames, 8), dtype=np.float32)
+            uout = self._upmix_out_8ch[:frames]
+            uout.fill(0.0)
+            np.copyto(uout[:, 0], self._live_pc_buf[:frames, 0])
+            np.copyto(uout[:, 1], self._live_pc_buf[:frames, 1])
+            return uout, 0
+        return None, 0
+
     def _mix_tracks_quad(self, quad, tracks, armed_recording, any_solo, pos, frames, pg, stopped):
-        """Quad twin of `_mix_tracks_direct` with Phase A 6.1.2 plain-track upmix routing."""
+        """Quad twin of `_mix_tracks_direct` with F1 (pre-calibration upmix) + F2 (512-sample PDC + outline)."""
         self._has_plain_upmix = False
+        want_lpc = bool(self._live_pc_has_audio and self.live_pc_monitor_enabled)
         if stopped:
             for t in tracks:
                 if t in armed_recording:
@@ -1539,7 +1651,16 @@ class AudioEngine:
                 if t.tail_samples_left > 0:
                     t.tail_samples_left = 0
                     t.effects.reset_state()
-            quad.silence(frames)
+                    if hasattr(t, "effects_r"): t.effects_r.reset_state()
+            if want_lpc:
+                quad.resume()
+                quad.begin_block(frames, ())
+                pre_add, _ = self._run_upmix_pre_cal(quad, frames, True, False)
+                quad.render(frames, pre_cal_add=pre_add, pdc_3d_samples=0)
+            else:
+                if self._upmix_was_on:
+                    self._upmixer.reset(); self._upmix_was_on = False
+                quad.silence(frames)
             return
         quad.resume()
         scene = self.spatial_scene
@@ -1658,7 +1779,11 @@ class AudioEngine:
                     np.multiply(s_l, lg, out=quad.row(sl))
                     np.multiply(s_r, rg, out=quad.row(sr_))
 
-        quad.render(frames)
+        # Note: Keep Upmixer612 draining its 512-sample STFT FIFO whenever plain upmix is active on the timeline
+        # so an impulse or clip tail flushes cleanly instead of getting stuck when a trailing block is silent!
+        want_plain_drain = bool(self._has_plain_upmix or (use_plain_upmix and self._upmix_was_on))
+        pre_add, pdc_s = self._run_upmix_pre_cal(quad, frames, want_lpc, want_plain_drain)
+        quad.render(frames, pre_cal_add=pre_add, pdc_3d_samples=pdc_s if (pre_add is not None and pdc_s > 0) else 0)
 
     def invalidate_lookahead(self):
         """Force the background lookahead prefetcher to re-render from the current state."""
@@ -1839,24 +1964,49 @@ class AudioEngine:
                 if _scalar_float(lg) and lg == 0.0 and _scalar_float(rg) and rg == 0.0:
                     t.peak = 0.0
                     continue
-                samples = t.get_samples(pos, frames)
-                fx_bypassed = t.effects.is_bypassed()
-                if np.any(samples):
-                    if not fx_bypassed:
-                        t.tail_samples_left = _tail_samples(t.effects, self.sample_rate)
-                        samples = t.effects.process(samples)
-                elif t.tail_samples_left > 0 and not fx_bypassed:
-                    t.tail_samples_left -= frames
-                    samples = t.effects.process(samples)
-                    if t.tail_samples_left <= 0:
-                        samples = samples * _fade_out(frames)
-                        t.effects.reset_state()
+                if getattr(t, "has_stereo", False):
+                    s_l, s_r = t.get_stereo_samples(pos, frames)
+                    fx_bypassed = t.effects.is_bypassed()
+                    if np.any(s_l) or np.any(s_r):
+                        if not fx_bypassed:
+                            t.tail_samples_left = _tail_samples(t.effects, self.sample_rate)
+                            t.sync_stereo_fx()
+                            s_l = t.effects.process(s_l)
+                            s_r = t.effects_r.process(s_r)
+                    elif t.tail_samples_left > 0 and not fx_bypassed:
+                        t.tail_samples_left -= frames
+                        t.sync_stereo_fx()
+                        s_l = t.effects.process(s_l)
+                        s_r = t.effects_r.process(s_r)
+                        if t.tail_samples_left <= 0:
+                            fo = _fade_out(frames)
+                            s_l = s_l * fo; s_r = s_r * fo
+                            t.effects.reset_state(); t.effects_r.reset_state()
+                    else:
+                        t.peak = 0.0
+                        continue
+                    t.peak = max(_abs_peak(s_l), _abs_peak(s_r)) * t.gain
+                    mix_l += s_l * lg
+                    mix_r += s_r * rg
                 else:
-                    t.peak = 0.0
-                    continue
-                t.peak = _abs_peak(samples) * t.gain
-                mix_l += samples * lg
-                mix_r += samples * rg
+                    samples = t.get_samples(pos, frames)
+                    fx_bypassed = t.effects.is_bypassed()
+                    if np.any(samples):
+                        if not fx_bypassed:
+                            t.tail_samples_left = _tail_samples(t.effects, self.sample_rate)
+                            samples = t.effects.process(samples)
+                    elif t.tail_samples_left > 0 and not fx_bypassed:
+                        t.tail_samples_left -= frames
+                        samples = t.effects.process(samples)
+                        if t.tail_samples_left <= 0:
+                            samples = samples * _fade_out(frames)
+                            t.effects.reset_state()
+                    else:
+                        t.peak = 0.0
+                        continue
+                    t.peak = _abs_peak(samples) * t.gain
+                    mix_l += samples * lg
+                    mix_r += samples * rg
 
         if k3d > 0:
             has_v3_params = hasattr(scene, "params")

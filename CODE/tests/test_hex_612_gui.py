@@ -83,7 +83,9 @@ class Hex612FullGuiTests(unittest.TestCase):
 
             self.app.update_telemetry(); self.app.cancel_timers()
             self.assertIn("6.1.2 8ch", self.app.status_lbl.cget("text"))
-            eng.playhead = 48000; self.assertEqual(eng.heard_playhead, 48000 - 960)
+            eng.playhead = 48000; self.assertEqual(eng.heard_playhead, 48000 - eng.active_ear_delay_samples())
+            eng.spatial_scene.params['dh_sub_align_mode'] = 'off'; self.assertEqual(eng.heard_playhead, 48000 - 960)
+            eng.spatial_scene.params['dh_sub_align_mode'] = 'auto'
 
             atab.run_single_speaker_test("SUB", "usb_sub", 0, 60.0)
             self.assertEqual(eng._speaker_test.code, "SUB"); eng.set_speaker_test(None)

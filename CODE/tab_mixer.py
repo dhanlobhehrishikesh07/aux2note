@@ -672,6 +672,121 @@ class Upmix612Strip(tk.Frame):
             )
 
 
+class HybridAIStrip(tk.Frame):
+    """Phase B4: Compact Layer 2 Multi-Model Hybrid AI strip (mirrored with Layout tab)."""
+
+    AI_MODES = (
+        ("off", "Off (Layer 1 Math)"),
+        ("conductor_0ms", "AI Conductor (0 ms)"),
+        ("hybrid_2stem", "Hybrid 2-Stem (Voc/Mus)"),
+        ("hybrid_4stem", "Hybrid 4-Stem (V/D/B/O)"),
+    )
+    AI_SLIDERS = (
+        ("ai_conductor_strength", "Conductor"),
+        ("ai_semantic_height", "Sky Lift"),
+        ("ai_blend", "AI Blend"),
+        ("ai_vocal_gain_db", "Vocal dB"),
+        ("ai_vocal_elev_deg", "Vocal Elev°"),
+        ("ai_bass_sub_boost_db", "Bass Sub dB"),
+    )
+
+    def __init__(self, parent, tab):
+        p = theme.PALETTE
+        super().__init__(parent, bg=p["surface1"], highlightbackground=p["border"], highlightthickness=1)
+        self.tab = tab; self._syncing = False; self.vars = {}
+        n_cols = len(self.AI_SLIDERS)
+
+        head = tk.Frame(self, bg=p["surface1"])
+        head.grid(row=0, column=0, columnspan=n_cols, sticky="ew", padx=8, pady=(2, 0))
+        tk.Label(head, text="LAYER 2: HYBRID AI (CONDUCTOR + LIVE STEMS)", bg=p["surface1"], fg="#B266FF", font=theme.font("UI_BOLD")).pack(side="left")
+
+        self.mode_var = tk.StringVar(value=self.AI_MODES[0][1])
+        self.mode_combo = ttk.Combobox(head, textvariable=self.mode_var, state="readonly", width=22, values=[lbl for _, lbl in self.AI_MODES])
+        self.mode_combo.pack(side="left", padx=(8, 6))
+        self.mode_combo.bind("<<ComboboxSelected>>", self._on_mode_selected)
+
+        self.info_lbl = tk.Label(head, text="", bg=p["surface1"], fg=p["muted"], font=theme.font("MONO"), anchor="w")
+        self.info_lbl.pack(side="left", padx=(6, 0))
+        tk.Button(head, text="Reset AI", command=self.reset_all, bg=p["surface2"], fg=p["text"], relief="flat", font=theme.font("SMALL"), padx=6, pady=0).pack(side="right")
+
+        for i, (key, label) in enumerate(self.AI_SLIDERS):
+            spec = sp_reg.PARAM_BY_KEY[key]
+            cell = tk.Frame(self, bg=p["surface1"])
+            cell.grid(row=1, column=i, sticky="ew", padx=(6, 4), pady=(0, 2))
+            self.columnconfigure(i, weight=1)
+            tk.Label(cell, text=label, bg=p["surface1"], fg=p["muted"], font=theme.font("SMALL")).pack(side="left")
+            var = tk.DoubleVar(value=float(spec.default)); self.vars[key] = var
+            res = 1.0 if "deg" in key else (0.5 if "db" in key else 0.05)
+            tk.Scale(
+                cell, from_=spec.min, to=spec.max, resolution=res, orient="horizontal",
+                variable=var, showvalue=True, length=theme.scaled(74),
+                bg=p["surface1"], troughcolor=p["surface2"], fg="#B266FF",
+                highlightthickness=0, bd=0, sliderlength=theme.scaled(12),
+                command=lambda _v, k=key: self._on_slider(k),
+            ).pack(side="left", fill="x", expand=True, padx=2)
+        self.sync()
+
+    def _params(self): return self.tab.engine.spatial_scene.params
+
+    def _on_mode_selected(self, _e=None):
+        if self._syncing: return
+        lbl = self.mode_var.get()
+        key = next((k for k, v in self.AI_MODES if v == lbl), "off")
+        self._params().set("ai_mode", key, strict=False)
+        # Auto-start isolated AI worker when user selects 2-stem or 4-stem
+        e = self.tab.engine
+        if key in ("hybrid_2stem", "hybrid_4stem") and hasattr(e, "start_ai_worker"):
+            ws = e.ai_worker_stats() if hasattr(e, "ai_worker_stats") else {}
+            want_s = 4 if key == "hybrid_4stem" else 2
+            if not ws.get("running") or ws.get("stems") != want_s:
+                e.start_ai_worker(model_id="builtin_causal_4stem" if want_s == 4 else "builtin_causal_2stem", stems_hint=want_s)
+        self.update_status(); self.tab.mirror_ai_to_layout()
+
+    def _on_slider(self, key):
+        if self._syncing: return
+        self._params().set(key, float(self.vars[key].get()), strict=False)
+        self.update_status(); self.tab.mirror_ai_to_layout()
+
+    def reset_all(self):
+        ps = self._params()
+        ps.set("ai_mode", "off", strict=False)
+        for k, _ in self.AI_SLIDERS:
+            ps.set(k, sp_reg.PARAM_BY_KEY[k].default, strict=False)
+        self.sync(); self.tab.mirror_ai_to_layout()
+
+    def sync(self):
+        self._syncing = True
+        try:
+            ps = self._params()
+            mk = str(ps["ai_mode"]) if "ai_mode" in ps else "off"
+            lbl = dict(self.AI_MODES).get(mk, self.AI_MODES[0][1])
+            self.mode_var.set(lbl)
+            for k, v in self.vars.items():
+                if k in ps: v.set(float(ps[k]))
+            self.update_status()
+        finally:
+            self._syncing = False
+
+    def update_status(self):
+        e = self.tab.engine; ps = self._params()
+        mk = str(ps["ai_mode"]) if "ai_mode" in ps else "off"
+        if mk == "off":
+            self.info_lbl.configure(text="Layer 1 C99 math only (0 ms)", fg=theme.PALETTE["muted"])
+            return
+        cs = e.ai_conductor_stats() if hasattr(e, "ai_conductor_stats") else {}
+        ws = e.ai_worker_stats() if hasattr(e, "ai_worker_stats") else {}
+        if mk == "conductor_0ms":
+            self.info_lbl.configure(
+                text=f"0ms COND | Speech={cs.get('speech_prob',0)*100:.0f}% Sky={cs.get('sky_prob',0)*100:.0f}% Sub={cs.get('sub_impact_prob',0)*100:.0f}%",
+                fg="#B266FF",
+            )
+        else:
+            self.info_lbl.configure(
+                text=f"AI[{ws.get('state','IDLE')}] {ws.get('infer_ms',0):.1f}ms | Voc={ws.get('vocal_peak',0):.2f} Mus={ws.get('music_peak',0):.2f} | Speech={cs.get('speech_prob',0)*100:.0f}%",
+                fg="#B266FF",
+            )
+
+
 class Tab(BaseTab):
     title = "Mixer"
 
@@ -696,6 +811,7 @@ class Tab(BaseTab):
         self.hex_levels_strip = HexLevelsStrip(self, self)
         self.hex612_levels_strip = Hex612LevelsStrip(self, self)
         self.upmix_strip = Upmix612Strip(self, self)
+        self.ai_strip = HybridAIStrip(self, self)
         self._update_active_levels_strip()
         self._rebuild_tracks()
         theme.add_scale_listener(self._on_scale)
@@ -716,10 +832,12 @@ class Tab(BaseTab):
             self.hex_levels_strip.destroy()
             self.hex612_levels_strip.destroy()
             self.upmix_strip.destroy()
+            self.ai_strip.destroy()
             self.levels_strip = QuadLevelsStrip(self, self)
             self.hex_levels_strip = HexLevelsStrip(self, self)
             self.hex612_levels_strip = Hex612LevelsStrip(self, self)
             self.upmix_strip = Upmix612Strip(self, self)
+            self.ai_strip = HybridAIStrip(self, self)
             self._update_active_levels_strip()
             self._rebuild_tracks()
             self.sync_states()
@@ -769,13 +887,15 @@ class Tab(BaseTab):
         if self._is_hex612_ui():
             self.levels_strip.grid_remove(); self.hex_levels_strip.grid_remove()
             self.hex612_levels_strip.grid(row=1, column=0, columnspan=2, sticky="ew", padx=8, pady=(0, 4))
-            self.upmix_strip.grid(row=2, column=0, columnspan=2, sticky="ew", padx=8, pady=(0, 8))
+            self.upmix_strip.grid(row=2, column=0, columnspan=2, sticky="ew", padx=8, pady=(0, 4))
+            self.ai_strip.grid(row=3, column=0, columnspan=2, sticky="ew", padx=8, pady=(0, 8))
         elif self._is_hex_ui():
             self.levels_strip.grid_remove(); self.hex612_levels_strip.grid_remove()
             self.hex_levels_strip.grid(row=1, column=0, columnspan=2, sticky="ew", padx=8, pady=(0, 4))
-            self.upmix_strip.grid(row=2, column=0, columnspan=2, sticky="ew", padx=8, pady=(0, 8))
+            self.upmix_strip.grid(row=2, column=0, columnspan=2, sticky="ew", padx=8, pady=(0, 4))
+            self.ai_strip.grid(row=3, column=0, columnspan=2, sticky="ew", padx=8, pady=(0, 8))
         else:
-            self.hex_levels_strip.grid_remove(); self.hex612_levels_strip.grid_remove(); self.upmix_strip.grid_remove()
+            self.hex_levels_strip.grid_remove(); self.hex612_levels_strip.grid_remove(); self.upmix_strip.grid_remove(); self.ai_strip.grid_remove()
             self.levels_strip.grid(row=1, column=0, columnspan=2, sticky="ew", padx=8, pady=(0, 8))
 
     # ---- Quad / Hex levels: mirrored with the Layout tab ------------------------------ #
@@ -785,6 +905,7 @@ class Tab(BaseTab):
         self.hex_levels_strip.sync()
         self.hex612_levels_strip.sync()
         self.upmix_strip.sync()
+        self.ai_strip.sync()
         self._update_active_levels_strip()
 
     def mirror_levels_to_layout(self):
@@ -799,6 +920,15 @@ class Tab(BaseTab):
     def mirror_upmix_to_layout(self):
         layout = getattr(self.app, "tab_widgets", {}).get("layout")
         sync = getattr(layout, "sync_upmix", None)
+        if sync is not None:
+            sync()
+
+    def sync_ai(self):
+        self.ai_strip.sync()
+
+    def mirror_ai_to_layout(self):
+        layout = getattr(self.app, "tab_widgets", {}).get("layout")
+        sync = getattr(layout, "sync_ai", None)
         if sync is not None:
             sync()
 
@@ -826,4 +956,5 @@ class Tab(BaseTab):
         self.hex612_levels_strip.update_status()
         self.hex612_levels_strip.update_meters(live)
         self.upmix_strip.update_status()
+        self.ai_strip.update_status()
         self._update_active_levels_strip()

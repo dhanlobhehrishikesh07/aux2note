@@ -865,6 +865,12 @@ PARAM_REGISTRY = (
         description="Overall gain trim applied to the USB dongle stereo output (TL/TR + Sub) to match Altec amplifier gain to Realtek.",
         math_note="usb_out *= 10^(dh_usb_trim_db / 20) prior to the linked 8-channel limiter.",
     ),
+    ParamSpec(
+        key="dh_sub_align_mode", group="Desk Hex", label="Sub Group-Delay & Phase Align", unit="",
+        kind="enum", default="auto", choices=("auto", "off"),
+        description="auto aligns the ~5.7 ms LR4 subwoofer group delay and -180 deg crossover phase against the 6 unfiltered Chandan ear speakers and overhead Altec heights; off disables sub delay/phase compensation.",
+        math_note="gd_ms = 455 / dh_sub_xover_hz (~5.69 ms @ 80 Hz); delays TL/TR and aligned ear channels by gd_ms and inverts sub polarity so sub + ears sum in phase at fc.",
+    ),
     # ---- 6.1.2 Upmix (Phase A2: Pure-Math Real-Time STFT Dome Upmixer) ---- #
     ParamSpec(
         key="upmix_preset", group="6.1.2 Upmix", label="6.1.2 Upmix Mode", unit="",
@@ -913,8 +919,27 @@ PARAM_REGISTRY = (
         key="upmix_haas_ms", group="6.1.2 Upmix", label="Haas Precedence Delay", unit="ms",
         kind="float", default=10.0, min=0.0, max=25.0,
         description="Psychoacoustic Haas precedence micro-delay applied to side, rear, and height feeds (0 ms on FL/FR) so front localization stays crisp and spacious.",
-        math_note="Per-channel delay = upmix_haas_ms * w_ch with w = (0, 0, 0.45, 0.48, 0.95, 1.00, 0.70, 0.76) for FL..TR.",
+        math_note="Per-channel delay = upmix_haas_ms * w_ch with w = (0, 0, 0.42, 0.47, 0.92, 1.00, 0.68, 0.77) for FL..TR.",
     ),
+    ParamSpec(
+        key="upmix_room_er", group="6.1.2 Upmix", label="Hall / Ceiling Early Refl", unit="",
+        kind="float", default=0.28, min=0.0, max=1.0,
+        description="6-tap directional Cinema/Hall early-reflection canopy (14-37 ms band-limited 280 Hz..4.5 kHz wall & ceiling reflections) adding spaciousness even on bone-dry studio mixes.",
+        math_note="6 mutually prime taps (14..37 ms) band-limited 280 Hz..4.5 kHz routed to SL, SR, RL, RR, TL, TR.",
+    ),
+    # ---- 6.1.2 Hybrid AI (Phase B: Multi-Model AI Conductor + Live Causal Stems) ---- #
+    ParamSpec(key="ai_mode", group="6.1.2 Hybrid AI", label="Layer 2 AI Mode", unit="", kind="enum", default="off", choices=("off", "conductor_0ms", "hybrid_2stem", "hybrid_4stem"), description="Layer 2 Hybrid AI mode: off, conductor_0ms (0 ms Silero VAD + Semantic Scene), hybrid_2stem (Vocal/Music), hybrid_4stem (Vocals/Drums/Bass/Other).", math_note="conductor_0ms adds 0 samples latency; hybrid_2stem/4stem run in BELOW_NORMAL child process via SharedMemory SPSC rings."),
+    ParamSpec(key="ai_conductor_strength", group="6.1.2 Hybrid AI", label="AI Conductor Strength", unit="", kind="float", default=0.70, min=0.0, max=1.0, description="Overall strength of 0 ms adaptive scene conducting.", math_note="Scales asymmetric attack/release modulation deltas on Upmixer612."),
+    ParamSpec(key="ai_semantic_height", group="6.1.2 Hybrid AI", label="Semantic Sky Height Boost", unit="", kind="float", default=0.65, min=0.0, max=1.0, description="How strongly sky/overhead acoustic scenes lift energy into Altec TL/TR heights.", math_note="height_delta += ai_semantic_height * sky_prob * 0.28."),
+    ParamSpec(key="ai_semantic_sub", group="6.1.2 Hybrid AI", label="Semantic Sub Impact", unit="", kind="float", default=0.50, min=0.0, max=1.0, description="Dynamic .1 subwoofer impact boost during explosions and deep bass drops.", math_note="Adds up to +3.0 dB dynamic sub boost."),
+    ParamSpec(key="ai_blend", group="6.1.2 Hybrid AI", label="AI Stem Separation Blend", unit="", kind="float", default=1.0, min=0.0, max=1.0, description="Wet/dry blend between Layer 2 separated stems (1.0) and Layer 1 math upmix (0.0).", math_note="Crossfade applied after PDC alignment."),
+    ParamSpec(key="ai_vocal_gain_db", group="6.1.2 Hybrid AI", label="AI Vocal / Dialogue Level", unit="dB", kind="float", default=0.0, min=-24.0, max=6.0, description="Independent gain trim for separated Vocal/Dialogue stem.", math_note="vocal_stem *= 10^(ai_vocal_gain_db / 20)."),
+    ParamSpec(key="ai_vocal_elev_deg", group="6.1.2 Hybrid AI", label="AI Vocal Elevation", unit="deg", kind="float", default=8.0, min=-10.0, max=45.0, description="Vertical elevation angle of separated Vocal/Dialogue 3D object.", math_note="Routed as discrete 3D object through LiveSpeakerRenderer."),
+    ParamSpec(key="ai_vocal_az_deg", group="6.1.2 Hybrid AI", label="AI Vocal Azimuth", unit="deg", kind="float", default=0.0, min=-180.0, max=180.0, description="Horizontal azimuth of separated Vocal/Dialogue 3D object (0 deg = screen center).", math_note="Interactive with 3D Stage AI VOCAL marker."),
+    ParamSpec(key="ai_dialogue_dereverb", group="6.1.2 Hybrid AI", label="Dialogue Dereverb (Model 4)", unit="", kind="float", default=0.0, min=0.0, max=1.0, description="Optional Model 4 vocal dereverb/denoiser on isolated mono vocal stem.", math_note="Auto-shed first when worker RTF > 0.80."),
+    ParamSpec(key="ai_music_wrap_boost", group="6.1.2 Hybrid AI", label="Music-Only Dome Boost", unit="", kind="float", default=0.20, min=0.0, max=0.50, description="Extra hexagonal surround wrap & height lift applied to vocal-free Music stem.", math_note="Safe because vocals are separated out."),
+    ParamSpec(key="ai_bass_sub_boost_db", group="6.1.2 Hybrid AI", label="AI Bass -> .1 Sub Boost", unit="dB", kind="float", default=2.0, min=-6.0, max=6.0, description="Extra .1 subwoofer drive for isolated Bass stem in 4-stem mode.", math_note="Feeds LR4SubTap coherently."),
+    ParamSpec(key="ai_drum_punch", group="6.1.2 Hybrid AI", label="AI Drum Front/Side Punch", unit="", kind="float", default=0.65, min=0.0, max=1.0, description="Keeps isolated Drums tight and punchy across FL/FR/SL/SR in 4-stem mode.", math_note="Controls direct-to-dome ratio for Drum stem."),
     # ---- Speaker Test (Desk Quad Phase B, plan section 8) ---- #
     ParamSpec(
         key="spk_test_level_dbfs", group="Speaker Test", label="Test Level (RMS)", unit="dBFS",

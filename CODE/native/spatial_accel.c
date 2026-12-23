@@ -438,3 +438,227 @@ SPATIAL_API void limiter_release_envelope_c(
         g_out[i] = cur;
     }
 }
+
+
+/* =========================================================================
+ * Phase B0 (v087): Native C99 Kernels for Upmixer612 (6.1.2 Dome Engine)
+ * ========================================================================= */
+static inline float flush_denorm_f(float v) { return (fabsf(v) < 1e-24f) ? 0.0f : v; }
+static inline double flush_denorm_d(double v) { return (fabs(v) < 1e-24) ? 0.0 : v; }
+
+SPATIAL_API void schroeder_ap_bank6_f32(
+    float *block_8ch, int n, float *ring, int cap,
+    const int32_t *delays, const float *g_signed, int32_t *w_ptr
+) {
+    if (n <= 0 || cap <= 0) return;
+    int32_t w = *w_ptr;
+    for (int i = 0; i < n; ++i) {
+        int pos = w % cap; if (pos < 0) pos += cap;
+        float *row = block_8ch + i * 8 + 2;
+        float *r_dst = ring + pos * 6;
+        for (int j = 0; j < 6; ++j) {
+            float g = g_signed[j];
+            int rpos = (w - delays[j]) % cap; if (rpos < 0) rpos += cap;
+            float d = ring[rpos * 6 + j];
+            float x = row[j];
+            float y = flush_denorm_f(g * x + d);
+            float wb = flush_denorm_f(x - g * y);
+            row[j] = y; r_dst[j] = wb;
+        }
+        w += 1;
+    }
+    *w_ptr = w;
+}
+
+SPATIAL_API void hilbert_quad4_f32(float *block_8ch, int n, double *zi_a, double *zi_b) {
+    static const double CA[4] = {0.6923878*0.6923878, 0.9360654322959*0.9360654322959, 0.9882295226860*0.9882295226860, 0.9987488452737*0.9987488452737};
+    static const double CB[4] = {0.4021921162426*0.4021921162426, 0.8561710882420*0.8561710882420, 0.9722909545651*0.9722909545651, 0.9952884791278*0.9952884791278};
+    if (n <= 0) return;
+    for (int c = 0; c < 2; ++c) {
+        int ch = (c == 0) ? 4 : 6;
+        double s0[5], s1[5];
+        for (int k = 0; k < 5; ++k) { s0[k] = zi_a[(k * 2 + 0) * 2 + c]; s1[k] = zi_a[(k * 2 + 1) * 2 + c]; }
+        for (int i = 0; i < n; ++i) {
+            double x = (double)block_8ch[i * 8 + ch];
+            for (int k = 0; k < 4; ++k) {
+                double c2 = CA[k]; double y = -c2 * x + s0[k];
+                s0[k] = s1[k]; s1[k] = x + c2 * y; x = y;
+            }
+            double y_del = s0[4]; s0[4] = x;
+            block_8ch[i * 8 + ch] = (float)y_del;
+        }
+        for (int k = 0; k < 5; ++k) { zi_a[(k * 2 + 0) * 2 + c] = flush_denorm_d(s0[k]); zi_a[(k * 2 + 1) * 2 + c] = flush_denorm_d(s1[k]); }
+    }
+    for (int c = 0; c < 2; ++c) {
+        int ch = (c == 0) ? 5 : 7;
+        double s0[4], s1[4];
+        for (int k = 0; k < 4; ++k) { s0[k] = zi_b[(k * 2 + 0) * 2 + c]; s1[k] = zi_b[(k * 2 + 1) * 2 + c]; }
+        for (int i = 0; i < n; ++i) {
+            double x = (double)block_8ch[i * 8 + ch];
+            for (int k = 0; k < 4; ++k) {
+                double c2 = CB[k]; double y = -c2 * x + s0[k];
+                s0[k] = s1[k]; s1[k] = x + c2 * y; x = y;
+            }
+            block_8ch[i * 8 + ch] = (float)x;
+        }
+        for (int k = 0; k < 4; ++k) { zi_b[(k * 2 + 0) * 2 + c] = flush_denorm_d(s0[k]); zi_b[(k * 2 + 1) * 2 + c] = flush_denorm_d(s1[k]); }
+    }
+}
+
+SPATIAL_API void haas_delay8_f32(float *block_8ch, int n, float *ring_8ch, int cap, const int32_t *delays_8, int32_t *w_ptr) {
+    if (n <= 0 || cap <= 0) return;
+    int32_t w = *w_ptr;
+    for (int i = 0; i < n; ++i) {
+        int pos = w % cap; if (pos < 0) pos += cap;
+        float *row = block_8ch + i * 8; float *dst = ring_8ch + pos * 8;
+        for (int ch = 0; ch < 8; ++ch) dst[ch] = row[ch];
+        for (int ch = 2; ch < 8; ++ch) {
+            int d = delays_8[ch];
+            if (d > 0) {
+                int rpos = (w - d) % cap; if (rpos < 0) rpos += cap;
+                row[ch] = ring_8ch[rpos * 8 + ch];
+            }
+        }
+        w += 1;
+    }
+    *w_ptr = w;
+}
+
+SPATIAL_API void upmix_pae_synth_f32(
+    const float *L_re, const float *L_im, const float *R_re, const float *R_im,
+    int n_bins, float *state_f32, const float *weights_f32, const float *params_f32,
+    float *Y_re, float *Y_im, float *metrics_io
+) {
+    if (n_bins < 4) return;
+    float *p_ll_s = state_f32 + 0*n_bins, *p_rr_s = state_f32 + 1*n_bins;
+    float *p_lrr_s = state_f32 + 2*n_bins, *p_lri_s = state_f32 + 3*n_bins;
+    float *e_fast = state_f32 + 4*n_bins, *e_slow = state_f32 + 5*n_bins;
+    float *p_out_em = state_f32 + 6*n_bins, *norm_em = state_f32 + 7*n_bins;
+    const float *w_bass = weights_f32 + 0*n_bins, *w_vocal = weights_f32 + 1*n_bins;
+    const float *w_ht = weights_f32 + 2*n_bins, *w_air = weights_f32 + 3*n_bins, *w_mhi = weights_f32 + 4*n_bins;
+    const float *erb_l = weights_f32 + 5*n_bins, *erb_r = weights_f32 + 6*n_bins;
+    const float *erb_rl = weights_f32 + 7*n_bins, *erb_rr = weights_f32 + 8*n_bins;
+    const float v_lock = params_f32[0], wrap = params_f32[1], h_lift = params_f32[2];
+    const float amb_g = params_f32[3], m_wid = params_f32[4];
+    const int is_mono_preset = (params_f32[5] > 0.5f) ? 1 : 0;
+    const float a_t = params_f32[6], om_a = 1.0f - a_t, eps = 1e-12f;
+
+    for (int k = 0; k < n_bins; ++k) {
+        float lr = L_re[k], li = L_im[k], rr = R_re[k], ri = R_im[k];
+        p_ll_s[k] = om_a*p_ll_s[k] + a_t*(lr*lr + li*li);
+        p_rr_s[k] = om_a*p_rr_s[k] + a_t*(rr*rr + ri*ri);
+        p_lrr_s[k] = om_a*p_lrr_s[k] + a_t*(lr*rr + li*ri);
+        p_lri_s[k] = om_a*p_lri_s[k] + a_t*(li*rr - lr*ri);
+    }
+    float diff_p = 0.0f, sum_p = 1e-12f, coh_sum = 0.0f; int coh_cnt = 0;
+    float pll_b[513], prr_b[513], plrr_b[513], plri_b[513], gamma_b[513];
+    int nb_cap = (n_bins <= 513) ? n_bins : 513;
+    for (int k = 0; k < nb_cap; ++k) {
+        int km = (k > 0) ? (k - 1) : 0, kp = (k + 1 < nb_cap) ? (k + 1) : (nb_cap - 1);
+        float pll = 0.25f*p_ll_s[km] + 0.50f*p_ll_s[k] + 0.25f*p_ll_s[kp];
+        float prr = 0.25f*p_rr_s[km] + 0.50f*p_rr_s[k] + 0.25f*p_rr_s[kp];
+        float plrr = 0.25f*p_lrr_s[km] + 0.50f*p_lrr_s[k] + 0.25f*p_lrr_s[kp];
+        float plri = 0.25f*p_lri_s[km] + 0.50f*p_lri_s[k] + 0.25f*p_lri_s[kp];
+        pll_b[k] = pll; prr_b[k] = prr; plrr_b[k] = plrr; plri_b[k] = plri;
+        float den = sqrtf((pll*prr > 0.0f) ? (pll*prr) : 0.0f) + eps;
+        float g = sqrtf(plrr*plrr + plri*plri) / den; if (g > 1.0f) g = 1.0f;
+        gamma_b[k] = g;
+        if (k >= 2) { float dp = pll + prr - 2.0f*plrr, sp = pll + prr + 2.0f*plrr; if (dp > 0.0f) diff_p += dp; if (sp > 0.0f) sum_p += sp; }
+        if (k >= 4 && k < 120) { coh_sum += g; coh_cnt += 1; }
+    }
+    float ratio_m = diff_p / sum_p;
+    float mono_inst = (ratio_m < 0.015f) ? 1.0f : (1.0f - ratio_m / 0.14f);
+    if (mono_inst < 0.0f) mono_inst = 0.0f;
+    if (is_mono_preset && mono_inst < 0.90f) mono_inst = 0.90f;
+    float m_blend = 0.985f*metrics_io[0] + 0.015f*mono_inst, s_blend = 1.0f - m_blend;
+    float mean_coh = 0.96f*metrics_io[1] + 0.04f*(coh_cnt > 0 ? (coh_sum / (float)coh_cnt) : 1.0f);
+
+    float trans_sum = 0.0f, e_tot = 1e-12f, e_sur = 0.0f, e_ht = 0.0f;
+    float dome_comp = 1.0f + 0.04f*((wrap > h_lift) ? wrap : h_lift);
+    float front_amb_k = 0.28f*(1.0f - 0.70f*amb_g), side_amb_k = 0.50f*wrap + 0.75f*amb_g;
+    float sdiff_k = 0.65f + 0.35f*amb_g, rear_pan_k = wrap*wrap*0.52f;
+    float rear_amb_k = wrap*amb_g*1.10f, ht_amb_k = 0.58f + 0.85f*amb_g;
+
+    for (int k = 0; k < nb_cap; ++k) {
+        float pll = pll_b[k], prr = prr_b[k], plrr = plrr_b[k];
+        float den = sqrtf((pll*prr > 0.0f) ? (pll*prr) : 0.0f) + eps;
+        float gamma = gamma_b[k], phi_pos = plrr / den;
+        if (phi_pos < 0.0f) phi_pos = 0.0f; else if (phi_pos > 1.0f) phi_pos = 1.0f;
+        float psi = (prr - pll) / (pll + prr + eps), abs_psi = fabsf(psi);
+        float mag = sqrtf(0.5f*(pll + prr) + eps);
+        e_fast[k] = 0.75f*e_fast[k] + 0.25f*mag; e_slow[k] = 0.96f*e_slow[k] + 0.04f*mag;
+        float trans = ((e_fast[k] - e_slow[k]) / (e_fast[k] + 1e-7f)) * 1.6f;
+        if (trans < 0.0f) trans = 0.0f; else if (trans > 1.0f) trans = 1.0f;
+        float sust = 1.0f - trans; if (k >= 4 && k < 120) trans_sum += trans;
+
+        float gpow = powf(gamma, 1.25f), d_mask = (gpow > abs_psi) ? gpow : abs_psi;
+        if (d_mask > 1.0f) d_mask = 1.0f;
+        float a_mask = sqrtf((1.0f - d_mask*d_mask > 0.0f) ? (1.0f - d_mask*d_mask) : 0.0f);
+        float om_apsi = (1.0f - abs_psi > 0.0f) ? (1.0f - abs_psi) : 0.0f;
+        float c_mask = d_mask * phi_pos * powf(om_apsi, 1.6f) * (0.25f + 0.75f*v_lock*w_vocal[k]);
+        if (c_mask > 1.0f) c_mask = 1.0f;
+
+        float wb = w_bass[k], nb = 1.0f - wb;
+        float pan_l = (-psi*1.25f); if (pan_l < 0.0f) pan_l = 0.0f; else if (pan_l > 1.0f) pan_l = 1.0f; pan_l *= d_mask*nb;
+        float pan_r = (psi*1.25f); if (pan_r < 0.0f) pan_r = 0.0f; else if (pan_r > 1.0f) pan_r = 1.0f; pan_r *= d_mask*nb;
+        float pan_w = abs_psi*1.25f; if (pan_w > 1.0f) pan_w = 1.0f; pan_w *= d_mask*nb;
+
+        float lr = L_re[k], li = L_im[k], rr = R_re[k], ri = R_im[k];
+        float mr = 0.5f*(lr + rr), mi = 0.5f*(li + ri), sdr = 0.5f*(lr - rr), sdi = 0.5f*(li - ri);
+        float vck = c_mask*v_lock, vcr = vck*mr, vci = vck*mi;
+        float dlr = d_mask*lr - vcr, dli = d_mask*li - vci, drr = d_mask*rr - vcr, dri = d_mask*ri - vci;
+        float sdur = (1.0f - abs_psi)*nb*sdr, sdui = (1.0f - abs_psi)*nb*sdi;
+        float alr = a_mask*lr + sdiff_k*sdur, ali = a_mask*li + sdiff_k*sdui;
+        float arr = a_mask*rr - sdiff_k*sdur, ari = a_mask*ri - sdiff_k*sdui;
+        float steer = wrap*0.84f*pan_w; if (steer > 0.88f) steer = 0.88f;
+        float keep_f = sqrtf((1.0f - steer*steer > 0.36f) ? (1.0f - steer*steer) : 0.36f);
+
+        float mf_keep = 0.78f + 0.25f*trans + 0.25f*v_lock*w_vocal[k] + wb*0.68f;
+        float ms_k = m_wid*w_mhi[k]*(0.38f + 0.62f*sust);
+        float mv_duck = 1.0f - 0.58f*v_lock*w_vocal[k]*(1.0f - 0.65f*w_air[k]);
+        float mht_k = h_lift*1.55f*m_wid*w_ht[k]*mv_duck*(0.38f + 0.62f*sust)*(0.75f + 0.65f*w_air[k]);
+
+        float y_r[8], y_i[8];
+        y_r[0] = s_blend*(vcr + keep_f*dlr + front_amb_k*a_mask*lr + wb*0.72f*lr) + m_blend*(mf_keep*mr);
+        y_i[0] = s_blend*(vci + keep_f*dli + front_amb_k*a_mask*li + wb*0.72f*li) + m_blend*(mf_keep*mi);
+        y_r[1] = s_blend*(vcr + keep_f*drr + front_amb_k*a_mask*rr + wb*0.72f*rr) + m_blend*(mf_keep*mr);
+        y_i[1] = s_blend*(vci + keep_f*dri + front_amb_k*a_mask*ri + wb*0.72f*ri) + m_blend*(mf_keep*mi);
+        float sl_mk = (0.55f + 0.58f*wrap)*ms_k;
+        y_r[2] = s_blend*(wrap*1.10f*(pan_l*lr + 0.40f*steer*dlr) + side_amb_k*alr + wb*wrap*0.35f*lr) + m_blend*((sl_mk*erb_l[k] + wb*wrap*0.28f)*mr);
+        y_i[2] = s_blend*(wrap*1.10f*(pan_l*li + 0.40f*steer*dli) + side_amb_k*ali + wb*wrap*0.35f*li) + m_blend*((sl_mk*erb_l[k] + wb*wrap*0.28f)*mi);
+        y_r[3] = s_blend*(wrap*1.10f*(pan_r*rr + 0.40f*steer*drr) + side_amb_k*arr + wb*wrap*0.35f*rr) + m_blend*((sl_mk*erb_r[k] + wb*wrap*0.28f)*mr);
+        y_i[3] = s_blend*(wrap*1.10f*(pan_r*ri + 0.40f*steer*dri) + side_amb_k*ari + wb*wrap*0.35f*ri) + m_blend*((sl_mk*erb_r[k] + wb*wrap*0.28f)*mi);
+        float rl_mk = (0.48f + 0.58f*wrap*amb_g)*ms_k;
+        y_r[4] = s_blend*(rear_pan_k*pan_l*lr + rear_amb_k*(a_mask*lr + 0.55f*sdur) + wb*wrap*0.24f*lr) + m_blend*(rl_mk*erb_rl[k]*mr);
+        y_i[4] = s_blend*(rear_pan_k*pan_l*li + rear_amb_k*(a_mask*li + 0.55f*sdui) + wb*wrap*0.24f*li) + m_blend*(rl_mk*erb_rl[k]*mi);
+        y_r[5] = s_blend*(rear_pan_k*pan_r*rr + rear_amb_k*(a_mask*rr + 0.55f*sdur) + wb*wrap*0.24f*rr) + m_blend*(rl_mk*erb_rr[k]*mr);
+        y_i[5] = s_blend*(rear_pan_k*pan_r*ri + rear_amb_k*(a_mask*ri + 0.55f*sdui) + wb*wrap*0.24f*ri) + m_blend*(rl_mk*erb_rr[k]*mi);
+        float vduck = 1.0f - 0.75f*v_lock*c_mask*(1.0f - 0.55f*w_air[k]);
+        float ht_sh = h_lift*w_ht[k]*vduck*(0.75f + 0.70f*w_air[k]);
+        y_r[6] = s_blend*(ht_sh*(ht_amb_k*(a_mask*lr + 0.50f*sdur) + 0.42f*wrap*pan_l*lr + 0.35f*sust*dlr)) + m_blend*(mht_k*erb_l[k]*mr);
+        y_i[6] = s_blend*(ht_sh*(ht_amb_k*(a_mask*li + 0.50f*sdui) + 0.42f*wrap*pan_l*li + 0.35f*sust*dli)) + m_blend*(mht_k*erb_l[k]*mi);
+        y_r[7] = s_blend*(ht_sh*(ht_amb_k*(a_mask*rr + 0.50f*sdur) + 0.42f*wrap*pan_r*rr + 0.35f*sust*drr)) + m_blend*(mht_k*erb_r[k]*mr);
+        y_i[7] = s_blend*(ht_sh*(ht_amb_k*(a_mask*ri + 0.50f*sdui) + 0.42f*wrap*pan_r*ri + 0.35f*sust*dri)) + m_blend*(mht_k*erb_r[k]*mi);
+
+        float pout = 0.0f;
+        for (int ch = 0; ch < 8; ++ch) {
+            Y_re[ch*n_bins + k] = y_r[ch]; Y_im[ch*n_bins + k] = y_i[ch];
+            float pc = y_r[ch]*y_r[ch] + y_i[ch]*y_i[ch];
+            pout += pc; if (ch >= 2 && ch <= 5) e_sur += pc; else if (ch >= 6) e_ht += pc;
+        }
+        e_tot += pout; p_out_em[k] = om_a*p_out_em[k] + a_t*pout;
+    }
+    for (int k = 0; k < nb_cap; ++k) {
+        int km = (k > 0) ? (k - 1) : 0, kp = (k + 1 < nb_cap) ? (k + 1) : (nb_cap - 1);
+        float po_s = 0.25f*p_out_em[km] + 0.50f*p_out_em[k] + 0.25f*p_out_em[kp];
+        float rn = dome_comp * sqrtf((pll_b[k] + prr_b[k] + eps) / (po_s + eps));
+        if (rn < 0.15f) rn = 0.15f; else if (rn > 1.35f) rn = 1.35f;
+        norm_em[k] = om_a*norm_em[k] + a_t*rn;
+        float ng = norm_em[k];
+        for (int ch = 0; ch < 8; ++ch) { Y_re[ch*n_bins + k] *= ng; Y_im[ch*n_bins + k] *= ng; }
+    }
+    metrics_io[0] = m_blend; metrics_io[1] = mean_coh;
+    metrics_io[2] = 0.92f*metrics_io[2] + 0.08f*(coh_cnt > 0 ? (trans_sum / (float)coh_cnt) : 0.0f);
+    metrics_io[3] = 0.92f*metrics_io[3] + 0.08f*(100.0f*e_sur / e_tot);
+    metrics_io[4] = 0.92f*metrics_io[4] + 0.08f*(100.0f*e_ht / e_tot);
+}

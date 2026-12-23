@@ -665,7 +665,7 @@ def _render_speaker_bed(
     else:
         delays = [StaticFractionalDelay(float(sp.delay_ms) * float(sample_rate) / 1000.0) for sp in spks]
     trims = np.array(
-        [float(sp.polarity) * 10.0 ** (float(sp.gain_db) / 20.0) for sp in spks], dtype=np.float64
+        [(float(sp.polarity) * 10.0 ** (float(sp.gain_db) / 20.0) if sp.enabled else 0.0) for sp in spks], dtype=np.float64
     )
     bass = None
     if fold and bool(ps["bass_mgmt_enabled"]) and any(sp.small and sp.enabled for sp in spks):
@@ -677,11 +677,28 @@ def _render_speaker_bed(
         and str(ps["upmix_preset"]) != "off"
         and bool(ps["upmix_apply_to_tracks"])
     )
+    has_any_plain = any(
+        not bool(sc.enabled and getattr(t, "spatial", None) is not None and t.spatial.enabled)
+        for t in active
+    )
+    use_upmix = bool(use_upmix and has_any_plain)
     upmixer = None
+    pdc_delays = None
+    ai_sep = None
+    ai_router = None
+    ai_mode = str(ps["ai_mode"]) if ("ai_mode" in ps) else "off"
     if use_upmix:
         from upmix_612 import Upmixer612
         upmixer = Upmixer612(sample_rate=float(sample_rate), max_block=max(2048, int(block_size)))
         upmixer.update_from_params(ps)
+        tot_pdc = upmixer.algorithmic_latency_samples
+        if ai_mode in ("hybrid_2stem", "hybrid_4stem"):
+            from ai_worker import CausalDspSeparator
+            from ai_stem_router import StemDomeRouter
+            ai_sep = CausalDspSeparator(sample_rate=int(sample_rate), stems=4 if ai_mode == "hybrid_4stem" else 2)
+            ai_router = StemDomeRouter(max_block=max(2048, int(block_size)))
+            tot_pdc += ai_sep.algo_latency_samples
+        pdc_delays = [StaticWholeSampleDelay(tot_pdc) for _ in range(n_ch)]
 
     out = np.zeros((total_len, n_ch), dtype=np.float32)
     pos = 0
@@ -719,9 +736,18 @@ def _render_speaker_bed(
                 sp_deg = max(float(ps["vbap_spread_deg"]), float(spread) * 90.0)
                 g_new = engine.compute_gains((x, y, z), include_distance=True, spread_deg=sp_deg)
                 smoothers[idx].apply_add(mono, g_new, block)
-        if use_upmix and has_plain:
+        if use_upmix:
+            if pdc_delays is not None:
+                for ch in range(n_ch):
+                    block[:, ch] = pdc_delays[ch].process(block[:, ch]).astype(np.float32)
             u8 = np.zeros((n, 8), dtype=np.float32)
-            upmixer.process_block(plain_st, u8, n)
+            if ai_sep is not None and ai_router is not None:
+                st8 = np.zeros((n, 8), dtype=np.float32)
+                derev = float(ps["ai_dialogue_dereverb"]) if "ai_dialogue_dereverb" in ps else 0.0
+                ai_sep.process_block(plain_st, st8, n, dereverb=derev)
+                ai_router.route_into(st8, upmixer, ps, u8, n, is_4stem=(ai_mode == "hybrid_4stem"))
+            else:
+                upmixer.process_block(plain_st, u8, n)
             block[:, :n_ch] += u8[:, :n_ch]
 
         feeds = np.empty((n, n_ch), dtype=np.float64)

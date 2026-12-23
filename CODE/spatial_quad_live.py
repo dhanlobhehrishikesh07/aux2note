@@ -213,7 +213,7 @@ class LiveSpeakerRenderer:
 
         self._feeds = np.zeros((mb, n_spk), dtype=np.float64)
         self._tmp = np.zeros(mb, dtype=np.float64)
-        self._trims = [float(s.polarity) * 10.0 ** (float(s.gain_db) / 20.0) for s in spks]
+        self._trims = [(float(s.polarity) * 10.0 ** (float(s.gain_db) / 20.0) if s.enabled else 0.0) for s in spks]
         self._hl = []
         self._steps = []
         self._ext = []
@@ -297,7 +297,7 @@ class LiveSpeakerRenderer:
             np.copyto(self._ramp32[:n], self._ramp[:n], casting="same_kind")
             self._ramp_n = n
 
-    def process_with_gains(self, sources, gains, out):
+    def process_with_gains(self, sources, gains, out, pre_cal_add=None, pdc_ring=None, pdc_samples=0):
         """Same as `process` with the `(S, K)` gain matrix already computed. No allocation."""
         k, n = sources.shape
         n_spk = self.n_speakers
@@ -313,6 +313,10 @@ class LiveSpeakerRenderer:
             self._mix(sources, gains, k, n)
         else:
             y0.fill(0.0)
+        if pdc_ring is not None and pdc_samples > 0:
+            pdc_ring.process_channels_first_inplace(y0, n, pdc_samples)
+        if pre_cal_add is not None:
+            y0 += pre_cal_add[:n, :n_spk].T
 
         feeds = self._feeds
         tmp = self._tmp[:n]

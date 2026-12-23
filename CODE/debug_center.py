@@ -204,6 +204,8 @@ class DebugCenter(ttk.LabelFrame):
         self.usb_sync_lbl.pack(side="left")
         self.export_sync_btn = ttk.Button(usb_hdr, text="EXPORT 6.1.2 SYNC CSV", style="Neutral.TButton", command=self.export_usb_sync_csv)
         self.export_sync_btn.pack(side="right")
+        self.export_lpc_sync_btn = ttk.Button(usb_hdr, text="EXPORT LIVE-PC CSV", style="Neutral.TButton", command=self.export_live_pc_sync_csv)
+        self.export_lpc_sync_btn.pack(side="right", padx=(0, 6))
         self.usb_sync_canvas = tk.Canvas(f, bg="#0A0A0A", highlightthickness=0, height=theme.scaled(110))
         self.usb_sync_canvas.grid(row=3, column=0, sticky="nsew")
         self.usb_sync_canvas.bind("<Configure>", lambda e: self.draw_usb_sync())
@@ -348,8 +350,10 @@ class DebugCenter(ttk.LabelFrame):
         snap = dict(dl.engine_snapshot(e))
         rtt = e.measured_rtt_ms()
         ds = e.dual_stats() if hasattr(e, "dual_stats") else None
-        usb_card = (f"{ds.get('state', 'ACQUIRE')} | {ds.get('ppm', 0.0):+.1f}ppm | {ds.get('align_err_ms', 0.0):+.2f}ms"
-                    if (ds and ds.get("active")) else ("LOST (6.0)" if getattr(e, "usb_reconnect_needed", False) else "idle"))
+        lpc = e.live_pc_stats() if hasattr(e, "live_pc_stats") else None
+        lpc_s = f" | PC:{lpc.get('state', 'ACQUIRE')} {lpc.get('ppm', 0.0):+.0f}ppm" if (lpc and lpc.get("active")) else ""
+        usb_card = ((f"{ds.get('state', 'ACQUIRE')} {ds.get('ppm', 0.0):+.1f}ppm {ds.get('align_err_ms', 0.0):+.2f}ms"
+                     if (ds and ds.get("active")) else ("LOST (6.0)" if getattr(e, "usb_reconnect_needed", False) else "idle")) + lpc_s)
         vals = {"state": f"{snap['state']} / {snap['transport']}", "mode": str(snap["mode"]),
                 "cpu": f"{s['cpu_avg_pct']} % (peak {s['cpu_peak_pct']} %)",
                 "rtt": f"{rtt:.1f} ms measured" if rtt is not None else f"{snap['reported latency (ms)']} ms reported",

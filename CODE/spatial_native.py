@@ -245,3 +245,36 @@ def limiter_release_envelope(g_raw, rel_coeff):
         out.ctypes.data_as(_c_double_p),
     )
     return out
+
+
+HAS_UPMIX_NATIVE = False
+if HAS_NATIVE and _LIB is not None and hasattr(_LIB, "schroeder_ap_bank6_f32"):
+    _LIB.schroeder_ap_bank6_f32.argtypes = [_c_float_p, ctypes.c_int, _c_float_p, ctypes.c_int, _c_int32_p, _c_float_p, _c_int32_p]
+    _LIB.schroeder_ap_bank6_f32.restype = None
+    _LIB.hilbert_quad4_f32.argtypes = [_c_float_p, ctypes.c_int, _c_double_p, _c_double_p]
+    _LIB.hilbert_quad4_f32.restype = None
+    _LIB.haas_delay8_f32.argtypes = [_c_float_p, ctypes.c_int, _c_float_p, ctypes.c_int, _c_int32_p, _c_int32_p]
+    _LIB.haas_delay8_f32.restype = None
+    _LIB.upmix_pae_synth_f32.argtypes = [_c_float_p, _c_float_p, _c_float_p, _c_float_p, ctypes.c_int, _c_float_p, _c_float_p, _c_float_p, _c_float_p, _c_float_p, _c_float_p]
+    _LIB.upmix_pae_synth_f32.restype = None
+    HAS_UPMIX_NATIVE = True
+
+def upmix_schroeder_ap_bank6(block_8ch, n, ring_6ch, delays_i32, g_signed_f32, w_i32):
+    if not HAS_UPMIX_NATIVE: return False
+    _LIB.schroeder_ap_bank6_f32(block_8ch.ctypes.data_as(_c_float_p), int(n), ring_6ch.ctypes.data_as(_c_float_p), int(ring_6ch.shape[0]), delays_i32.ctypes.data_as(_c_int32_p), g_signed_f32.ctypes.data_as(_c_float_p), w_i32.ctypes.data_as(_c_int32_p))
+    return True
+
+def upmix_hilbert_quad4(block_8ch, n, zi_a_f64, zi_b_f64):
+    if not HAS_UPMIX_NATIVE: return False
+    _LIB.hilbert_quad4_f32(block_8ch.ctypes.data_as(_c_float_p), int(n), zi_a_f64.ctypes.data_as(_c_double_p), zi_b_f64.ctypes.data_as(_c_double_p))
+    return True
+
+def upmix_haas_delay8(block_8ch, n, ring_8ch, delays_8_i32, w_i32):
+    if not HAS_UPMIX_NATIVE: return False
+    _LIB.haas_delay8_f32(block_8ch.ctypes.data_as(_c_float_p), int(n), ring_8ch.ctypes.data_as(_c_float_p), int(ring_8ch.shape[0]), delays_8_i32.ctypes.data_as(_c_int32_p), w_i32.ctypes.data_as(_c_int32_p))
+    return True
+
+def upmix_pae_synth(L_re, L_im, R_re, R_im, state_f32, weights_f32, params_f32, Y_re, Y_im, metrics_io):
+    if not HAS_UPMIX_NATIVE: return False
+    _LIB.upmix_pae_synth_f32(L_re.ctypes.data_as(_c_float_p), L_im.ctypes.data_as(_c_float_p), R_re.ctypes.data_as(_c_float_p), R_im.ctypes.data_as(_c_float_p), int(len(L_re)), state_f32.ctypes.data_as(_c_float_p), weights_f32.ctypes.data_as(_c_float_p), params_f32.ctypes.data_as(_c_float_p), Y_re.ctypes.data_as(_c_float_p), Y_im.ctypes.data_as(_c_float_p), metrics_io.ctypes.data_as(_c_float_p))
+    return True

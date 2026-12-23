@@ -1,5 +1,45 @@
 # Changelog
 
+## v087 Phase B Complete: Native C99 DSP Offload + Multi-Model Hybrid Live AI 6.1.2 Dome Engine (B0–B5)
+- **Sub-Phase B0 — Native C99 DSP Offload (`native/spatial_accel.c`, `spatial_native.py`, `upmix_612.py`):**
+  - Added 4 GIL-free ISO C99 kernels (`upmix_pae_synth_f32`, `schroeder_ap_bank6_f32`, `hilbert_quad4_f32`, `haas_delay8_f32`), compiled cleanly to `libspatial_accel.so` (and `spatial_accel.dll` via `build_native.bat`).
+  - Verified exact float32 parity (`max_abs_diff = 5.96e-08`) vs. NumPy/SciPy while cutting `Upmixer612` CPU by **2.60×** (`2.23 ms -> 0.86 ms` per 256-sample block), freeing CPU headroom on 4-core Intel i3-9th Gen desktops.
+- **Sub-Phase B1 — 0 ms Multi-Model AI Scene Conductor (`ai_conductor.py`, `spatial_params.py`, `quad_mixer.py`):**
+  - Registered 12 `"6.1.2 Hybrid AI"` parameters (all in `LIVE_KEYS` for click-free live tweaking).
+  - Built `AISceneConductor` with lock-free 48 kHz -> 16 kHz decimation ring, Model 1 Speech Gate (`silero_vad_v5.onnx` + built-in formant fallback), and Model 2 Semantic Scene Brain (`speech`, `sky -> TL/TR`, `sub_impact -> .1`, `ring_360 -> SL..RR`) with 60 ms attack / 450 ms release smoothing and strictly **0 ms added audio latency**.
+- **Sub-Phase B2 — Process-Isolated ONNX/Causal AI Worker & Resource Manager (`ai_worker.py`, `ai_model_registry.py`, `tools/fetch_ai_models.py`, `download_ai_models.bat`):**
+  - Built lock-free `multiprocessing.shared_memory` SPSC child-process worker (`BELOW_NORMAL_PRIORITY_CLASS` + CPU core affinity pinning, `enable_cpu_mem_arena=False` for 8 GB shared-RAM laptops) supporting pluggable causal ONNX models + zero-download built-in `CausalDspSeparator` (2-stem & 4-stem).
+  - Added Adaptive Quality Governor (auto-sheds Model 4 vocal dereverb if `RTF > 0.80`) and 10 ms click-free deadline fallback crossfade to Layer 1.
+- **Sub-Phase B3 — 6.1.2 Per-Stem Dome Router, Dynamic PDC & Export Parity (`ai_stem_router.py`, `audio_engine.py`, `quad_mixer.py`, `spatial_export.py`):**
+  - Routed Vocals as a discrete 3D dome object (`ai_vocal_gain_db`, `ai_vocal_elev_deg`, `ai_vocal_az_deg`), vocal-free Music through C99 `Upmixer612` (`ai_music_wrap_boost`), Drums to front/side hexagon, and Bass to ear ring + `.1` sub boost, with expanded `8192`-sample dynamic PDC and offline `render_hex612_bed` parity.
+- **Sub-Phase B4 & B5 — Full 7-Tab GUI Integration, Verification & Docs (`app.py`, `settings_store.py`, `tab_audio.py`, `tab_mixer.py`, `tab_layout.py`, `tab_spatial.py`, `debug_log.py`, `tab_lab.py`, `test_phase_b_gui.py`, `HANDOFF_PHASE_B.md`):**
+  - Added AI Engine & Hardware Resource Manager in `Audio`, mirrored `HybridAIStrip` in `Mixer` & `Layout`, live `AI` HUD in `3D Stage` & top bar, C99/AI lines in `Debug` Report, and `6.1.2 Hybrid AI + Upmix` preset in `Lab`.
+
+## v086 Phase A Final Closure: Full Audit Fixes (F1–F7) + Research-Grade Hilbert 90° / Sub-Align / Early-Reflection 6.1.2 DSP
+- **Audit Fault Fixes (F1–F7):**
+  - **F1 — Per-Speaker Calibration & Live/Offline Parity (`spatial_quad_live.py`, `quad_mixer.py`, `audio_engine.py`, `spatial_export.py`):** Upmixer612 and Live PC feeds now inject *before* `LiveSpeakerRenderer` per-speaker `delay_ms`, `gain_db`, `polarity`, and `enabled` mute so calibrated 6.1.2 layouts apply uniformly to Live PC Audio, upmixed tracks, and offline `render_hex612_bed`.
+  - **F2 — Exact 512-Sample PDC & Outline Loopback (`quad_mixer.py`, `audio_engine.py`, `spatial_export.py`):** Added zero-allocation `_FixedPDCDelay` (512 samples = 10.67 ms) on 3D object tracks whenever `Upmixer612` is active (with automatic FIFO tail drain), eliminating 3D-vs-upmix flam and ensuring `record_with_output_enabled` captures upmixed & Live PC beds.
+  - **F3 — Exact LR4 Sub-to-Dome Group-Delay & Phase Alignment (`dual_output.py`, `audio_engine.py`, `spatial_params.py`, `tab_layout.py`):** Added `lr4_group_delay_ms(fc)` (`~5.69 ms` @ 80 Hz) and `dh_sub_align_mode` (`"auto"` / `"off"`), delaying `TL/TR` and aligned ear speakers by the LR4 crossover group delay and inverting sub crossover polarity (`-180°` compensation) so the Altec floor sub, 6 Chandans, and 2 overhead Altecs sum in phase at crossover.
+  - **F4 — Stereo Track Support Everywhere (`audio_engine.py`):** Extended `_mix_tracks_direct()` with `get_stereo_samples()` + `effects_r` so imported stereo songs remain true stereo in Headphones, Stereo, and Lookahead modes.
+  - **F5 — Live PC 3rd-Clock PPM Sign (`live_pc_input.py`):** Corrected `LivePCInputBridge.stats()["ppm"]` and `ms_per_min` sign for producer-side capture clocks (`+200 ppm` capture reports `+200 ppm`).
+  - **F6 — Duplex `Calibrate D` & Clean `sub_peak` / Debug CSV (`audio_engine.py`, `tab_audio.py`, `debug_center.py`):** Added `output_latency_ms()` for duplex-safe `Calibrate D`, zeroed `sub_peak` when Sub is off/muted, and added **`EXPORT LIVE-PC CSV`** + live PC status on the `6.1.2 SYNC` Debug card.
+  - **F7 — Native Float32 FFT + Batched All-Pass Optimization (`upmix_612.py`):** Switched STFT to native float32 `scipy.fft.rfft`/`irfft` and batched `_BatchedSchroederAllPassBank` + `_BatchedHilbertQuadrature` once per block, cutting CPU cost and callback allocations.
+- **Research-Grade DSP Upgrades (`upmix_612.py`, `hex_612_bridge.py`):**
+  - **Olli Niemitalo 4+4 Pole IIR Hilbert 90° Orthogonal All-Pass Pair (`90.0° ± 0.70°`, 40–20 kHz, 0.000 dB flat):** Drives `corr(TL-TR)` from `-0.44` to **`+0.05`** and `corr(RL-RR)` to **`+0.14`**, removing anti-phase hollowness on close desk speakers.
+  - **6-Tap Band-Limited (`280 Hz .. 4.5 kHz`) Directional Cinema/Hall Early Reflections (`upmix_room_er`):** Adds air-damped wall & ceiling canopy even on dry studio tracks while keeping 50–80 Hz sub-bass strictly out of the Altec overhead satellites.
+  - **Loudness-Matched Presets (`+0.01` to `+0.14 dB` vs Off)** and **Standalone Bridge STFT Mode** (`Hex612Processor.enable_stft_upmix()`).
+- **Closure Verification (`tests/test_phase_a_closure.py`):** Added 6 dedicated audit/research closure tests covering F1–F6, Hilbert ICC, Early Reflections, loudness matching, and bridge STFT parity.
+
+## v085 Phase A Zero-Crackle Patch: 75%-Overlap Clean STFT + Time-Domain All-Pass + 28 ms USB Ring Cushion
+- **Zero-Crackle STFT Overhaul (`upmix_612.py` v3):**
+  - Removed circular frequency-domain phase scrambling (`_phase_diff` / `quad_j`) that caused circular wrap-around grit (`-23 dB` THD+N on `TR` / `SR`).
+  - Upgraded to exact **75%-overlap Hann-Hann COLA STFT** (`N_FFT=512, HOP=128`, `PR SNR = 137 dB`) with temporally & spectrally smoothed constant-power normalization (eliminating hop-rate AM buzz), cutting surround & Altec height artifacts by **+25 to +39 dB** (`-49 to -70 dB` THD+N, pure-sine click crest factor `~1.42`).
+  - Moved 100% of decorrelation to continuous time-domain 2-stage mutually-prime Schroeder all-pass filters with opposite L/R polarity, and raised height HPF to `200–380 Hz` so Altec satellites stay free of low-bass double excursion.
+- **Safer USB Ring Margin (`dual_output.py`):**
+  - Increased `DEFAULT_TARGET_MS` from `20.0 ms` → `28.0 ms` so Windows WASAPI Shared 10 ms USB wake bursts cannot starve the Altec USB ring (`0` underrun pops at block 160/256; click `Calibrate D` in the Audio tab to update `D` to match).
+- **Regression Guard (`tests/test_upmix_612.py`):**
+  - Added `test_v085_zero_crackle_clean_sine_thdn_and_no_clicks_on_heights` enforcing `< -45 dB` THD+N and `< 2.2` click crest across all 8 channels.
+
 ## v084 Phase A Rich Surround Polish: True Stereo Track Import + Avendano/Jot & Kendall 6.1.2 Upmixer + Log-dB 8ch+Sub Meters
 - **Root Cause Fix #1 — True Stereo Preservation on Imported Tracks (`track.py`, `project_io.py`, `audio_engine.py`, `spatial_export.py`, `app.py`):**
   - Fixed `decode_audio_file()` collapsing every imported MP3/WAV to 1-channel mono (which forced `Upmixer612` into `MONO-3D` with 94% of power on `FL/FR`).

@@ -511,10 +511,14 @@ class Tab(BaseTab):
             "dh_rear_ambience_db",
             # Desk Hex 6.1.2 (Altec VS4121 heights + floor sub via USB dongle)
             "dh_height_az_deg", "dh_height_elev_deg", "dh612_latency_mode", "dh612_live_heights",
-            "dh612_align_delay_ms", "dh_sub_tap_db", "dh_sub_xover_hz", "dh_sub_sum_mode", "dh_sub_polarity", "dh_usb_trim_db",
+            "dh612_align_delay_ms", "dh_sub_tap_db", "dh_sub_xover_hz", "dh_sub_sum_mode", "dh_sub_polarity", "dh_usb_trim_db", "dh_sub_align_mode",
             # Phase A2: 6.1.2 Pure-Math Real-Time STFT Dome Upmixer
             "upmix_preset", "upmix_apply_to_tracks", "upmix_vocal_lock", "upmix_surround_wrap",
-            "upmix_height_lift", "upmix_ambience", "upmix_mono_width", "upmix_haas_ms",
+            "upmix_height_lift", "upmix_ambience", "upmix_mono_width", "upmix_haas_ms", "upmix_room_er",
+            # Phase B: 6.1.2 Multi-Model Hybrid AI
+            "ai_mode", "ai_conductor_strength", "ai_semantic_height", "ai_semantic_sub",
+            "ai_blend", "ai_vocal_gain_db", "ai_vocal_elev_deg", "ai_vocal_az_deg",
+            "ai_dialogue_dereverb", "ai_music_wrap_boost", "ai_bass_sub_boost_db", "ai_drum_punch",
         )
         for key in reg_keys:
             spec = sp_reg.PARAM_BY_KEY[key]
@@ -1339,6 +1343,10 @@ class Tab(BaseTab):
             mixer = getattr(self.app, "tab_widgets", {}).get("mixer")
             if mixer is not None and hasattr(mixer, "sync_upmix"):
                 mixer.sync_upmix()
+        if key.startswith("ai_"):
+            mixer = getattr(self.app, "tab_widgets", {}).get("mixer")
+            if mixer is not None and hasattr(mixer, "sync_ai"):
+                mixer.sync_ai()
         if key == "speaker_span_deg" and self.scene.layout_preset == "stereo":
             self.scene.speakers = sl.make_preset_layout(
                 "stereo", params=self.scene.params, listener_pos=self.scene.listener.position
@@ -1376,9 +1384,22 @@ class Tab(BaseTab):
         self._syncing_ui = True
         try:
             for k in ("upmix_preset", "upmix_apply_to_tracks", "upmix_vocal_lock", "upmix_surround_wrap",
-                      "upmix_height_lift", "upmix_ambience", "upmix_mono_width", "upmix_haas_ms"):
+                      "upmix_height_lift", "upmix_ambience", "upmix_mono_width", "upmix_haas_ms", "upmix_room_er"):
                 var = self.reg_vars.get(k)
                 if var is not None:
+                    val = self.scene.params[k]
+                    var.set(bool(val) if isinstance(var, tk.BooleanVar) else str(val))
+        finally:
+            self._syncing_ui = False
+
+    def sync_ai(self):
+        self._syncing_ui = True
+        try:
+            for k in ("ai_mode", "ai_conductor_strength", "ai_semantic_height", "ai_semantic_sub",
+                      "ai_blend", "ai_vocal_gain_db", "ai_vocal_elev_deg", "ai_vocal_az_deg",
+                      "ai_dialogue_dereverb", "ai_music_wrap_boost", "ai_bass_sub_boost_db", "ai_drum_punch"):
+                var = self.reg_vars.get(k)
+                if var is not None and k in self.scene.params:
                     val = self.scene.params[k]
                     var.set(bool(val) if isinstance(var, tk.BooleanVar) else str(val))
         finally:

@@ -127,6 +127,9 @@ class Hex612Processor:
         self.mute_side = False
         self.mute_rear = False
         self.mute_height = False; self.mute_sub = False; self.ears_only = False; self.align_delay_ms = 0.0
+        self.upmix_preset = "off"
+        self._stft_upmixer = None
+        self._stft_8ch = np.zeros((max_block, 8), dtype=np.float32)
         self._sub_lp = LR4LowPassMono(self.sub_xover_hz, self.sr, max_block=max_block)
         self._ear_delay = EarAlignmentDelay(sample_rate=float(self.sr), max_ms=200.0, n_channels=6, max_block=max_block)
         self._ht_hp = HighPassStereo(250.0, self.sr)
@@ -141,10 +144,23 @@ class Hex612Processor:
             self.sub_xover_hz = float(hz)
             self._sub_lp.set_cutoff(hz)
 
+    def enable_stft_upmix(self, preset: str = "music_dome"):
+        from upmix_612 import Upmixer612, PRESET_VALUES
+        key = str(preset or "off").strip().lower()
+        self.upmix_preset = key
+        if key == "off": return
+        if self._stft_upmixer is None:
+            self._stft_upmixer = Upmixer612(sample_rate=float(self.sr), max_block=len(self._mono_sum))
+        self._stft_upmixer.preset = key
+        for pk, pv in PRESET_VALUES.get(key, {}).items():
+            setattr(self._stft_upmixer, pk.replace("upmix_", ""), pv)
+        self._stft_upmixer.reset()
+
     def reset(self):
         self._sub_lp.reset()
         self._ht_hp.reset()
         self._ear_delay.reset()
+        if self._stft_upmixer is not None: self._stft_upmixer.reset()
 
     def process(self, in_stereo: np.ndarray, out_realtek6: np.ndarray, out_usb2: np.ndarray):
         n = in_stereo.shape[0]
@@ -168,6 +184,26 @@ class Hex612Processor:
         g_r = 0.0 if self.mute_rear else g_m * db_to_lin(self.rear_db) * self.rear_mix
         g_h = 0.0 if self.mute_height else g_m * db_to_lin(self.height_db) * self.height_mix
         g_sub = 0.0 if self.mute_sub else g_m * db_to_lin(self.sub_tap_db)
+
+        if self._stft_upmixer is not None and self.upmix_preset != "off":
+            if n > self._stft_8ch.shape[0]: self._stft_8ch = np.zeros((n, 8), dtype=np.float32)
+            u8 = self._stft_8ch[:n]
+            self._stft_upmixer.process_block(in_stereo[:n, :2], u8, n)
+            log6 = self._logical6[:n]
+            log6[:, 0] = (u8[:, 0] * g_f).astype(np.float32); log6[:, 1] = (u8[:, 1] * g_f).astype(np.float32)
+            log6[:, 2] = (u8[:, 2] * g_s).astype(np.float32); log6[:, 3] = (u8[:, 3] * g_s).astype(np.float32)
+            log6[:, 4] = (u8[:, 4] * g_r).astype(np.float32); log6[:, 5] = (u8[:, 5] * g_r).astype(np.float32)
+            cmap = self.column_map
+            for logical in range(6): out_realtek6[:n, cmap[logical]] = log6[:, logical]
+            ms = self._mono_sum[:n]; np.sum(log6, axis=1, out=ms); np.multiply(ms, 1.0 / math.sqrt(6.0), out=ms)
+            sub = self._sub_out[:n]; self._sub_lp.process(ms, sub)
+            if self.ears_only: out_usb2[:n, :] = 0.0
+            else:
+                out_usb2[:n, 0] = np.tanh((u8[:, 6] * g_h + sub * g_sub)).astype(np.float32)
+                out_usb2[:n, 1] = np.tanh((u8[:, 7] * g_h + sub * g_sub)).astype(np.float32)
+            self._ear_delay.set_delay_ms(self.align_delay_ms)
+            self._ear_delay.process_inplace(out_realtek6, n)
+            return
 
         log6 = self._logical6[:n]
         # 6 identical ear-level Chandan speakers: 100% unfiltered full-range

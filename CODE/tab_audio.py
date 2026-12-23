@@ -62,27 +62,33 @@ class Tab(BaseTab):
         self.live_pc_box = self._build_live_pc_section(body)
         self.live_pc_box.grid(row=2, column=0, padx=12, pady=4, sticky="ew")
 
+        self.ai_box = self._build_ai_engine_section(body)
+        self.ai_box.grid(row=3, column=0, padx=12, pady=4, sticky="ew")
+
         self.option_checks = {}
         self.options = self._build_options(body)
-        self.options.grid(row=3, column=0, padx=12, pady=4, sticky="ew")
+        self.options.grid(row=4, column=0, padx=12, pady=4, sticky="ew")
 
         self.stat_vars = {}
         self.status_box = self._build_status_and_load(body)
-        self.status_box.grid(row=4, column=0, padx=12, pady=(4, 12), sticky="ew")
+        self.status_box.grid(row=5, column=0, padx=12, pady=(4, 12), sticky="ew")
 
         self.sections = {
             "devices": self.panel.devices_frame,
             "calibration": self.panel.calib_frame,
             "live_pc": self.live_pc_box,
+            "ai_engine": self.ai_box,
             "monitoring": self.options,
             "status": self.status_box,
         }
 
         self.refresh_usb_devices()
         self.refresh_live_pc_sources()
+        self.refresh_ai_models()
         self._sync_latency_controls_from_engine()
         self._update_drift_ui()
         self._update_live_pc_ui()
+        self._update_ai_ui()
 
     # ------------------------------------------------------------------ #
     # Section 1: 6.1.2 Secondary USB Interface & Speaker Tests
@@ -534,7 +540,7 @@ class Tab(BaseTab):
         if ds and ds.get("active"):
             usb_lat = float(ds.get("actual_latency_ms", 0.0))
             ring_ms = float(ds.get("target_ms", 20.0))
-            pri_lat = float(eng.latency_ms()) if hasattr(eng, "latency_ms") else 0.0
+            pri_lat = float(eng.output_latency_ms()) if hasattr(eng, "output_latency_ms") else (float(eng.latency_ms()) if hasattr(eng, "latency_ms") else 0.0)
             est_d = round(max(0.0, usb_lat + ring_ms - pri_lat), 1)
             self._delay_d_var.set(est_d)
             self._on_delay_d_change()
@@ -768,18 +774,144 @@ class Tab(BaseTab):
                 fg="white" if lost else theme.PALETTE["muted"],
             )
 
+    # ------------------------------------------------------------------ #
+    # Section 1c: Phase B4 Multi-Model AI Engine & Hardware Resource Manager
+    # ------------------------------------------------------------------ #
+    def _build_ai_engine_section(self, parent):
+        import ai_model_registry as reg
+        import spatial_native as sn
+        p = theme.PALETTE
+        hw = reg.detect_hardware_profile()
+        box = tk.LabelFrame(
+            parent,
+            text=" LAYER 2: MULTI-MODEL HYBRID AI ENGINE & RESOURCE MANAGER (C99 + ISOLATED WORKER) ",
+            bg=p["surface1"], fg="#B266FF", font=theme.font("UI_BOLD"), padx=10, pady=8,
+        )
+        box.columnconfigure(1, weight=1)
+        self._ai_models = []
+        self._ai_model_labels = []
+        self._ai_model_var = tk.StringVar(value="")
+
+        tk.Label(box, text="AI Separator Model:", bg=p["surface1"], fg=p["text"], font=theme.font("UI_BOLD")).grid(
+            row=0, column=0, sticky="w", padx=(0, 8), pady=2
+        )
+        self._ai_model_combo = ttk.Combobox(box, textvariable=self._ai_model_var, values=[], state="readonly", width=44)
+        self._ai_model_combo.grid(row=0, column=1, sticky="ew", padx=(0, 8), pady=2)
+
+        btns = tk.Frame(box, bg=p["surface1"])
+        btns.grid(row=0, column=2, sticky="e", pady=2)
+        tk.Button(btns, text="Scan Models", command=self.refresh_ai_models, bg=p["surface2"], fg=p["text"], relief="flat", font=theme.font("SMALL"), padx=8, pady=3).pack(side="left", padx=(0, 4))
+        tk.Button(btns, text="Start AI Worker", command=self.start_ai_worker_ui, bg="#7B2CBF", fg="white", relief="flat", font=theme.font("UI_BOLD"), padx=10, pady=2).pack(side="left", padx=(0, 4))
+        tk.Button(btns, text="Stop", command=self.stop_ai_worker_ui, bg=p["surface2"], fg=p["text"], relief="flat", font=theme.font("SMALL"), padx=8, pady=3).pack(side="left")
+
+        row1 = tk.Frame(box, bg=p["surface1"])
+        row1.grid(row=1, column=0, columnspan=3, sticky="ew", pady=(6, 2))
+        c99_txt = "C99 NATIVE: ON (2.6x)" if getattr(sn, "HAS_UPMIX_NATIVE", False) else "C99 NATIVE: FALLBACK"
+        tk.Label(row1, text=c99_txt, bg="#00AA55" if getattr(sn, "HAS_UPMIX_NATIVE", False) else p["surface2"], fg="white" if getattr(sn, "HAS_UPMIX_NATIVE", False) else p["muted"], font=theme.font("SMALL"), padx=6, pady=2).pack(side="left", padx=(0, 8))
+        tk.Label(row1, text=f"Profile: {hw['profile']} ({hw['cpu_count']} cores, BELOW_NORMAL)", bg=p["surface1"], fg=p["muted"], font=theme.font("SMALL")).pack(side="left", padx=(0, 10))
+        tk.Label(row1, text="Worker Threads:", bg=p["surface1"], fg=p["muted"], font=theme.font("SMALL")).pack(side="left", padx=(0, 4))
+        self._ai_threads_var = tk.IntVar(value=int(self.app.settings.get("ai_threads", hw["worker_threads"])))
+        ttk.Spinbox(row1, from_=1, to=max(2, hw["cpu_count"]), textvariable=self._ai_threads_var, width=4).pack(side="left", padx=(0, 10))
+        self._ai_state_light = tk.Label(row1, text="AI: IDLE", bg=p["surface2"], fg=p["muted"], font=theme.font("UI_BOLD"), padx=8, pady=2)
+        self._ai_state_light.pack(side="right")
+
+        self._ai_status_lbl = tk.Label(
+            box,
+            text="AI Engine: idle | Tip: Run download_ai_models.bat for Silero VAD v5, or use built-in causal 2-Stem / 4-Stem right now.",
+            bg=p["surface1"], fg=p["muted"], font=theme.font("MONO"), anchor="w",
+        )
+        self._ai_status_lbl.grid(row=2, column=0, columnspan=3, sticky="ew", pady=(4, 0))
+        return box
+
+    def refresh_ai_models(self):
+        import ai_model_registry as reg
+        models = reg.discover_models()
+        self._ai_models = models
+        self._ai_model_labels = [f"[{m['stems']}S] {m['name']}" for m in models]
+        self._ai_model_combo["values"] = self._ai_model_labels
+        saved = str(self.app.settings.get("ai_model_id", "builtin_causal_2stem"))
+        pick = 0
+        for i, m in enumerate(models):
+            if m["id"] == saved:
+                pick = i; break
+        if self._ai_model_labels:
+            self._ai_model_var.set(self._ai_model_labels[pick])
+
+    def _selected_ai_model(self):
+        lbl = self._ai_model_var.get()
+        if lbl in self._ai_model_labels:
+            return self._ai_models[self._ai_model_labels.index(lbl)]
+        return self._ai_models[0] if self._ai_models else None
+
+    def start_ai_worker_ui(self):
+        eng = getattr(self.app, "engine", None)
+        if eng is None:
+            return
+        m = self._selected_ai_model()
+        if m is None:
+            return
+        try:
+            th = max(1, int(self._ai_threads_var.get()))
+            eng.start_ai_worker(model_id=m["id"], stems_hint=m["stems"], worker_threads=th)
+            if hasattr(self.app, "save_ai_settings"):
+                self.app.save_ai_settings(model_id=m["id"], threads=th)
+            sc = getattr(eng, "spatial_scene", None)
+            if sc is not None and "ai_mode" in sc.params and str(sc.params["ai_mode"]) == "off":
+                sc.params.set("ai_mode", "hybrid_4stem" if m["stems"] >= 4 else "hybrid_2stem", strict=False)
+                for tk_name in ("mixer", "layout"):
+                    tb = getattr(self.app, "tab_widgets", {}).get(tk_name)
+                    if tb is not None and hasattr(tb, "sync_ai"):
+                        tb.sync_ai()
+            self._update_ai_ui()
+        except Exception as exc:
+            self.app.log(f"[AI-WORKER] Start failed: {exc}", "ERROR")
+
+    def stop_ai_worker_ui(self):
+        eng = getattr(self.app, "engine", None)
+        if eng is not None and hasattr(eng, "stop_ai_worker"):
+            eng.stop_ai_worker()
+        self._update_ai_ui()
+
+    def _update_ai_ui(self):
+        eng = getattr(self.app, "engine", None)
+        if eng is None:
+            return
+        ws = eng.ai_worker_stats() if hasattr(eng, "ai_worker_stats") else {"running": False, "state": "IDLE"}
+        cs = eng.ai_conductor_stats() if hasattr(eng, "ai_conductor_stats") else {"running": False}
+        st = str(ws.get("state", "IDLE"))
+        if ws.get("running"):
+            self._ai_status_lbl.config(
+                text=(
+                    f"AI Worker [{st}] ({ws.get('stems', 2)}S): {ws.get('infer_ms', 0.0):.2f} ms/hop | "
+                    f"RTF={ws.get('rtf', 0.0):.2f} | PDC={ws.get('latency_ms', 0.0):.1f} ms | "
+                    f"fallbacks={ws.get('fallbacks', 0)} | VAD:{cs.get('vad_backend', 'dsp')}"
+                ),
+                fg="#B266FF",
+            )
+            col = {"LOCKED": "#00AA55", "LOADING": "#D69E2E", "FALLBACK": "#DD6B20", "ERROR": "#E53E3E"}.get(st, "#718096")
+            self._ai_state_light.config(text=f"AI: {st}", bg=col, fg="white")
+        else:
+            self._ai_status_lbl.config(
+                text=f"AI Worker: idle | 0 ms Conductor ({cs.get('vad_backend', 'formant_dsp')}): Speech={cs.get('speech_prob', 0.0)*100:.0f}% Sky={cs.get('sky_prob', 0.0)*100:.0f}%",
+                fg=theme.PALETTE["muted"],
+            )
+            self._ai_state_light.config(text="AI: IDLE", bg=theme.PALETTE["surface2"], fg=theme.PALETTE["muted"])
+
     def on_show(self):
         self.refresh_usb_devices()
         self.refresh_live_pc_sources()
+        self.refresh_ai_models()
         self._sync_latency_controls_from_engine()
         self.refresh_status()
         self._update_drift_ui()
         self._update_live_pc_ui()
+        self._update_ai_ui()
 
     def on_tick(self):
         self.refresh_status()
         self._update_drift_ui()
         self._update_live_pc_ui()
+        self._update_ai_ui()
 
 
 # Backwards-compatible alias

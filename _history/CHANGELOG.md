@@ -1,5 +1,11 @@
 # Change log (reconstructed from saved folders)
 
+## M50
+
+v087 (with v085, v086): native C99 processing and live AI stem routing.
+
+[Details](versions/M50.md)
+
 ## M49
 
 v084: keeps imported tracks in true stereo and gives a richer surround upmix.

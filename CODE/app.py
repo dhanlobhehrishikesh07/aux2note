@@ -445,6 +445,7 @@ class LiveLooperApp:
         usb_keys = (
             "usb_enabled", "usb_device", "usb_hostapi", "dh612_latency_mode", "dh612_align_delay_ms", "usb_ratio_cache",
             "live_pc_enabled", "live_pc_device", "live_pc_backend", "live_pc_gain_db", "live_pc_ratio_cache",
+            "ai_model_id", "ai_threads",
         )
         prev = dict(self.settings) if isinstance(getattr(self, "settings", None), dict) else {}
         data = dict(settings)
@@ -1028,6 +1029,15 @@ class LiveLooperApp:
             up_preset = str(self.engine.spatial_scene.params["upmix_preset"]) if (hasattr(self.engine, "spatial_scene") and "upmix_preset" in self.engine.spatial_scene.params) else "off"
             lpc_tag = f" | LIVE-PC [{lpc.get('state', 'ACQUIRE')}]" if (lpc and lpc.get("active")) else (" | LIVE-PC [LOST]" if getattr(self.engine, "live_pc_reconnect_needed", False) else "")
             up_tag = f" | UPMIX:{up_preset.upper()}" if (up_preset != "off" and ch_out >= 6) else ""
+            ai_m = str(self.engine.spatial_scene.params["ai_mode"]) if (hasattr(self.engine, "spatial_scene") and "ai_mode" in self.engine.spatial_scene.params) else "off"
+            ai_tag = ""
+            if ai_m != "off" and ch_out >= 6:
+                if ai_m == "conductor_0ms":
+                    ai_tag = " | AI:COND"
+                else:
+                    ws = self.engine.ai_worker_stats() if hasattr(self.engine, "ai_worker_stats") else {}
+                    ai_tag = f" | AI:{'4S' if ai_m == 'hybrid_4stem' else '2S'}[{ws.get('state', 'IDLE')}]"
+            up_tag += ai_tag
             if ch_out >= 8 and ds and ds.get("active"):
                 sync_st = str(ds.get("state", "ACQUIRE"))
                 self.status_lbl.config(text=f"RUNNING [{transport}] | 6.1.2 8ch [{sync_st}]{lpc_tag}{up_tag}", fg=color)
@@ -1261,6 +1271,14 @@ class LiveLooperApp:
         if gain_db is not None: cur["live_pc_gain_db"] = float(gain_db)
         lrc = getattr(self.engine, "_live_pc_cfg", {}).get("ratio_cache")
         if isinstance(lrc, dict) and lrc: cur["live_pc_ratio_cache"] = dict(lrc)
+        self.settings = dict(cur)
+        settings_store.save_settings(cur)
+
+    def save_ai_settings(self, model_id=None, threads=None):
+        cur = settings_store.load_settings()
+        if hasattr(self, "audio_panel"): cur.update(self.audio_panel.get_settings())
+        if model_id is not None: cur["ai_model_id"] = str(model_id)
+        if threads is not None: cur["ai_threads"] = int(threads)
         self.settings = dict(cur)
         settings_store.save_settings(cur)
 
