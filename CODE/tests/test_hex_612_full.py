@@ -173,9 +173,13 @@ class P06P07P08bP13P14Tests(unittest.TestCase):
         if project_io is not None:
             with tempfile.TemporaryDirectory() as tmp:
                 p = os.path.join(tmp, "test612.llproj"); project_io.save_project(p, eng)
+                import json as _j, zipfile as _z
+                with _z.ZipFile(p, "r") as zf:
+                    raw_proj = _j.loads(zf.read("project.json").decode("utf-8"))
+                self.assertNotIn("dh612_align_delay_ms", raw_proj["spatial_scene"].get("params", {}))
                 tracks2, tr2 = project_io.load_project(p, sr)
                 self.assertTrue(tracks2[0].send_to_heights)
-                self.assertNotIn("dh612_align_delay_ms", tr2["spatial_scene"].get("params", {}))
+                self.assertEqual(float(tr2["spatial_scene"]["params"]["dh612_align_delay_ms"]), 0.0)
 
     def test_p14_bridge_dedup_ears_only_and_feedback_guard(self):
         self.assertIs(hex_612_bridge.DriftCompensatedStereoRing, dual_output.DriftCompensatedRing)

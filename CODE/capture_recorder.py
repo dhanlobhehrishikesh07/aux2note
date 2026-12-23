@@ -49,7 +49,7 @@ _NAN = float("nan")
 
 class CaptureRecorder:
     def __init__(self, sample_rate, block_size, channels_in=1, channels_out=2,
-                 max_seconds=120, capture_output=False):
+                 max_seconds=120, capture_output=False, capture_usb=False):
         self.sample_rate = int(sample_rate)
         self.block_size = int(block_size)
         self.channels_in = max(1, int(channels_in))
@@ -62,8 +62,9 @@ class CaptureRecorder:
         self.max_blocks = 2 * (-(-self.max_frames // bs)) + 16
 
         self.raw = np.zeros((self.max_frames, self.channels_in), dtype=np.float32)
-        self.out = (np.zeros((self.max_frames, self.channels_out), dtype=np.float32)
-                    if self.capture_output else None)
+        self.capture_usb = bool(capture_usb)
+        self.out = (np.zeros((self.max_frames, self.channels_out), dtype=np.float32) if self.capture_output else None)
+        self.usb_out = (np.zeros((self.max_frames, 2), dtype=np.float32) if self.capture_usb else None)
 
         n = self.max_blocks
         self.b_start = np.zeros(n, dtype=np.int64)
@@ -87,7 +88,7 @@ class CaptureRecorder:
     # ------------------------------------------------------------------ #
     # Audio thread
     # ------------------------------------------------------------------ #
-    def feed(self, indata, outdata, frames, time_info, status, t_start, t_end):
+    def feed(self, indata, outdata, frames, time_info, status, t_start, t_end, usb_outdata=None):
         """Store one block. Called once per callback, after the engine body has
         run (so `outdata` is final). Never raises into the audio thread."""
         if not self.active:
@@ -108,6 +109,8 @@ class CaptureRecorder:
             if self.out is not None and outdata is not None:
                 co = min(outdata.shape[1], self.channels_out)
                 self.out[pos:end, :co] = outdata[:frames, :co]
+            if self.usb_out is not None and usb_outdata is not None:
+                self.usb_out[pos:end, :2] = usb_outdata[:frames, :2]
 
             status_bits = 0
             if status:
@@ -192,6 +195,9 @@ class CaptureRecorder:
         if self.out is not None:
             paths["output"] = os.path.join(folder, "output.wav")
             sf.write(paths["output"], self.out[:self.n_frames], self.sample_rate, subtype="FLOAT")
+        if self.usb_out is not None:
+            paths["usb_output"] = os.path.join(folder, "usb_output.wav")
+            sf.write(paths["usb_output"], self.usb_out[:self.n_frames], self.sample_rate, subtype="FLOAT")
 
         t = self.blocks_table()
         paths["blocks"] = os.path.join(folder, "blocks.csv.gz")
@@ -211,6 +217,7 @@ class CaptureRecorder:
             "channels_in": self.channels_in,
             "channels_out": self.channels_out,
             "capture_output": self.capture_output,
+            "capture_usb": self.capture_usb,
             "frames": int(self.n_frames),
             "seconds": round(self.seconds, 6),
             "blocks": int(self.n_blocks),

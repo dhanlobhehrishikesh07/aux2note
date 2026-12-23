@@ -509,10 +509,9 @@ class Tab(BaseTab):
             "dh_radius_m",
             "dh_column_map",
             "dh_rear_ambience_db",
-            # Desk Hex 6.1.2 (Altec VS4121 heights + floor sub via AB17X USB Audio)
-            "dh_height_elev_deg",
-            "dh_sub_tap_db",
-            "dh_sub_xover_hz",
+            # Desk Hex 6.1.2 (Altec VS4121 heights + floor sub via USB dongle)
+            "dh_height_az_deg", "dh_height_elev_deg", "dh612_latency_mode", "dh612_live_heights",
+            "dh612_align_delay_ms", "dh_sub_tap_db", "dh_sub_xover_hz", "dh_sub_sum_mode", "dh_sub_polarity", "dh_usb_trim_db",
         )
         for key in reg_keys:
             spec = sp_reg.PARAM_BY_KEY[key]
@@ -587,21 +586,22 @@ class Tab(BaseTab):
                  font=theme.font("UI_BOLD")).grid(row=r, column=0, columnspan=2, sticky="w", padx=6, pady=(2, 2))
         r += 1
         self.hex_level_vars = {}
-        for key, name in ssets.HEX612_LEVEL_SLIDERS:
+        for key, name in ssets.HEX_LEVEL_SLIDERS:
             spec = sp_reg.PARAM_BY_KEY[key]
-            name_cell = tk.Frame(insp, bg=p["bg"])
-            name_cell.grid(row=r, column=0, sticky="w", padx=6, pady=2)
-            tk.Label(name_cell, text=f"{name} (dB)", bg=p["bg"], fg=p["muted"],
-                     font=theme.font("SMALL")).pack(side="left")
-            tk.Button(name_cell, text="Reset", command=lambda k=key: self._reset_hex_level(k),
-                      bg=p["surface2"], fg=p["text"], relief="flat", font=theme.font("SMALL"),
-                      padx=4, pady=0).pack(side="left", padx=(6, 0))
-            var = tk.DoubleVar(value=float(self.scene.params[key]))
-            self.hex_level_vars[key] = var
-            tk.Scale(insp, from_=spec.min, to=spec.max, resolution=0.1, orient="horizontal",
-                     variable=var, showvalue=True, length=theme.scaled(140),
-                     bg=p["bg"], fg=p["accent"], troughcolor=p["surface2"], highlightthickness=0, bd=0,
-                     command=lambda _v, k=key: self._on_hex_level_slider(k)).grid(row=r, column=1, sticky="ew", padx=6)
+            name_cell = tk.Frame(insp, bg=p["bg"]); name_cell.grid(row=r, column=0, sticky="w", padx=6, pady=2)
+            tk.Label(name_cell, text=f"{name} (dB)", bg=p["bg"], fg=p["muted"], font=theme.font("SMALL")).pack(side="left")
+            tk.Button(name_cell, text="Reset", command=lambda k=key: self._reset_hex_level(k), bg=p["surface2"], fg=p["text"], relief="flat", font=theme.font("SMALL"), padx=4, pady=0).pack(side="left", padx=(6, 0))
+            var = tk.DoubleVar(value=float(self.scene.params[key])); self.hex_level_vars[key] = var
+            tk.Scale(insp, from_=spec.min, to=spec.max, resolution=0.1, orient="horizontal", variable=var, showvalue=True, length=theme.scaled(140), bg=p["bg"], fg=p["accent"], troughcolor=p["surface2"], highlightthickness=0, bd=0, command=lambda _v, k=key: self._on_hex_level_slider(k)).grid(row=r, column=1, sticky="ew", padx=6)
+            r += 1
+        self.hex612_extra_vars = {}
+        for key, name in (("dh_level_height_db", "Heights TL/TR"), ("dh_sub_tap_db", "Sub Tap USB")):
+            spec = sp_reg.PARAM_BY_KEY[key]
+            name_cell = tk.Frame(insp, bg=p["bg"]); name_cell.grid(row=r, column=0, sticky="w", padx=6, pady=2)
+            tk.Label(name_cell, text=f"{name} (dB)", bg=p["bg"], fg="#00CFFF", font=theme.font("SMALL")).pack(side="left")
+            tk.Button(name_cell, text="Reset", command=lambda k=key: self._reset_hex_level(k), bg=p["surface2"], fg=p["text"], relief="flat", font=theme.font("SMALL"), padx=4, pady=0).pack(side="left", padx=(6, 0))
+            var = tk.DoubleVar(value=float(self.scene.params[key])); self.hex612_extra_vars[key] = var
+            tk.Scale(insp, from_=spec.min, to=spec.max, resolution=0.1, orient="horizontal", variable=var, showvalue=True, length=theme.scaled(140), bg=p["bg"], fg="#00CFFF", troughcolor=p["surface2"], highlightthickness=0, bd=0, command=lambda _v, k=key: self._on_hex_level_slider(k)).grid(row=r, column=1, sticky="ew", padx=6)
             r += 1
         hlv_row = tk.Frame(insp, bg=p["bg"])
         hlv_row.grid(row=r, column=0, columnspan=2, sticky="ew", padx=6, pady=(2, 2))
@@ -1369,6 +1369,8 @@ class Tab(BaseTab):
             self._update_level_label()
             for k, var in self.hex_level_vars.items():
                 var.set(float(self.scene.params[k]))
+            for k, var in getattr(self, "hex612_extra_vars", {}).items():
+                var.set(float(self.scene.params[k]))
             self._update_hex_level_label()
         finally:
             self._syncing_ui = False
@@ -1377,11 +1379,10 @@ class Tab(BaseTab):
         self.level_lbl.config(text=dq.levels_readout(self.scene.params))
 
     def _on_hex_level_slider(self, key):
-        if self._syncing_ui:
-            return
-        self.scene.params.set(key, self.hex_level_vars[key].get(), strict=False)
-        self._update_hex_level_label()
-        self._mirror_levels_to_mixer()
+        if self._syncing_ui: return
+        var = self.hex_level_vars.get(key) or getattr(self, "hex612_extra_vars", {}).get(key)
+        if var is not None: self.scene.params.set(key, var.get(), strict=False)
+        self._update_hex_level_label(); self._mirror_levels_to_mixer()
 
     def _update_hex_level_label(self):
         e = self.engine; ch = e._stream_channels_out() if hasattr(e, "_stream_channels_out") else 2; act = bool(getattr(e, "is_active", False))
@@ -1392,7 +1393,7 @@ class Tab(BaseTab):
             self.hex_level_lbl.config(text=ssets.hex_levels_readout(self.scene.params))
         p = theme.PALETTE
         self.hex_level_status_lbl.config(
-            text=("active: 6.1.2 (8 speakers + sub)" if on612 else ("active: 6.0 hex (6 ear speakers)" if on6 else "stored only (needs Desk Hex / 6.1.2 on a running 6/8-channel stream)")),
+            text=("active: 6.1.2 (all 8 speakers + sub)" if on612 else ("active: all six speakers" if on6 else "stored only (needs Desk Hex / 6.1.2 on a running 6/8-channel stream)")),
             fg=p["accent"] if (on612 or on6) else p["muted"],
         )
 
@@ -1704,6 +1705,12 @@ class Tab(BaseTab):
                               font=theme.font("UI_BOLD") if is_sel else theme.font("SMALL"))
                 self._hits.append(("speaker", idx, sx, sy, sz, wx, wy, wz))
 
+        if str(getattr(sc, "layout_preset", "")).strip().lower() == "desk_hex_612":
+            pr_sub = proj(lis.x, lis.y + 0.65, -0.55)
+            if pr_sub is not None:
+                sx, sy = pr_sub[0], pr_sub[1]
+                c.create_rectangle(sx - 9, sy - 9, sx + 9, sy + 9, fill="#9C4221", outline="#FFCC00", width=2)
+                c.create_text(sx, sy + 16, text="SUB (.1 USB)", fill="#FFCC00", font=theme.font("SMALL"))
         # Top-left HUD
         n_en = sum(1 for sp in sc.speakers if sp.enabled)
         hole = sl.max_sphere_hole_deg(sc.speakers, lis)

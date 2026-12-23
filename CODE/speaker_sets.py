@@ -427,7 +427,7 @@ def hex612_levels_readout(params) -> str:
     c, f, s, r, h = (params["dh_level_common_db"], params["dh_level_front_db"], params["dh_level_side_db"], params["dh_level_rear_db"], params["dh_level_height_db"])
     sub = float(params["dh_sub_tap_db"])
     sub_txt = "OFF" if sub <= -60.0 else f"{sub:+.0f} dB"
-    ef, es, er, eh = hex612_effective_db(c, f, s, r, h)
+    ef, es, er, eh = hex612_group_gains_db(c, f, s, r, h)
     return f"F {ef:+.1f} | S {es:+.1f} | R {er:+.1f} | H {eh:+.1f} dB | Sub {sub_txt}"
 
 

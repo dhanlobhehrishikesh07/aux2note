@@ -114,6 +114,8 @@ class AudioEngine:
 
         self.peak_l = 0.0
         self.peak_r = 0.0
+        self.sub_peak = 0.0
+        self.channel_peaks = None
         self.input_peak = 0.0
 
         # Phase 4a: plain-number counters, read by the GUI without a lock.
@@ -646,7 +648,7 @@ class AudioEngine:
 
     # ---- Phase 10 (T020): raw capture tap (UI thread only) ------------- #
     def start_capture(self, max_seconds=120, capture_output=False,
-                      channels_in=None, channels_out=None):
+                      channels_in=None, channels_out=None, capture_usb=None):
         """Start recording the exact sound card input plus per-block timing.
         All buffers are allocated here, off the audio thread. Returns the
         CaptureRecorder (also kept in `self.capture`)."""
@@ -656,9 +658,8 @@ class AudioEngine:
             channels_in = getattr(cfg, "channels_in", 1) if cfg is not None else 1
         if channels_out is None:
             channels_out = getattr(cfg, "channels_out", 2) if cfg is not None else 2
-        rec = CaptureRecorder(self.sample_rate, self.block_size, channels_in,
-                              channels_out, max_seconds=max_seconds,
-                              capture_output=capture_output)
+        if capture_usb is None: capture_usb = bool(capture_output and getattr(self, 'dual_bridge', None) is not None and self.dual_bridge.is_active)
+        rec = CaptureRecorder(self.sample_rate, self.block_size, channels_in, channels_out, max_seconds=max_seconds, capture_output=capture_output, capture_usb=capture_usb)
         self.capture = rec            # one atomic assignment: the callback sees it next block
         self._log(f"[CAPTURE] Raw capture started ({max_seconds} s max).", "SYS")
         return rec
@@ -894,7 +895,12 @@ class AudioEngine:
         if n_cols >= 6: self.router.route(outdata, frames, self._hex_column_map(), n_channels=6, clear_unused=True)
         elif n_cols > 3: self.router.route(outdata, frames, self._casio_orientation(), n_channels=4)
         cap = self.capture
-        if cap is not None: cap.feed(indata, outdata, frames, time_info, status, t_start, time.perf_counter())
+        if cap is not None:
+            if getattr(cap, 'capture_usb', False):
+                usb_tap = self._usb_buf[:frames, :2] if self._usb_pushed_this_block else self._usb_zero[:frames, :2]
+                cap.feed(indata, outdata, frames, time_info, status, t_start, time.perf_counter(), usb_outdata=usb_tap)
+            else:
+                cap.feed(indata, outdata, frames, time_info, status, t_start, time.perf_counter())
 
     def _callback_body(self, indata, outdata, frames, time_info, status):
         t_start = time.perf_counter()
@@ -1284,6 +1290,7 @@ class AudioEngine:
                 self._sub_tap.set_cutoff(float(ps["dh_sub_xover_hz"])); self._sub_tap.set_sum_mode(str(ps["dh_sub_sum_mode"])); self._sub_tap.set_polarity(str(ps["dh_sub_polarity"]))
                 sub = self._sub_tap.process_ear_level(q, frames)
                 sub_f32 = (sub * np.float32(10.0 ** (sub_db / 20.0))).astype(np.float32)
+                self.sub_peak = float(np.max(np.abs(sub_f32))) if frames else 0.0
                 q[:, 6] += sub_f32; q[:, 7] += sub_f32
             usb_trim = float(ps["dh_usb_trim_db"])
             if usb_trim != 0.0:

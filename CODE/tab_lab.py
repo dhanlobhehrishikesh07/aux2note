@@ -51,6 +51,8 @@ TEST_TYPES = (
     {"key": "playback", "name": "Playback only", "tone": True, "silent": True,
      "help": "A 1 kHz tone is played, the input stays unplugged. The timing of every audio "
              "block is recorded; the input is ignored."},
+    {"key": "drift_612", "name": "6.1.2 Drift & Sync", "tone": True, "silent": True,
+     "help": "Plays a 1 kHz tone on the 6.1.2 dual-device setup, captures Realtek + USB outputs, and logs clock drift ppm, alignment error, fill, and xruns into meta.json."},
 )
 TYPE_BY_NAME = {t["name"]: t for t in TEST_TYPES}
 TYPE_BY_KEY = {t["key"]: t for t in TEST_TYPES}
@@ -547,6 +549,15 @@ class Tab(BaseTab):
                                    engine.split_stats() if hasattr(engine, "split_stats") else None))
             if t["tone"]:
                 meta.update({"tone_hz": TONE_HZ, "tone_level": TONE_LEVEL})
+            ds = engine.dual_stats() if hasattr(engine, "dual_stats") else None
+            if ds:
+                meta["usb_612"] = {
+                    "active": bool(ds.get("active", False)), "device_name": str(ds.get("device_name", "")),
+                    "state": str(ds.get("state", "IDLE")), "ppm": round(float(ds.get("ppm", 0.0)), 3),
+                    "align_err_ms": round(float(ds.get("align_err_ms", 0.0)), 3),
+                    "fill_ms": round(float(ds.get("fill_ms", 0.0)), 2), "xruns": int(ds.get("xruns", 0)),
+                    "actual_latency_ms": round(float(ds.get("actual_latency_ms", 0.0)), 2),
+                }
             rec.to_files(cap["folder"], extra_meta=meta)
             flagged = int(np.count_nonzero(rec.b_status[:rec.n_blocks]))
             self.status_var.set("Saved %.1f s, %d blocks, %d with sound card status flags.\n%s" % (

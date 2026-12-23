@@ -407,10 +407,10 @@ class HexLevelsStrip(tk.Frame):
         self.tab = tab
         self._syncing = False
         self.vars = {}
-        n_cols = len(ssets.HEX612_LEVEL_SLIDERS)
+        n_cols = len(ssets.HEX_LEVEL_SLIDERS)
         head = tk.Frame(self, bg=p["surface1"])
         head.grid(row=0, column=0, columnspan=n_cols, sticky="ew", padx=8, pady=(2, 0))
-        tk.Label(head, text="HEX / 6.1.2 LEVELS", bg=p["surface1"], fg=p["accent"],
+        tk.Label(head, text="HEX LEVELS", bg=p["surface1"], fg=p["accent"],
                  font=theme.font("UI_BOLD")).pack(side="left")
         self.readout_lbl = tk.Label(head, text="", bg=p["surface1"], fg=p["accent"],
                                     font=theme.font("MONO"), anchor="w")
@@ -421,7 +421,7 @@ class HexLevelsStrip(tk.Frame):
         tk.Button(head, text="Reset all", command=self.reset_all, bg=p["surface2"],
                   fg=p["text"], relief="flat", font=theme.font("SMALL"),
                   padx=6, pady=0).pack(side="right")
-        for i, (key, name) in enumerate(ssets.HEX612_LEVEL_SLIDERS):
+        for i, (key, name) in enumerate(ssets.HEX_LEVEL_SLIDERS):
             spec = sp_reg.PARAM_BY_KEY[key]
             cell = tk.Frame(self, bg=p["surface1"])
             cell.grid(row=1, column=i, sticky="ew", padx=(8, 4), pady=(0, 2))
@@ -459,7 +459,7 @@ class HexLevelsStrip(tk.Frame):
         self.tab.mirror_levels_to_layout()
 
     def reset_all(self):
-        for key in ssets.HEX612_LEVEL_KEYS + ("dh_sub_tap_db",):
+        for key in ssets.HEX_LEVEL_KEYS:
             self.params.set(key, sp_reg.PARAM_BY_KEY[key].default, strict=False)
         self.sync()
         self.tab.mirror_levels_to_layout()
@@ -477,17 +477,94 @@ class HexLevelsStrip(tk.Frame):
         self.update_status()
 
     def _update_readout(self):
+        self.readout_lbl.configure(text=ssets.hex_levels_readout(self.params))
+
+    def update_status(self):
         e = self.tab.engine
-        if e._stream_channels_out() >= 8 or str(getattr(e.spatial_scene, "layout_preset", "")) == "desk_hex_612":
-            self.readout_lbl.configure(text=ssets.hex612_levels_readout(self.params))
-        else:
-            self.readout_lbl.configure(text=ssets.hex_levels_readout(self.params))
+        on = quad_mixer.hex_levels_active(e.spatial_scene, e._stream_channels_out(), bool(getattr(e, "is_active", False)))
+        self.status_lbl.configure(
+            text="active: all six speakers" if on else "stored only (needs the 6-speaker hex mode on a running 6-channel stream)",
+            fg=theme.PALETTE["accent"] if on else theme.PALETTE["muted"])
+
+
+class Hex612LevelsStrip(tk.Frame):
+    METER_LABELS = ("FL", "FR", "SL", "SR", "RL", "RR", "TL", "TR", "SUB")
+
+    def __init__(self, parent, tab):
+        p = theme.PALETTE
+        super().__init__(parent, bg=p["surface1"], highlightbackground=p["border"], highlightthickness=1)
+        self.tab = tab; self._syncing = False; self.vars = {}
+        n_cols = len(ssets.HEX612_LEVEL_SLIDERS)
+        head = tk.Frame(self, bg=p["surface1"])
+        head.grid(row=0, column=0, columnspan=n_cols, sticky="ew", padx=8, pady=(2, 0))
+        tk.Label(head, text="6.1.2 DOME LEVELS", bg=p["surface1"], fg=p["accent"], font=theme.font("UI_BOLD")).pack(side="left")
+        self.readout_lbl = tk.Label(head, text="", bg=p["surface1"], fg=p["accent"], font=theme.font("MONO"), anchor="w")
+        self.readout_lbl.pack(side="left", padx=(10, 0))
+        self.status_lbl = tk.Label(head, text="", bg=p["surface1"], fg=p["muted"], font=theme.font("SMALL"), anchor="w")
+        self.status_lbl.pack(side="left", padx=(10, 0))
+        tk.Button(head, text="Reset all", command=self.reset_all, bg=p["surface2"], fg=p["text"], relief="flat", font=theme.font("SMALL"), padx=6, pady=0).pack(side="right")
+        for i, (key, name) in enumerate(ssets.HEX612_LEVEL_SLIDERS):
+            spec = sp_reg.PARAM_BY_KEY[key]
+            cell = tk.Frame(self, bg=p["surface1"]); cell.grid(row=1, column=i, sticky="ew", padx=(6, 4), pady=(0, 2)); self.columnconfigure(i, weight=1)
+            tk.Label(cell, text=name.split(" (")[0], bg=p["surface1"], fg=p["muted"], font=theme.font("SMALL")).pack(side="left")
+            var = tk.DoubleVar(value=float(spec.default)); self.vars[key] = var
+            scale = tk.Scale(cell, from_=spec.min, to=spec.max, resolution=0.1, orient="horizontal", variable=var, showvalue=True, length=theme.scaled(85), bg=p["surface1"], troughcolor=p["surface2"], fg=p["accent"], highlightthickness=0, bd=0, sliderlength=theme.scaled(14), command=lambda _v, k=key: self._on_slider(k))
+            scale.pack(side="left", fill="x", expand=True, padx=2)
+            scale.bind("<Double-Button-1>", lambda e, k=key: (self._reset(k), "break")[1])
+            tk.Button(cell, text="R", command=lambda k=key: self._reset(k), bg=p["surface2"], fg=p["text"], relief="flat", font=theme.font("SMALL"), padx=4, pady=0).pack(side="left")
+        mrow = tk.Frame(self, bg=p["surface1"]); mrow.grid(row=2, column=0, columnspan=n_cols, sticky="ew", padx=8, pady=(2, 4))
+        tk.Label(mrow, text="8ch+Sub:", bg=p["surface1"], fg=p["muted"], font=theme.font("SMALL")).pack(side="left", padx=(0, 6))
+        self._meter_bars = {}
+        for lbl in self.METER_LABELS:
+            mf = tk.Frame(mrow, bg=p["surface1"]); mf.pack(side="left", padx=4)
+            tk.Label(mf, text=lbl, bg=p["surface1"], fg="#00CFFF" if lbl in ("TL", "TR") else ("#FF9900" if lbl == "SUB" else p["muted"]), font=theme.font("SMALL")).pack(side="left", padx=(0, 2))
+            cv = tk.Canvas(mf, width=theme.scaled(42), height=theme.scaled(8), bg="#0A0A0A", highlightthickness=0); cv.pack(side="left")
+            self._meter_bars[lbl] = cv
+        self.sync()
+
+    @property
+    def params(self): return self.tab.engine.spatial_scene.params
+
+    def _on_slider(self, key):
+        if self._syncing: return
+        self.params.set(key, self.vars[key].get(), strict=False); self._update_readout(); self.tab.mirror_levels_to_layout()
+
+    def _reset(self, key):
+        self.params.set(key, sp_reg.PARAM_BY_KEY[key].default, strict=False); self.sync(); self.tab.mirror_levels_to_layout()
+
+    def reset_all(self):
+        for key in ssets.HEX612_LEVEL_KEYS + ("dh_sub_tap_db",): self.params.set(key, sp_reg.PARAM_BY_KEY[key].default, strict=False)
+        self.sync(); self.tab.mirror_levels_to_layout()
+
+    def sync(self):
+        self._syncing = True
+        try:
+            for key, var in self.vars.items():
+                val = float(self.params[key])
+                if abs(float(var.get()) - val) > 1e-9: var.set(val)
+        finally: self._syncing = False
+        self._update_readout(); self.update_status()
+
+    def _update_readout(self): self.readout_lbl.configure(text=ssets.hex612_levels_readout(self.params))
 
     def update_status(self):
         e = self.tab.engine; ch = e._stream_channels_out(); act = bool(getattr(e, "is_active", False))
         on612 = quad_mixer.hex612_levels_active(e.spatial_scene, ch, act); on6 = quad_mixer.hex_levels_active(e.spatial_scene, ch, act)
-        txt = ("active: 6.1.2 (all 8 speakers + sub)" if on612 else ("active: 6.0 hex (6 ear speakers)" if on6 else "stored only (needs Desk Hex / 6.1.2 on a running 6/8-channel stream)"))
+        txt = ("active: 6.1.2 (all 8 speakers + sub)" if on612 else ("active: 6.0 hex fallback (USB detached)" if on6 else "stored only (attach USB dongle on 6ch stream)"))
         self.status_lbl.configure(text=txt, fg=theme.PALETTE["accent"] if (on612 or on6) else theme.PALETTE["muted"])
+
+    def update_meters(self, live):
+        e = self.tab.engine; pks = getattr(e, "channel_peaks", None) if live else None; sub_pk = float(getattr(e, "sub_peak", 0.0)) if live else 0.0
+        for idx, lbl in enumerate(self.METER_LABELS):
+            cv = self._meter_bars[lbl]
+            val = sub_pk if lbl == "SUB" else (float(pks[idx]) if (pks is not None and idx < len(pks)) else 0.0)
+            try:
+                w = max(1, int(cv.winfo_width() or theme.scaled(42))); h = max(1, int(cv.winfo_height() or theme.scaled(8)))
+                cv.delete("all"); fw = int(min(1.0, max(0.0, val)) * w)
+                if fw > 0:
+                    col = "#FF4444" if val > 0.92 else ("#FF9900" if lbl == "SUB" else ("#00CFFF" if lbl in ("TL", "TR") else "#00FF66"))
+                    cv.create_rectangle(0, 0, fw, h, fill=col, outline="")
+            except tk.TclError: pass
 
 
 class Tab(BaseTab):
@@ -512,6 +589,7 @@ class Tab(BaseTab):
         self.master_strip.grid(row=0, column=1, sticky="ns", padx=(4, 8), pady=8)
         self.levels_strip = QuadLevelsStrip(self, self)
         self.hex_levels_strip = HexLevelsStrip(self, self)
+        self.hex612_levels_strip = Hex612LevelsStrip(self, self)
         self._update_active_levels_strip()
         self._rebuild_tracks()
         theme.add_scale_listener(self._on_scale)
@@ -530,8 +608,10 @@ class Tab(BaseTab):
             self.master_strip.grid(row=0, column=1, sticky="ns", padx=(4, 8), pady=8)
             self.levels_strip.destroy()
             self.hex_levels_strip.destroy()
+            self.hex612_levels_strip.destroy()
             self.levels_strip = QuadLevelsStrip(self, self)
             self.hex_levels_strip = HexLevelsStrip(self, self)
+            self.hex612_levels_strip = Hex612LevelsStrip(self, self)
             self._update_active_levels_strip()
             self._rebuild_tracks()
             self.sync_states()
@@ -566,21 +646,26 @@ class Tab(BaseTab):
         self.master_strip.sync()
         self.levels_strip.sync()
         self.hex_levels_strip.sync()
+        self.hex612_levels_strip.sync()
         self._update_active_levels_strip()
 
+    def _is_hex612_ui(self):
+        sc = self.engine.spatial_scene; preset = str(getattr(sc, "layout_preset", "")).strip().lower()
+        return (preset == "desk_hex_612" or ssets.HEX612_SET.matches_speakers(getattr(sc, "speakers", ())) or self.engine._stream_channels_out() >= 8)
+
     def _is_hex_ui(self):
-        sc = self.engine.spatial_scene
-        preset = str(getattr(sc, "layout_preset", "")).strip().lower()
-        return (preset in ("desk_hex", "desk_hex_612")
-                or ssets.HEX_SET.matches_speakers(getattr(sc, "speakers", ()))
-                or self.engine._stream_channels_out() >= 6)
+        sc = self.engine.spatial_scene; preset = str(getattr(sc, "layout_preset", "")).strip().lower()
+        return (preset == "desk_hex" or ssets.HEX_SET.matches_speakers(getattr(sc, "speakers", ())) or self.engine._stream_channels_out() >= 6)
 
     def _update_active_levels_strip(self):
-        if self._is_hex_ui():
-            self.levels_strip.grid_remove()
+        if self._is_hex612_ui():
+            self.levels_strip.grid_remove(); self.hex_levels_strip.grid_remove()
+            self.hex612_levels_strip.grid(row=1, column=0, columnspan=2, sticky="ew", padx=8, pady=(0, 8))
+        elif self._is_hex_ui():
+            self.levels_strip.grid_remove(); self.hex612_levels_strip.grid_remove()
             self.hex_levels_strip.grid(row=1, column=0, columnspan=2, sticky="ew", padx=8, pady=(0, 8))
         else:
-            self.hex_levels_strip.grid_remove()
+            self.hex_levels_strip.grid_remove(); self.hex612_levels_strip.grid_remove()
             self.levels_strip.grid(row=1, column=0, columnspan=2, sticky="ew", padx=8, pady=(0, 8))
 
     # ---- Quad / Hex levels: mirrored with the Layout tab ------------------------------ #
@@ -588,6 +673,7 @@ class Tab(BaseTab):
         """Layout tab -> Mixer tab: re-read Quad and Hex sliders from the settings."""
         self.levels_strip.sync()
         self.hex_levels_strip.sync()
+        self.hex612_levels_strip.sync()
         self._update_active_levels_strip()
 
     def mirror_levels_to_layout(self):
@@ -617,4 +703,6 @@ class Tab(BaseTab):
         self.master_strip.update_meter(live)
         self.levels_strip.update_status()
         self.hex_levels_strip.update_status()
+        self.hex612_levels_strip.update_status()
+        self.hex612_levels_strip.update_meters(live)
         self._update_active_levels_strip()

@@ -1,5 +1,23 @@
 # Changelog
 
+## v082 Complete 6.1.2 Full-Stack & All-Tabs GUI Integration Audit
+- **Full 7-tab & live Tkinter (`xvfb-run`) integration pass (23 Dec 2026):**
+  - Fixed `speaker_sets.hex612_levels_readout` (`NameError: hex612_effective_db` -> `hex612_group_gains_db`) and `spatial_params.py` (`kind="choice"` -> `kind="enum"` so Layout dropdowns render as read-only Comboboxes).
+  - Fixed `app.py` `_save_settings()`, `mount_engine()`, and `on_audio_settings_change()` so mounting or changing audio settings never wipes saved 6.1.2 USB keys (`usb_enabled`, `usb_device`, `usb_hostapi`, `dh612_latency_mode`, `dh612_align_delay_ms`, `usb_ratio_cache`).
+  - Added top-bar `6.1.2 8ch [STATE]` sync readout and `heard_playhead` tracking (`P05b`, `P10b`) in `app.py`.
+  - Cleaned up `tab_audio.py` (removed orphan `after(300)` timer; driven by `on_tick()`; added **Calibrate D** button).
+  - Upgraded `debug_center.py` & `debug_log.py` (`P10b`): added `6.1.2 SYNC` Engine card, USB drift/error history plot in Load tab, **EXPORT 6.1.2 SYNC CSV** button, and rich USB/mode/`D` lines in Debug Report (keeping `"USB drift (6.1.2)"` key intact).
+  - Upgraded `tab_mixer.py` & `audio_engine.py` (`P11a`): separate `HexLevelsStrip` (6.0 hex, 4 sliders) and `Hex612LevelsStrip` (6.1.2 dome, 6 sliders + **8ch + SUB** live peak meters + `engine.sub_peak`).
+  - Upgraded `waveform_widget.py` (`P11b`): added **`HT`** (`send_to_heights`) toggle checkbox in `TrackHeader`.
+  - Upgraded `tab_layout.py` (`P12a`): exposed all 10 6.1.2 registry parameters, mirrored `Heights TL/TR` + `Sub Tap USB` sliders with Mixer, and rendered the **`SUB (.1 USB)`** floor icon in the 3D viewport.
+  - Upgraded `tab_spatial.py` (`P12b`): renamed cage toggle to **`Speaker Cage`** and added bed-mode HUD notice (`Head Tracking & XTC bypassed`).
+  - Upgraded `capture_recorder.py`, `audio_engine.py`, and `tab_lab.py` (`P04b`, `P12c`): dual-device `usb_output.wav` capture (backwards-compatible with 7-arg `feed()` stubs), `usb_612` sync metadata in `meta.json`, and **`6.1.2 Drift & Sync`** Lab preset.
+  - Upgraded `spatial_export_dialog.py` (`P13a`): auto-checks and highlights `bed_612` (`6.1.2 Dome Bed WAV`) for `desk_hex_612` projects.
+  - Added live 7-tab Tkinter GUI test suite `tests/test_hex_612_gui.py`. Verified **322 tests** across 24 DSP, sync, engine, and live `xvfb-run` GUI suites (153/153 `.py` files compiled cleanly).
+
+## v081 Audio Tab 6.1.2 UI Fix
+- Fixed `tab_audio.py` not loading in `tabs.load_tab("audio")` (renamed class to `Tab(BaseTab)`, fixed `ScrollableFrame.body`, `ui_theme.PALETTE["surface1"]`, `theme.font(...)`, and `[Host API]` USB label parsing) so the **6.1.2 Secondary USB Interface** selector, Attach/Detach/Reconnect, Latency Mode, Ear Delay D, SYNC light, and 1-by-1 speaker tests render right below Audio Devices & Calibration. Also restored saved USB dongle & latency mode settings on startup in `app.py`.
+
 ## v080 Full 6.1.2 Integration (PLAN_612 P00a..P14 + basic 8-ch calibration)
 - **Full 6.1.2 end-to-end integration (22 Dec 2026):**
   - **Probe & Calibration (P00a, P08b):** Added `tools/probe_612.py`, `run_probe_612.bat`, `docs/PLAN_612/MEASUREMENTS_612.md`, and 8-speaker matched-filter phone delay calibration (`build_delay_train_612`, `analyze_hex612_delays`) in `tools/speaker_probe.py`.

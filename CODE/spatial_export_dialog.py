@@ -77,6 +77,7 @@ class SpatialExportDialog(tk.Toplevel):
         self.status_var = tk.StringVar(value="Select one or more formats and click RENDER SELECTED.")
 
         default_checked = {"binaural_mp3", "binaural_wav", "laptop_mp3", "atmos_adm"}
+        if str(getattr(self.engine.spatial_scene, "layout_preset", "")).strip().lower() == "desk_hex_612": default_checked.add("bed_612")
         self.fmt_vars = {
             key: tk.BooleanVar(value=(key in default_checked))
             for key, _label, _suf in sexp.EXPORT_FORMATS
@@ -145,7 +146,7 @@ class SpatialExportDialog(tk.Toplevel):
         fbox.columnconfigure(0, weight=1)
 
         for row_i, (key, label, suffix) in enumerate(sexp.EXPORT_FORMATS):
-            fg = p["accent"] if key in ("atmos_adm", "binaural_mp3", "laptop_mp3") else p["text"]
+            fg = p["accent"] if key in ("atmos_adm", "bed_612", "binaural_mp3", "laptop_mp3") else p["text"]
             cb = tk.Checkbutton(
                 fbox,
                 text=f"{label}    [{suffix}]",

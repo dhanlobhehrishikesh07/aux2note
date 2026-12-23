@@ -337,7 +337,7 @@ class Tab(BaseTab):
                    command=lambda: self._zoom_cam(1.0 / 1.18)).pack(side="left", padx=1)
 
         for text, var in (("All Trails", self.show_trails_var),
-                          ("7.1.4 Cage", self.show_speakers_var),
+                          ("Speaker Cage", self.show_speakers_var),
                           ("All Labels", self.show_all_labels_var)):
             tk.Checkbutton(
                 cam_bar, text=text, variable=var, command=self.redraw_stage,
@@ -991,8 +991,10 @@ class Tab(BaseTab):
                     font=theme.font("UI_BOLD") if is_sel else theme.font("SMALL"),
                 )
 
+        omode = str(scene.params["output_mode"]) if hasattr(scene, "params") else "headphones"
+        bed_note = f"  |  BED {scene.layout_preset.upper()} (Head Tracking & XTC bypassed)" if omode == "multi_speakers" else ""
         hud_lines = [
-            f"3D Stage: {n_3d_active}/{n_tracks} active 3D  |  Mode: {scene.listening_mode.upper()}  |  t = {t_sec:.2f} s" + (f"  |  CB {self.engine.cpu_load() * 100:.0f}% / MT {self.engine.lookahead_cpu_load() * 100:.0f}%" if self.engine.lookahead_active else f"  |  CPU {self.engine.cpu_load() * 100:.0f}%")
+            f"3D Stage: {n_3d_active}/{n_tracks} active 3D  |  Mode: {scene.listening_mode.upper()}{bed_note}  |  t = {t_sec:.2f} s" + (f"  |  CB {self.engine.cpu_load() * 100:.0f}% / MT {self.engine.lookahead_cpu_load() * 100:.0f}%" if self.engine.lookahead_active else f"  |  CPU {self.engine.cpu_load() * 100:.0f}%")
         ]
         if sel_info is not None:
             t, x, y, z, az, el, dist = sel_info

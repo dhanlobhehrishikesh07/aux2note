@@ -22,7 +22,8 @@ LEVEL_COLORS = {"DEBUG": "#6C8F6C", "INFO": "#00FF66", "WARN": "#FFCC00",
 MAX_LINES = 500
 TAB_LOG, TAB_ENGINE, TAB_DEVICES, TAB_TRACKS, TAB_LOAD, TAB_REPORT = range(6)
 CARDS = (("state", "STATE"), ("mode", "MODE"), ("cpu", "CPU"), ("rtt", "ROUND TRIP"),
-         ("drops", "DROPOUTS"), ("split", "SPLIT HAND-OFF"), ("blocks", "BLOCKS"), ("peak", "PEAK L / R / IN"))
+         ("drops", "DROPOUTS"), ("split", "SPLIT HAND-OFF"), ("usb612", "6.1.2 SYNC"),
+         ("blocks", "BLOCKS"), ("peak", "PEAK L / R / IN"))
 
 
 def _sort_key(v):
@@ -191,17 +192,21 @@ class DebugCenter(ttk.LabelFrame):
         return tv
 
     def _tab_load(self):
-        f = ttk.Frame(self.nb)
-        f.columnconfigure(0, weight=1)
-        f.rowconfigure(1, weight=1)
+        f = ttk.Frame(self.nb); f.columnconfigure(0, weight=1); f.rowconfigure(1, weight=1); f.rowconfigure(3, weight=1)
         self.nb.add(f, text=" Load ")
-        self.load_lbl = ttk.Label(f, text="Mount the audio engine to see the callback time per block.",
-                                  style="Muted.TLabel")
+        self.load_lbl = ttk.Label(f, text="Mount the audio engine to see the callback time per block.", style="Muted.TLabel")
         self.load_lbl.grid(row=0, column=0, sticky="w", pady=(4, 4))
-        self.load_canvas = tk.Canvas(f, bg="#0A0A0A", highlightthickness=0,
-                                     height=theme.scaled(200))
+        self.load_canvas = tk.Canvas(f, bg="#0A0A0A", highlightthickness=0, height=theme.scaled(140))
         self.load_canvas.grid(row=1, column=0, sticky="nsew")
         self.load_canvas.bind("<Configure>", lambda e: self.draw_load())
+        usb_hdr = ttk.Frame(f); usb_hdr.grid(row=2, column=0, sticky="ew", pady=(8, 2))
+        self.usb_sync_lbl = ttk.Label(usb_hdr, text="6.1.2 USB Sync History (ppm / error ms / fill ms): idle", style="Muted.TLabel")
+        self.usb_sync_lbl.pack(side="left")
+        self.export_sync_btn = ttk.Button(usb_hdr, text="EXPORT 6.1.2 SYNC CSV", style="Neutral.TButton", command=self.export_usb_sync_csv)
+        self.export_sync_btn.pack(side="right")
+        self.usb_sync_canvas = tk.Canvas(f, bg="#0A0A0A", highlightthickness=0, height=theme.scaled(110))
+        self.usb_sync_canvas.grid(row=3, column=0, sticky="nsew")
+        self.usb_sync_canvas.bind("<Configure>", lambda e: self.draw_usb_sync())
 
     def _tab_report(self):
         f = ttk.Frame(self.nb)
@@ -342,14 +347,14 @@ class DebugCenter(ttk.LabelFrame):
         s = tel.summary()
         snap = dict(dl.engine_snapshot(e))
         rtt = e.measured_rtt_ms()
-        vals = {"state": f"{snap['state']} / {snap['transport']}",
-                "mode": str(snap["mode"]),
+        ds = e.dual_stats() if hasattr(e, "dual_stats") else None
+        usb_card = (f"{ds.get('state', 'ACQUIRE')} | {ds.get('ppm', 0.0):+.1f}ppm | {ds.get('align_err_ms', 0.0):+.2f}ms"
+                    if (ds and ds.get("active")) else ("LOST (6.0)" if getattr(e, "usb_reconnect_needed", False) else "idle"))
+        vals = {"state": f"{snap['state']} / {snap['transport']}", "mode": str(snap["mode"]),
                 "cpu": f"{s['cpu_avg_pct']} % (peak {s['cpu_peak_pct']} %)",
                 "rtt": f"{rtt:.1f} ms measured" if rtt is not None else f"{snap['reported latency (ms)']} ms reported",
-                "drops": f"{tel.xruns} card, {tel.overruns} late",
-                "split": dl.split_text(e),
-                "blocks": str(s["blocks"]),
-                "peak": snap["peak L / R / in"]}
+                "drops": f"{tel.xruns} card, {tel.overruns} late", "split": dl.split_text(e),
+                "usb612": usb_card, "blocks": str(s["blocks"]), "peak": snap["peak L / R / in"]}
         for k, v in vals.items():
             if self.card_vars[k].get() != v:
                 self.card_vars[k].set(v)
@@ -360,6 +365,8 @@ class DebugCenter(ttk.LabelFrame):
         st = e.split_stats() if hasattr(e, "split_stats") else None
         self.card_labels["split"].config(fg=p["error"] if (st and st["underflows"]) else p["text"])
         self.card_labels["state"].config(fg=p["accent"] if e.is_active else p["muted"])
+        usb_st = ds.get("state", "IDLE") if (ds and ds.get("active")) else ("LOST" if getattr(e, "usb_reconnect_needed", False) else "IDLE")
+        self.card_labels["usb612"].config(fg={"LOCKED": p["accent"], "ACQUIRE": p["warn"], "HOLD": p["warn"], "LOST": p["error"]}.get(usb_st, p["muted"]))
 
     def draw_load(self):
         """Callback time per block (last 100 blocks). Full height = 150 % of the block time;
@@ -393,6 +400,41 @@ class DebugCenter(ttk.LabelFrame):
         self.load_lbl.config(
             text=f"block {s['block_ms']} ms | last {s['last_ms']} ms | avg {s['avg_ms']} ms | "
                  f"worst {s['max_ms']} ms | late blocks {s['overruns']}   (red line = block time)")
+        self.draw_usb_sync()
+
+    def draw_usb_sync(self):
+        c = getattr(self, "usb_sync_canvas", None)
+        if c is None: return
+        c.delete("all")
+        w, h = max(c.winfo_width(), 50), max(c.winfo_height(), 40)
+        pad_l, pad_b = theme.scaled(46), theme.scaled(4); gh = max(10, h - pad_b - 4); mid_y = 2 + gh * 0.5
+        c.create_rectangle(pad_l, 2, w - 3, h - pad_b, outline="#333333")
+        c.create_line(pad_l, mid_y, w - 3, mid_y, fill="#444444", dash=(2, 4))
+        c.create_text(pad_l - 4, mid_y, text="0", anchor="e", fill="#777777", font=theme.font("SMALL"))
+        tel = self.engine.telemetry
+        ppm, err, fill = tel.usb_history() if hasattr(tel, "usb_history") else ([], [], [])
+        if len(ppm) < 2:
+            self.usb_sync_lbl.config(text=f"6.1.2 USB Sync History: {getattr(tel, 'usb_state', 'IDLE')} (attach USB to plot)"); return
+        dx = (w - pad_l - 6) / float(max(1, len(ppm) - 1))
+        for arr, smax, col in ((ppm, 500.0, "#00CFFF"), (err, 2.0, "#00FF66")):
+            pts = []
+            for i, v in enumerate(arr):
+                pts.extend((pad_l + 2 + i * dx, mid_y - max(-1.0, min(1.0, float(v) / smax)) * (gh * 0.45)))
+            if len(pts) >= 4: c.create_line(*pts, fill=col, width=1.5)
+        self.usb_sync_lbl.config(text=f"6.1.2 USB Sync [{tel.usb_state}]: ppm={tel.usb_ppm:+.1f} | err={tel.usb_align_err_ms:+.2f} ms | fill={tel.usb_fill_ms:.1f} ms | xruns={tel.usb_xruns}")
+
+    def export_usb_sync_csv(self, out_path=None):
+        import csv, os, time as _t
+        tel = self.engine.telemetry
+        ppm, err, fill = tel.usb_history() if hasattr(tel, "usb_history") else ([], [], [])
+        if out_path is None:
+            os.makedirs(self.dlog.log_dir, exist_ok=True)
+            out_path = os.path.join(self.dlog.log_dir, _t.strftime("sync_612_%Y%m%d_%H%M%S.csv"))
+        with open(out_path, "w", encoding="utf-8", newline="") as fh:
+            w = csv.writer(fh); w.writerow(("sample_idx", "ppm", "align_err_ms", "fill_ms"))
+            for i in range(len(ppm)): w.writerow((i, f"{float(ppm[i]):.3f}", f"{float(err[i]):.4f}", f"{float(fill[i]):.3f}"))
+        self.dlog.add(f"[6.1.2] Exported sync CSV ({len(ppm)} rows): {out_path}", "SUCCESS")
+        return out_path
 
     def show_report(self):
         text = dl.build_report(self.engine, self.get_settings(), self.dlog,

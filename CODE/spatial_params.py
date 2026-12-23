@@ -831,13 +831,13 @@ PARAM_REGISTRY = (
     ),
     ParamSpec(
         key="dh612_latency_mode", group="Desk Hex", label="6.1.2 Latency Mode", unit="",
-        kind="choice", default="aligned", choices=("aligned", "live"),
+        kind="enum", default="aligned", choices=("aligned", "live"),
         description="aligned delays ear speakers (0..5) by D so ears, heights, and sub arrive together; live sets D=0 for lowest recording latency.",
         math_note="aligned: delay_ear = dh612_align_delay_ms; live: delay_ear = 0 ms.",
     ),
     ParamSpec(
         key="dh612_live_heights", group="Desk Hex", label="6.1.2 Live Mode Heights/Sub", unit="",
-        kind="choice", default="mute", choices=("mute", "play"),
+        kind="enum", default="mute", choices=("mute", "play"),
         description="In live mode (D=0), mute heights/sub (default, avoids late arrival) or leave them playing.",
         math_note="Applied only when dh612_latency_mode == 'live'; mute scales USB feed (ch 6,7) by 0.",
     ),
@@ -849,13 +849,13 @@ PARAM_REGISTRY = (
     ),
     ParamSpec(
         key="dh_sub_sum_mode", group="Desk Hex", label="Subwoofer Tap Sum Law", unit="",
-        kind="choice", default="power", choices=("power", "mean"),
+        kind="enum", default="power", choices=("power", "mean"),
         description="power sums 6 ear channels by 1/sqrt(6) so single-speaker bass is full; mean divides by 6 (legacy v072).",
         math_note="power: sub_in = sum(FL..RR)/sqrt(6); mean: sub_in = sum(FL..RR)/6.",
     ),
     ParamSpec(
         key="dh_sub_polarity", group="Desk Hex", label="Subwoofer Tap Polarity", unit="",
-        kind="choice", default="normal", choices=("normal", "invert"),
+        kind="enum", default="normal", choices=("normal", "invert"),
         description="Polarity of the LR4 sub tap fed to the Altec floor subwoofer (invert if phase cancels with ear speakers at crossover).",
         math_note="Multiplies sub tap by +1 (normal) or -1 (invert).",
     ),

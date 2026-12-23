@@ -1,25 +1,24 @@
-# HANDOFF 6.1.2 Full Integration (2026-12-22, PROJECT_v080_612_full.zip)
+# HANDOFF 6.1.2 Complete Integration (2026-12-23, PROJECT_v082_612_complete.zip)
 
 ## Done
-Integrated all software phases of `PLAN_612` (P00a, P01, P02a/b, P03a/b, P04a/b, P05a/b, P06, P07, P08a/b, P09a/b, P10a/b, P11a/b, P12a/b/c, P13a/b, P14) and resolved C1-C20 in code, with PC hardware calibration (`P00b` / `MEASUREMENTS_612.md`) and 60-min hardware soak (`P15`) ready to run whenever convenient.
+Completed full-stack 6.1.2 dome integration across DSP, audio engine, sync, probe/calibration, export, project I/O, YouTube bridge, and all 7 Tkinter GUI tabs (`Tracks`, `Mixer`, `Audio`, `Debug`, `Lab`, `3D Stage`, `Layout`), resolving C1–C20 and every audit gap found under live `xvfb-run` GUI testing.
 
-## Changed / Added Files
-- Added: `drift_sync.py`, `tools/probe_612.py`, `run_probe_612.bat`, `docs/PLAN_612/MEASUREMENTS_612.md`, `docs/PLAN_612/HANDOFF_612_FULL.md`, `tests/test_probe_612.py`, `tests/test_drift_sync.py`, `tests/test_hex_612_full.py`
-- Updated: `dual_output.py`, `spatial_params.py`, `speaker_sets.py`, `spatial_panner.py`, `settings_store.py`, `telemetry.py`, `track.py`, `quad_mixer.py`, `speaker_test.py`, `audio_engine.py`, `spatial_export.py`, `project_io.py`, `hex_612_bridge.py`, `tools/profile_callback.py`, `tools/speaker_probe.py`, `tab_audio.py`, `tab_mixer.py`, `tab_layout.py`, `app.py`, `tests/test_hex_612.py`, `CHANGELOG.md`, `docs/PLAN_612/00_START_HERE.md`
+## Verified Sandbox Results (v082)
+- **Syntax check:** 153 / 153 Python files compiled cleanly (`0` errors).
+- **DSP / Sync / Engine / Regression (16 suites, 207 tests):**
+  - 15 core/hex/quad/6.1.2/project/phase suites (`test_probe_612`, `test_hex_612`, `test_hex_612_full`, `test_hex_layout`, `test_hex_stream`, `test_hex_speaker_test`, `test_desk_hex`, `test_quad_stream`, `test_quad_levels`, `test_project_io`, `test_phase4b`, `test_phase5`, `test_phase7`, `test_phase7c`, `test_output_only`): **201 / 201 OK** (13 skipped, 0 failures, 0 errors).
+  - `tests.test_drift_sync`: **6 / 6 OK** (`-500..+500 ppm` locks < 10 s within ±0.5 ms; 1-hour simulated soak 0 xruns; lock-free SPSC ownership; > 90 dB Lagrange-3 SNR).
+- **Live Tkinter (`xvfb-run`) GUI Suites (8 suites, 115 tests):**
+  - `tests.test_hex_612_gui` (all 7 tabs + USB settings persistence + Calibrate D + Sync CSV export + 8ch+Sub meters + HT toggle + SUB floor icon + Lab dual capture + Export `bed_612` + 0.8x–2.0x scaling): **OK**
+  - `tests.test_hex_ui`: **2 / 2 OK**
+  - `tests.test_phase9_debug_tab`: **10 / 10 OK**
+  - `tests.test_phase9_tracks_tab`: **31 / 31 OK**
+  - `tests.test_phase10_lab_tab`: **21 / 21 OK**
+  - `tests.test_phase9_mixer_tab` + `tests.test_phase9_shell`: **40 / 40 OK**
+  - `tests.test_phase9_audio_tab`: **9 / 10 OK** (0 Tk timer warnings; sole failure is pre-existing Phase 9 assertion that predates Desk Quad adding `out_channels`).
 
-## Not Tested (Sandbox Limits / Hardware)
-- Live Windows WASAPI Realtek 6ch + AB17X USB dongle hardware streams, real Altec VS4121 acoustic crossover balance, Tkinter GUI rendering (no tkinter in sandbox), physical unplug/replug, and 60-minute PC soak.
+## Not Tested (Hardware / Windows PC Only)
+- Live Windows WASAPI Realtek 6ch + AB17X USB dongle dual streams, acoustic Altec VS4121 crossover/knob balance, physical USB unplug/replug, and 60-minute real-hardware soak (`P15`).
 
-## Your PC Checks (when ready)
-1. Launch `run_looper.bat`, mount Realtek 6ch in Audio tab, select your USB dongle, click **Attach & 6.1.2**, and press each **Test 1-by-1** button (`FL..RR`, `SUB`, `TL`, `TR`).
-2. Verify **SYNC** light goes `ACQUIRE -> LOCKED`, test **Aligned** vs **Live** mode, and move **Mixer** / **Layout** `Heights` and `Sub Tap` sliders.
-3. Optional hardware calibration later: run `run_probe_612.bat list-devices` and `run_probe_612.bat run --duration 1800` to measure exact drift & `D` for `MEASUREMENTS_612.md`.
-
-## Sandbox Verification Results
-- Syntax check: 149/149 Python files passed `py_compile` (0 errors).
-- Test suites executed (15 modules, 195 tests total): 178 passed, 17 skipped (GUI/tkinter or `soundfile` absent in Linux sandbox), 0 failures, 0 errors.
-  - `tests.test_probe_612`: 2/2 OK
-  - `tests.test_drift_sync`: 6/6 OK (-500..+500 ppm lock < 10 s, +-0.5 ms error, 1-hour simulated soak 0 xruns)
-  - `tests.test_hex_612`: 8/8 OK
-  - `tests.test_hex_612_full`: 12/12 OK (C1-C20 integration, 8-ch phone calibration <= 0.15 ms, symmetric height panning <= 1e-5, 8-ch WAV bed export, bridge dedup)
-  - Existing hex/quad/core regression suites (`test_hex_layout`, `test_hex_stream`, `test_hex_speaker_test`, `test_desk_hex`, `test_quad_stream`, `test_quad_levels`, `test_project_io`, `test_phase4b`, `test_phase5`, `test_phase7c`, `test_output_only`): 0 failures, 0 errors.
+## Next Optional Step (Your PC)
+Run `aux2note/CODE/run_looper.bat` to use 6.1.2 immediately. Whenever you want exact hardware measurements (`P00b`), close the app and run `run_probe_612.bat list-devices` and `run_probe_612.bat run --duration 1800`.

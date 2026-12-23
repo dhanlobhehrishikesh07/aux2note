@@ -313,6 +313,7 @@ class TrackHeader(ttk.Frame):
         self.mute_var = tk.BooleanVar(value=self.track.mute)
         self.solo_var = tk.BooleanVar(value=self.track.solo)
         self.loop_var = tk.BooleanVar(value=self.track.loop_enabled)
+        self.heights_var = tk.BooleanVar(value=bool(getattr(self.track, "send_to_heights", False)))
 
         def toggle_arm():
             self.engine.arm_track(self.track, self.arm_var.get())
@@ -336,6 +337,10 @@ class TrackHeader(ttk.Frame):
             self.track.loop_enabled = self.loop_var.get()
             self.on_change()
 
+        def toggle_heights():
+            self.track.send_to_heights = bool(self.heights_var.get())
+            self.on_change()
+
         chk_style = dict(bg="#1A1A1A", activebackground="#1A1A1A", selectcolor="#2A2A2A", anchor="w")
         self.arm_chk = tk.Checkbutton(col, text="ARM", variable=self.arm_var, command=toggle_arm,
                                        fg="#FF5555", **chk_style)
@@ -346,16 +351,17 @@ class TrackHeader(ttk.Frame):
         solo_chk = tk.Checkbutton(col, text="SOLO", variable=self.solo_var, command=toggle_solo,
                                    fg="#00CFFF", **chk_style)
         self._always.append((solo_chk, dict(x=116, y=26, width=56)))
-        self.loop_chk = tk.Checkbutton(col, text="LOOP CLIP", variable=self.loop_var, command=toggle_loop,
-                                        fg="#00FF66", **chk_style)
-        self._row2.append((self.loop_chk, dict(x=4, y=48, width=90)))
-        for chk in (self.arm_chk, mute_chk, solo_chk, self.loop_chk):
+        self.loop_chk = tk.Checkbutton(col, text="LOOP", variable=self.loop_var, command=toggle_loop, fg="#00FF66", **chk_style)
+        self._row2.append((self.loop_chk, dict(x=4, y=48, width=56)))
+        self.heights_chk = tk.Checkbutton(col, text="HT", variable=self.heights_var, command=toggle_heights, fg="#B266FF", **chk_style)
+        self._row2.append((self.heights_chk, dict(x=62, y=48, width=40)))
+        for chk in (self.arm_chk, mute_chk, solo_chk, self.loop_chk, self.heights_chk):
             self._fonts.append((chk, "Segoe UI", 8, None))
 
         btn_style = dict(bg="#2A2A2A", fg="#DDDDDD", activebackground="#3A3A3A", activeforeground="#FFFFFF",
                          relief="flat", bd=0, highlightthickness=0, padx=0, pady=0)
         self.fx_btn = tk.Button(col, text="FX", command=lambda: self.on_open_fx(self.track), **btn_style)
-        self._row2.append((self.fx_btn, dict(x=100, y=46, width=40, height=19)))
+        self._row2.append((self.fx_btn, dict(x=104, y=46, width=36, height=19)))
         self.rm_btn = tk.Button(col, text="X", command=self._confirm_remove, **btn_style)
         self._row2.append((self.rm_btn, dict(x=146, y=46, width=30, height=19)))
         self._fonts.append((self.fx_btn, "Segoe UI", 8, "bold"))
@@ -483,6 +489,7 @@ class TrackHeader(ttk.Frame):
         self.mute_var.set(self.track.mute)
         self.solo_var.set(self.track.solo)
         self.loop_var.set(self.track.loop_enabled)
+        self.heights_var.set(bool(getattr(self.track, "send_to_heights", False)))
         self.vol_scale.set(self.track.gain)
         self.pan_scale.set(self.track.pan)
         self.vol_readout.config(text=self._fmt_vol(self.track.gain))

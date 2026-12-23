@@ -1,5 +1,11 @@
 # Change log (reconstructed from saved folders)
 
+## M47
+
+v082 (with v081): audit of all tabs and fixes for settings saving and mounting.
+
+[Details](versions/M47.md)
+
 ## M46
 
 v080: full 6.1.2 integration with device probe, clock drift sync and basic eight-channel calibration.

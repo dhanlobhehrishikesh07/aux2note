@@ -1,0 +1,75 @@
+LIVE LOOPER PRO 2.0 DEBUG REPORT  2026-12-23 15:09:27
+
+== VERSIONS ==
+OS: Linux-4.19.0-gvisor-x86_64-with-glibc2.36
+Python: 3.10.16 (64bit)
+numpy: 1.26.3
+scipy: 1.12.0
+sounddevice: installed
+soundfile: installed
+lameenc: not installed
+Power plan: n/a (not Windows or could not be read)
+
+== SETTINGS ==
+block_size: 160
+calibration: None
+driver: Windows WASAPI
+exclusive: True
+in_device: 
+out_channels: 2
+out_device: 
+record_offset_ms: 0.0
+sample_rate: 48000
+split: False
+
+== ENGINE ==
+state: IDLE
+transport: STOPPED
+mode: IDLE
+config: -
+sample rate / block: 48000 Hz / 160
+measured clock: -
+reported latency (ms): 0.0
+measured RTT (ms): -
+record offset (samples): 0
+CPU (ours): 0.0 % (peak 0.0 %)
+CPU (PortAudio): -
+xruns / overruns: 0 / 0
+split stream: -
+USB drift (6.1.2): -
+6.1.2 mode / D (ms): aligned / D=0.0 ms
+blocks processed: 0
+tracks: 0
+playhead (s): 0.00
+peak L / R / in: 0.00 / 0.00 / 0.00
+test signal: off
+log queue (GUI): -
+
+== TELEMETRY ==
+blocks: 0
+cpu_avg_pct: 0.0
+cpu_peak_pct: 0.0
+last_ms: 0.0
+avg_ms: 0.0
+max_ms: 0.0
+block_ms: 0.0
+measured_sr: None
+clock_ratio: None
+clock_drift_pct: None
+xruns: 0
+overruns: 0
+usb_state: IDLE
+usb_ppm: 0.0
+usb_align_err_ms: 0.0
+usb_fill_ms: 0.0
+usb_xruns: 0
+input_underflow: 0
+input_overflow: 0
+output_underflow: 0
+output_overflow: 0
+
+== CALIBRATION ==
+none
+
+== LAST 100 LOG LINES ==
+15:09:27 INFO  [SYS] marker for report

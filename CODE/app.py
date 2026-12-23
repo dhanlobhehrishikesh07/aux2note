@@ -64,6 +64,16 @@ class LiveLooperApp:
         theme.add_scale_listener(self._on_ui_scale)
         self.engine = AudioEngine(sample_rate=self.settings["sample_rate"],
                                   block_size=self.settings["block_size"], log=self.log)
+        # Restore saved 6.1.2 USB dongle & latency mode settings into engine on startup
+        self.engine.configure_secondary_output(
+            enabled=bool(self.settings.get("usb_enabled", False)),
+            device_name=str(self.settings.get("usb_device", "")),
+            hostapi=str(self.settings.get("usb_hostapi", "")),
+            ratio_cache=self.settings.get("usb_ratio_cache") or {},
+        )
+        if hasattr(self.engine, "spatial_scene") and hasattr(self.engine.spatial_scene, "params"):
+            self.engine.spatial_scene.params.set("dh612_latency_mode", self.settings.get("dh612_latency_mode", "aligned"), strict=False)
+            self.engine.spatial_scene.params.set("dh612_align_delay_ms", float(self.settings.get("dh612_align_delay_ms", 0.0)), strict=False)
         self.current_project_path = None
         self.export_in_progress = False
         self._last_xruns = 0
@@ -283,8 +293,8 @@ class LiveLooperApp:
                 else:
                     self.audio_panel.apply_settings(old)
                 return
-        self.settings = new
-        self._save_settings(new)
+        merged = dict(self.settings); merged.update(new); self.settings = merged
+        self._save_settings(merged)
 
     def _build_top_bar(self):
         p = theme.PALETTE
@@ -424,11 +434,25 @@ class LiveLooperApp:
         return new
 
     def _save_settings(self, settings):
-        """Save audio settings together with the current UI scale (the audio panel does not know it)."""
+        """Save audio settings together with UI scale and persistent 6.1.2 USB keys."""
+        usb_keys = ("usb_enabled", "usb_device", "usb_hostapi", "dh612_latency_mode", "dh612_align_delay_ms", "usb_ratio_cache")
+        prev = dict(self.settings) if isinstance(getattr(self, "settings", None), dict) else {}
         data = dict(settings)
+        for k in usb_keys:
+            if k not in data and k in prev:
+                data[k] = prev[k]
+        eng_cfg = getattr(self.engine, "_usb_cfg", None)
+        if isinstance(eng_cfg, dict):
+            if "usb_enabled" not in settings and "enabled" in eng_cfg:
+                data["usb_enabled"] = bool(eng_cfg["enabled"])
+            if "usb_device" not in settings and eng_cfg.get("device_name") is not None:
+                data["usb_device"] = str(eng_cfg.get("device_name") or "")
+            if "usb_hostapi" not in settings and eng_cfg.get("hostapi") is not None:
+                data["usb_hostapi"] = str(eng_cfg.get("hostapi") or "")
+            if isinstance(eng_cfg.get("ratio_cache"), dict) and eng_cfg["ratio_cache"]:
+                data["usb_ratio_cache"] = dict(eng_cfg["ratio_cache"])
         data["ui_scale"] = theme.get_scale()
-        self.settings = dict(self.settings)
-        self.settings["ui_scale"] = data["ui_scale"]
+        self.settings = dict(data)
         return settings_store.save_settings(data)
 
     def _on_ui_scale(self, scale):
@@ -687,7 +711,7 @@ class LiveLooperApp:
             if not out_only:
                 self._restore_calibration()
             self._applied_settings = self.audio_panel.get_settings()
-            self.settings = dict(self._applied_settings)
+            merged = dict(self.settings); merged.update(self._applied_settings); self.settings = merged
             self._save_settings(self.settings)
             self.play_btn.config(state="normal", text="\u25B6 PLAY", style="Action.TButton")
             self.rewind_btn.config(state="normal")
@@ -762,7 +786,7 @@ class LiveLooperApp:
             self.audio_panel.set_calibration(cal)
             self.audio_panel.set_offset_ms(res["rtt_ms"])
             self._applied_settings = self.audio_panel.get_settings()
-            self.settings = dict(self._applied_settings)
+            merged = dict(self.settings); merged.update(self._applied_settings); self.settings = merged
             self._save_settings(self.settings)
             self.engine.record_latency_samples = settings_store.ms_to_samples(
                 self.audio_panel.record_offset_ms(), self.engine.sample_rate)
@@ -948,7 +972,8 @@ class LiveLooperApp:
     # ------------------------------------------------------------------ #
     def tick_playhead(self):
         self.engine.housekeeping()
-        sec = self.engine.playhead / float(self.engine.sample_rate)
+        ph = getattr(self.engine, "heard_playhead", self.engine.playhead)
+        sec = ph / float(self.engine.sample_rate)
         self._set_time(sec)
         # Only redraw 100+ waveform playhead lines when the Tracks tab is visible
         if self.current_tab_name() == "tracks":
@@ -971,8 +996,19 @@ class LiveLooperApp:
             load = tel.cpu_load()
             color = load_color(load, peak)
             transport = "PLAYING" if self.engine.is_playing else "STOPPED"
-            self.status_lbl.config(text=f"RUNNING [{transport}]", fg=color)
-            self.stats_lbl.config(text=format_status(self.engine, with_rtt=False), fg=color)
+            ch_out = self.engine._stream_channels_out() if hasattr(self.engine, "_stream_channels_out") else 2
+            ds = self.engine.dual_stats() if hasattr(self.engine, "dual_stats") else None
+            if ch_out >= 8 and ds and ds.get("active"):
+                sync_st = str(ds.get("state", "ACQUIRE"))
+                self.status_lbl.config(text=f"RUNNING [{transport}] | 6.1.2 8ch [{sync_st}]", fg=color)
+                usb_note = f"  |  USB {sync_st} {ds.get('ppm', 0.0):+.1f}ppm err {ds.get('align_err_ms', 0.0):+.2f}ms"
+            elif getattr(self.engine, "usb_reconnect_needed", False):
+                self.status_lbl.config(text=f"RUNNING [{transport}] | 6.0 [USB LOST]", fg=theme.PALETTE["warn"])
+                usb_note = "  |  USB LOST (6.0 hex)"
+            else:
+                self.status_lbl.config(text=f"RUNNING [{transport}]", fg=color)
+                usb_note = ""
+            self.stats_lbl.config(text=format_status(self.engine, with_rtt=False) + usb_note, fg=color)
             measured = self.engine.measured_rtt_ms() is not None
             self.rtt_lbl.config(text=rtt_text(self.engine),
                                 fg="#00CCFF" if measured else "#888888")
@@ -1171,6 +1207,7 @@ class LiveLooperApp:
         if align_delay_ms is not None: cur["dh612_align_delay_ms"] = float(align_delay_ms)
         rc = getattr(self.engine, "_usb_cfg", {}).get("ratio_cache")
         if isinstance(rc, dict) and rc: cur["usb_ratio_cache"] = dict(rc)
+        self.settings = dict(cur)
         settings_store.save_settings(cur)
 
     def on_close(self):
