@@ -373,6 +373,7 @@ class Tab(BaseTab):
             eng.set_secondary_output(usb_id, device_name=usb_name, hostapi_name=usb_api)
             if hasattr(eng, "quad_sync"):
                 eng.quad_sync()
+            self.refresh_live_pc_sources()
             if hasattr(self.app, "save_usb_612_settings"):
                 self.app.save_usb_612_settings(enabled=True, device_name=usb_name, hostapi=usb_api)
             cur_map = str(sc.params["dh_column_map"]) if sc is not None else "2,3,0,1,5,4"

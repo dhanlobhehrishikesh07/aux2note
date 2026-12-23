@@ -740,6 +740,9 @@ class LiveLooperApp:
             self.rec_btn.config(state="disabled" if out_only else "normal")
             self.status_lbl.config(text="ENGINE RUNNING", fg=theme.PALETTE["accent"])
             self.log(f"Audio engine mounted ({self.engine.mode_name}). Press PLAY to start the transport.", "SUCCESS")
+            atab = getattr(self, "tab_widgets", {}).get("audio")
+            if atab is not None and hasattr(atab, "refresh_live_pc_sources"):
+                atab.refresh_live_pc_sources()
             if self.engine.active_config is not None and self.engine.active_config.exclusive:
                 self.log("[AUDIO] Exclusive mode: other programs cannot use this sound card until you UNMOUNT.", "WARN")
             warn = power_plan.warning_for(power_plan.get_active_scheme())
@@ -920,7 +923,8 @@ class LiveLooperApp:
         self._add_track_strip(track)
         info = track.last_import_info or {}
         dec = info.get("decoder", "soundfile")
-        extra = f", {dec}"
+        ch_tag = "stereo 2ch -> STEREO-PAE 6.1.2 ready" if getattr(track, "has_stereo", False) else "mono 1ch"
+        extra = f", {ch_tag}, {dec}"
         if info.get("resampled"):
             extra += f", resampled {info.get('source_sr')} -> {info.get('target_sr')} Hz"
         self.log(f"Imported '{os.path.basename(path)}' as new track ({track.duration_sec():.2f}s{extra}).", "SUCCESS")

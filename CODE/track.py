@@ -49,14 +49,43 @@ def _probe_duration_sec(filepath):
     return None
 
 
-def _decode_with_ffmpeg(filepath, target_sr):
-    """Decode any audio/video file to mono float32 directly at `target_sr` via ffmpeg."""
+def _probe_channels(filepath):
+    """Best-effort source channel count via ffprobe or soundfile.info (default 2)."""
+    ffprobe = shutil.which("ffprobe")
+    if ffprobe:
+        try:
+            r = subprocess.run(
+                [ffprobe, "-v", "error", "-select_streams", "a:0",
+                 "-show_entries", "stream=channels",
+                 "-of", "default=noprint_wrappers=1:nokey=1", filepath],
+                capture_output=True, text=True, timeout=10,
+            )
+            if r.returncode == 0 and r.stdout.strip():
+                ch = int(r.stdout.strip().splitlines()[0])
+                if ch >= 1:
+                    return ch
+        except Exception:
+            pass
+    try:
+        import soundfile as sf
+        info = sf.info(filepath)
+        ch = int(getattr(info, "channels", 0) or 0)
+        if ch >= 1:
+            return ch
+    except Exception:
+        pass
+    return 2
+
+
+def _decode_with_ffmpeg(filepath, target_sr, channels=1):
+    """Decode any audio/video file to mono or stereo float32 directly at `target_sr` via ffmpeg."""
     ffmpeg = shutil.which("ffmpeg")
     if not ffmpeg:
         return None
+    ac = 2 if int(channels) >= 2 else 1
     cmd = [
         ffmpeg, "-v", "error", "-i", filepath,
-        "-vn", "-ac", "1", "-ar", str(int(target_sr)),
+        "-vn", "-ac", str(ac), "-ar", str(int(target_sr)),
         "-f", "f32le", "-acodec", "pcm_f32le", "pipe:1",
     ]
     r = subprocess.run(cmd, capture_output=True, timeout=120)
@@ -64,25 +93,22 @@ def _decode_with_ffmpeg(filepath, target_sr):
         err = r.stderr.decode("utf-8", errors="replace").strip()
         raise RuntimeError(f"ffmpeg decode failed: {err or 'exit ' + str(r.returncode)}")
     raw = r.stdout
-    # Trim any incomplete trailing sample bytes
-    n_bytes = (len(raw) // 4) * 4
+    stride = 4 * ac
+    n_bytes = (len(raw) // stride) * stride
     if n_bytes == 0:
-        return np.zeros(0, dtype=np.float32)
-    return np.frombuffer(raw[:n_bytes], dtype="<f4").copy()
+        return np.zeros((0, 2), dtype=np.float32) if ac == 2 else np.zeros(0, dtype=np.float32)
+    arr = np.frombuffer(raw[:n_bytes], dtype="<f4").copy()
+    return arr.reshape(-1, 2) if ac == 2 else arr
 
 
-def decode_audio_file(filepath, target_sr):
-    """Decode `filepath` to mono float32 at `target_sr`.
-
-    Returns `(data, info)` where `info` is a dict:
-        decoder, source_sr, target_sr, duration_sec, resampled, warnings.
-    Uses `ffmpeg` first for compressed formats (avoids VBR MP3 header skips in libsndfile),
-    and falls back cleanly to `soundfile`. Always resamples via anti-aliased `resample_buffer`.
-    """
+def decode_audio_file(filepath, target_sr, keep_stereo=False):
+    """Decode `filepath` to float32 at `target_sr` (mono by default, or stereo `(N, 2)` when
+    `keep_stereo=True` and the source has >= 2 channels)."""
     target_sr = int(round(float(target_sr)))
     ext = os.path.splitext(str(filepath))[1].lower()
     warnings = []
     expected_dur = _probe_duration_sec(filepath)
+    want_ch = 2 if (keep_stereo and _probe_channels(filepath) >= 2) else 1
 
     data = None
     src_sr = None
@@ -91,7 +117,7 @@ def decode_audio_file(filepath, target_sr):
 
     if ext in COMPRESSED_EXTS and shutil.which("ffmpeg"):
         try:
-            data = _decode_with_ffmpeg(filepath, target_sr)
+            data = _decode_with_ffmpeg(filepath, target_sr, channels=want_ch)
             src_sr = target_sr
             decoder = "ffmpeg"
         except Exception as exc:
@@ -101,19 +127,29 @@ def decode_audio_file(filepath, target_sr):
     if data is None:
         import soundfile as sf
         raw, sr = sf.read(filepath, dtype="float32", always_2d=False)
-        if raw.ndim > 1:
-            raw = raw.mean(axis=1)
         src_sr = int(round(float(sr)))
-        if src_sr != target_sr and len(raw) > 0:
-            data = resample_buffer(raw, src_sr, target_sr)
-            resampled = True
+        if raw.ndim > 1 and keep_stereo and raw.shape[1] >= 2:
+            left = np.asarray(raw[:, 0], dtype=np.float32)
+            right = np.asarray(raw[:, 1], dtype=np.float32)
+            if src_sr != target_sr and len(left) > 0:
+                left = resample_buffer(left, src_sr, target_sr)
+                right = resample_buffer(right, src_sr, target_sr)
+                resampled = True
+            data = np.column_stack((left, right)).astype(np.float32)
         else:
-            data = np.asarray(raw, dtype=np.float32)
+            if raw.ndim > 1:
+                raw = raw.mean(axis=1)
+            if src_sr != target_sr and len(raw) > 0:
+                data = resample_buffer(raw, src_sr, target_sr)
+                resampled = True
+            else:
+                data = np.asarray(raw, dtype=np.float32)
         decoder = "soundfile"
 
     if data.dtype != np.float32:
         data = data.astype(np.float32)
 
+    ch_out = 2 if (data.ndim == 2 and data.shape[1] >= 2) else 1
     dur = len(data) / float(target_sr) if target_sr > 0 else 0.0
     if expected_dur is not None and expected_dur > 0.0 and dur > 0.0:
         diff = abs(dur - expected_dur)
@@ -127,6 +163,7 @@ def decode_audio_file(filepath, target_sr):
         "decoder": decoder,
         "source_sr": src_sr,
         "target_sr": target_sr,
+        "channels": ch_out,
         "duration_sec": dur,
         "expected_duration_sec": expected_dur,
         "resampled": resampled,
@@ -144,7 +181,8 @@ class Track:
         self.name = name
         self.sample_rate = sample_rate
 
-        self.buffer = np.zeros(0, dtype=np.float32)   # this track's own clip audio
+        self.buffer = np.zeros(0, dtype=np.float32)   # mono mixdown (waveforms, 3D objects, legacy)
+        self.stereo_buffer = None                      # optional (N, 2) float32 stereo for imported songs -> STEREO-PAE 6.1.2
         self.offset = 0                                # start position on the shared timeline (samples)
 
         self.loop_enabled = False   # per-track "loop this clip" checkbox
@@ -159,6 +197,8 @@ class Track:
         Track._color_cycle += 1
 
         self.effects = EffectsChain(sample_rate)
+        self.effects_r = EffectsChain(sample_rate)
+        self._fx_r_sig = None
         self.spatial = SpatialConfig()
         self.send_to_heights = False
         self._spatial_panner = None
@@ -179,6 +219,17 @@ class Track:
         return len(self.buffer)
 
     @property
+    def has_stereo(self):
+        sb = self.stereo_buffer
+        return sb is not None and sb.ndim == 2 and sb.shape[1] >= 2 and len(sb) == len(self.buffer) and len(sb) > 0
+
+    def sync_stereo_fx(self):
+        d = self.effects.to_dict()
+        if d != self._fx_r_sig:
+            self.effects_r.from_dict(d)
+            self._fx_r_sig = d
+
+    @property
     def end_offset(self):
         return self.offset + self.length
 
@@ -194,13 +245,22 @@ class Track:
         new_sr = int(round(float(new_sample_rate)))
         if old_sr <= 0 or new_sr <= 0 or old_sr == new_sr:
             return False
-        if self.length > 0:
+        if self.has_stereo:
+            l = resample_buffer(self.stereo_buffer[:, 0], old_sr, new_sr)
+            r = resample_buffer(self.stereo_buffer[:, 1], old_sr, new_sr)
+            self.stereo_buffer = np.column_stack((l, r)).astype(np.float32)
+            self.buffer = (0.5 * (l + r)).astype(np.float32)
+        elif self.length > 0:
             self.buffer = resample_buffer(self.buffer, old_sr, new_sr)
+            self.stereo_buffer = None
         if self.offset != 0:
             self.offset = int(round(self.offset * (float(new_sr) / float(old_sr))))
         fx_state = self.effects.to_dict()
         self.effects = EffectsChain(new_sr)
         self.effects.from_dict(fx_state)
+        self.effects_r = EffectsChain(new_sr)
+        self.effects_r.from_dict(fx_state)
+        self._fx_r_sig = fx_state
         self.sample_rate = new_sr
         self.peaks_cache = None
         if hasattr(self, "_gain_smooth"):
@@ -221,6 +281,7 @@ class Track:
             self._rec_skip = -offset
             offset = 0
         self.buffer = np.zeros(0, dtype=np.float32)
+        self.stereo_buffer = None
         self.offset = offset
         self._rec_buf = np.zeros(int(self.sample_rate * self.REC_INITIAL_SECONDS), dtype=np.float32)
         self._rec_pos = 0
@@ -282,15 +343,26 @@ class Track:
     # Import
     # ------------------------------------------------------------------ #
     def import_audio(self, filepath, at_sample=0):
-        data, info = decode_audio_file(filepath, self.sample_rate)
-        self.buffer = data.astype(np.float32)
+        data, info = decode_audio_file(filepath, self.sample_rate, keep_stereo=True)
+        if data.ndim == 2 and data.shape[1] >= 2:
+            self.stereo_buffer = np.ascontiguousarray(data[:, :2], dtype=np.float32)
+            self.buffer = (0.5 * (self.stereo_buffer[:, 0] + self.stereo_buffer[:, 1])).astype(np.float32)
+        else:
+            self.stereo_buffer = None
+            self.buffer = np.asarray(data, dtype=np.float32)
         self.offset = int(at_sample)
         self.peaks_cache = None
         self.last_import_info = info
         return info
 
     def load_from_array(self, array, offset):
-        self.buffer = np.asarray(array, dtype=np.float32)
+        arr = np.asarray(array, dtype=np.float32)
+        if arr.ndim == 2 and arr.shape[1] >= 2:
+            self.stereo_buffer = np.ascontiguousarray(arr[:, :2], dtype=np.float32)
+            self.buffer = (0.5 * (self.stereo_buffer[:, 0] + self.stereo_buffer[:, 1])).astype(np.float32)
+        else:
+            self.stereo_buffer = None
+            self.buffer = arr
         self.offset = offset
         self.peaks_cache = None
 
@@ -298,6 +370,30 @@ class Track:
     # Playback: gather `count` samples of this track's contribution
     # starting at absolute timeline sample `timeline_pos`.
     # ------------------------------------------------------------------ #
+    def get_stereo_samples(self, timeline_pos, count):
+        """Return `(left, right)` float32 arrays of length `count` (true stereo if present, else mono pair)."""
+        if not self.has_stereo:
+            m = self.get_samples(timeline_pos, count)
+            return m, m
+        sb = self.stereo_buffer
+        blen = len(sb)
+        if self.loop_enabled:
+            rel_start = (timeline_pos - self.offset) % blen
+            idx = (rel_start + np.arange(count)) % blen
+            return sb[idx, 0], sb[idx, 1]
+        start = timeline_pos - self.offset
+        end = start + count
+        out_l = np.zeros(count, dtype=np.float32)
+        out_r = np.zeros(count, dtype=np.float32)
+        src_start = max(start, 0)
+        src_end = min(end, blen)
+        if src_start < src_end:
+            dst_start = src_start - start
+            dst_end = dst_start + (src_end - src_start)
+            out_l[dst_start:dst_end] = sb[src_start:src_end, 0]
+            out_r[dst_start:dst_end] = sb[src_start:src_end, 1]
+        return out_l, out_r
+
     def get_samples(self, timeline_pos, count):
         if self.length == 0:
             return np.zeros(count, dtype=np.float32)

@@ -1606,33 +1606,57 @@ class AudioEngine:
                 if _scalar_float(lg) and lg == 0.0 and _scalar_float(rg) and rg == 0.0:
                     t.peak = 0.0
                     continue
-                samples = t.get_samples(pos, frames)
-                fx_bypassed = t.effects.is_bypassed()
-                if np.any(samples):
-                    if not fx_bypassed:
-                        t.tail_samples_left = _tail_samples(t.effects, self.sample_rate)
-                        samples = t.effects.process(samples)
-                elif t.tail_samples_left > 0 and not fx_bypassed:
-                    t.tail_samples_left -= frames
-                    samples = t.effects.process(samples)
-                    if t.tail_samples_left <= 0:
-                        samples = samples * _fade_out(frames)
-                        t.effects.reset_state()
+                if getattr(t, "has_stereo", False):
+                    s_l, s_r = t.get_stereo_samples(pos, frames)
+                    fx_bypassed = t.effects.is_bypassed()
+                    if np.any(s_l) or np.any(s_r):
+                        if not fx_bypassed:
+                            t.tail_samples_left = _tail_samples(t.effects, self.sample_rate)
+                            t.sync_stereo_fx()
+                            s_l = t.effects.process(s_l)
+                            s_r = t.effects_r.process(s_r)
+                    elif t.tail_samples_left > 0 and not fx_bypassed:
+                        t.tail_samples_left -= frames
+                        t.sync_stereo_fx()
+                        s_l = t.effects.process(s_l)
+                        s_r = t.effects_r.process(s_r)
+                        if t.tail_samples_left <= 0:
+                            fo = _fade_out(frames)
+                            s_l = s_l * fo; s_r = s_r * fo
+                            t.effects.reset_state(); t.effects_r.reset_state()
+                    else:
+                        t.peak = 0.0
+                        continue
+                    t.peak = max(_abs_peak(s_l), _abs_peak(s_r)) * t.gain
                 else:
-                    t.peak = 0.0
-                    continue
-                t.peak = _abs_peak(samples) * t.gain
+                    samples = t.get_samples(pos, frames)
+                    fx_bypassed = t.effects.is_bypassed()
+                    if np.any(samples):
+                        if not fx_bypassed:
+                            t.tail_samples_left = _tail_samples(t.effects, self.sample_rate)
+                            samples = t.effects.process(samples)
+                    elif t.tail_samples_left > 0 and not fx_bypassed:
+                        t.tail_samples_left -= frames
+                        samples = t.effects.process(samples)
+                        if t.tail_samples_left <= 0:
+                            samples = samples * _fade_out(frames)
+                            t.effects.reset_state()
+                    else:
+                        t.peak = 0.0
+                        continue
+                    t.peak = _abs_peak(samples) * t.gain
+                    s_l = s_r = samples
                 if use_plain_upmix:
-                    self._plain_mix_l[:frames] += samples * lg
-                    self._plain_mix_r[:frames] += samples * rg
+                    self._plain_mix_l[:frames] += s_l * lg
+                    self._plain_mix_r[:frames] += s_r * rg
                     self._has_plain_upmix = True
                 else:
                     sl = quad.slot_for(t, KIND_L)
                     sr_ = quad.slot_for(t, KIND_R)
                     if sl < 0 or sr_ < 0:
                         continue
-                    np.multiply(samples, lg, out=quad.row(sl))
-                    np.multiply(samples, rg, out=quad.row(sr_))
+                    np.multiply(s_l, lg, out=quad.row(sl))
+                    np.multiply(s_r, rg, out=quad.row(sr_))
 
         quad.render(frames)
 

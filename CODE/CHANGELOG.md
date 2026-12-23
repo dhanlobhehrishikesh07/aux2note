@@ -1,5 +1,16 @@
 # Changelog
 
+## v084 Phase A Rich Surround Polish: True Stereo Track Import + Avendano/Jot & Kendall 6.1.2 Upmixer + Log-dB 8ch+Sub Meters
+- **Root Cause Fix #1 — True Stereo Preservation on Imported Tracks (`track.py`, `project_io.py`, `audio_engine.py`, `spatial_export.py`, `app.py`):**
+  - Fixed `decode_audio_file()` collapsing every imported MP3/WAV to 1-channel mono (which forced `Upmixer612` into `MONO-3D` with 94% of power on `FL/FR`).
+  - Added `Track.stereo_buffer` alongside mono `Track.buffer`, preserving full L/R stereo through live playback, independent L/R track FX (`effects_r`), `.llproj` save/load, and offline `render_hex612_bed`. Imported songs now automatically run full **`STEREO-PAE`** 6.1.2 immersion!
+- **Root Cause Fix #2 — Richer Avendano/Jot + Kendall 6.1.2 Surround & Overhead Canopy DSP (`upmix_612.py` v2):**
+  - Upgraded `d_mask = max(gamma^1.25, |psi|)` so hard-panned instruments steer crisply onto `SL/SR` without cross-leaking, while balanced uncorrelated ambience fills `SL/SR`, `RL/RR`, and >240 Hz `TL/TR` heights.
+  - Added Kendall bounded-group-delay spectral phase diffusion, Lauridsen ERB complementary-band + 90-deg Hilbert quadrature Mono-to-3D synthesis, Haas-compensated dome balance (`Cinema`: ~60% Front, ~21% Sides at `-4.4 dB`, ~11% Rears at `-7.0 dB`, ~8% Heights at `-8.4 dB`; `Wide Concert`: ~56% Front, ~20% Sides, ~12% Rears, ~12% Heights), and strict per-bin constant-power energy conservation.
+- **Root Cause Fix #3 — Logarithmic `-60..0 dB` `8ch+Sub` Meters & Auto-Refreshing Feedback Tags (`tab_mixer.py`, `tab_audio.py`):**
+  - Upgraded `Hex612LevelsStrip` `8ch+Sub` meters from linear to `-60..0 dB` log scale with smooth peak decay (`0.82`) and live `Sur% / Ht%` energy share readout in `Upmix612Strip`.
+  - Auto-refreshed Live PC source `[FEEDBACK RISK]` labels immediately upon engine mount and USB attach.
+
 ## v083 Phase A Complete: Live PC Audio (3-Clock Sync) + Industry-Grade Pure-Math 6.1.2 STFT Upmixer (A1–A5)
 - **Sub-Phase A1 — Live PC Audio Input & 3rd-Clock Drift Sync (`live_pc_input.py`, `settings_store.py`, `telemetry.py`):**
   - Added feedback-safe capture guard (`validate_live_pc_source`) blocking self-capture of active Realtek 6ch / AB17X USB outputs while discovering isolated **VB-Cable**, **VoiceMeeter**, and **WASAPI Loopback (`pyaudiowpatch`)** endpoints.

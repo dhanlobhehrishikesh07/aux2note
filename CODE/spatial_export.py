@@ -705,8 +705,13 @@ def _render_speaker_bed(
                     pan = max(-1.0, min(1.0, float(getattr(t, "pan", 0.0))))
                     lg = float(t.gain) * (1.0 - max(pan, 0.0))
                     rg = float(t.gain) * (1.0 + min(pan, 0.0))
-                    plain_st[:, 0] += mono * np.float32(lg)
-                    plain_st[:, 1] += mono * np.float32(rg)
+                    if getattr(t, "has_stereo", False):
+                        sl_t, sr_t = t.get_stereo_samples(timeline_pos, n)
+                        plain_st[:, 0] += sl_t * np.float32(lg)
+                        plain_st[:, 1] += sr_t * np.float32(rg)
+                    else:
+                        plain_st[:, 0] += mono * np.float32(lg)
+                        plain_st[:, 1] += mono * np.float32(rg)
                     has_plain = True
                     continue
                 x, y, z, _, _, _ = _track_3d_pos(t, t_mid, sc)

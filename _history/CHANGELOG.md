@@ -1,5 +1,11 @@
 # Change log (reconstructed from saved folders)
 
+## M49
+
+v084: keeps imported tracks in true stereo and gives a richer surround upmix.
+
+[Details](versions/M49.md)
+
 ## M48
 
 v083: live PC audio input with a third clock sync, and a 6.1.2 upmixer.

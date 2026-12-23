@@ -516,10 +516,11 @@ class Hex612LevelsStrip(tk.Frame):
         mrow = tk.Frame(self, bg=p["surface1"]); mrow.grid(row=2, column=0, columnspan=n_cols, sticky="ew", padx=8, pady=(2, 4))
         tk.Label(mrow, text="8ch+Sub:", bg=p["surface1"], fg=p["muted"], font=theme.font("SMALL")).pack(side="left", padx=(0, 6))
         self._meter_bars = {}
+        self._meter_shown = {lbl: 0.0 for lbl in self.METER_LABELS}
         for lbl in self.METER_LABELS:
             mf = tk.Frame(mrow, bg=p["surface1"]); mf.pack(side="left", padx=4)
             tk.Label(mf, text=lbl, bg=p["surface1"], fg="#00CFFF" if lbl in ("TL", "TR") else ("#FF9900" if lbl == "SUB" else p["muted"]), font=theme.font("SMALL")).pack(side="left", padx=(0, 2))
-            cv = tk.Canvas(mf, width=theme.scaled(42), height=theme.scaled(8), bg="#0A0A0A", highlightthickness=0); cv.pack(side="left")
+            cv = tk.Canvas(mf, width=theme.scaled(46), height=theme.scaled(10), bg="#0A0A0A", highlightthickness=0); cv.pack(side="left")
             self._meter_bars[lbl] = cv
         self.sync()
 
@@ -558,12 +559,16 @@ class Hex612LevelsStrip(tk.Frame):
         e = self.tab.engine; pks = getattr(e, "channel_peaks", None) if live else None; sub_pk = float(getattr(e, "sub_peak", 0.0)) if live else 0.0
         for idx, lbl in enumerate(self.METER_LABELS):
             cv = self._meter_bars[lbl]
-            val = sub_pk if lbl == "SUB" else (float(pks[idx]) if (pks is not None and idx < len(pks)) else 0.0)
+            raw = sub_pk if lbl == "SUB" else (float(pks[idx]) if (pks is not None and idx < len(pks)) else 0.0)
+            shown = max(raw, self._meter_shown.get(lbl, 0.0) * METER_DECAY) if live else 0.0
+            if shown < 1e-4: shown = 0.0
+            self._meter_shown[lbl] = shown
+            frac = level_to_fraction(shown)
             try:
-                w = max(1, int(cv.winfo_width() or theme.scaled(42))); h = max(1, int(cv.winfo_height() or theme.scaled(8)))
-                cv.delete("all"); fw = int(min(1.0, max(0.0, val)) * w)
+                w = max(1, int(cv.winfo_width() or theme.scaled(46))); h = max(1, int(cv.winfo_height() or theme.scaled(10)))
+                cv.delete("all"); fw = int(frac * w)
                 if fw > 0:
-                    col = "#FF4444" if val > 0.92 else ("#FF9900" if lbl == "SUB" else ("#00CFFF" if lbl in ("TL", "TR") else "#00FF66"))
+                    col = "#FF4444" if shown >= CLIP_LEVEL else ("#FF9900" if lbl == "SUB" else ("#00CFFF" if lbl in ("TL", "TR") else "#00FF66"))
                     cv.create_rectangle(0, 0, fw, h, fill=col, outline="")
             except tk.TclError: pass
 
@@ -659,7 +664,10 @@ class Upmix612Strip(tk.Frame):
         else:
             mode_tag = "MONO-3D" if us.get("is_mono") else "STEREO-PAE"
             self.info_lbl.configure(
-                text=f"STFT {us.get('latency_ms', 10.67):.1f}ms | {mode_tag} | coh={us.get('coherence', 1.0):.2f} | tr={us.get('transient_ratio', 0.0):.2f}",
+                text=(
+                    f"STFT {us.get('latency_ms', 10.67):.1f}ms | {mode_tag} | coh={us.get('coherence', 1.0):.2f} | "
+                    f"Sur={us.get('surround_pct', 0):.0f}% Ht={us.get('height_pct', 0):.0f}%"
+                ),
                 fg="#00CFFF",
             )
 

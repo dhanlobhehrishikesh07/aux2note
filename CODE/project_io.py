@@ -62,7 +62,10 @@ def save_project(path, engine):
         track_audio = []
         for i, t in enumerate(tracks_snapshot):
             wav_name = f"track_{i:02d}_{t.id}.wav"
-            audio = t.buffer.copy() if t.length > 0 else np.zeros(1, dtype=np.float32)
+            if getattr(t, "has_stereo", False):
+                audio = t.stereo_buffer.copy()
+            else:
+                audio = t.buffer.copy() if t.length > 0 else np.zeros(1, dtype=np.float32)
             track_audio.append((wav_name, audio))
             meta = t.to_meta_dict()
             meta["audio_file"] = wav_name
@@ -98,14 +101,25 @@ def load_project(path, sample_rate_hint=48000, target_sample_rate=None):
             t = Track(meta.get("name", "Track"), eff_sr)
             wav_bytes = zf.read(meta["audio_file"])
             audio, file_sr = sf.read(io.BytesIO(wav_bytes), dtype="float32", always_2d=False)
-            if audio.ndim > 1:
-                audio = audio.mean(axis=1)
-            audio = np.asarray(audio, dtype=np.float32)
             file_sr_i = int(round(float(file_sr))) if file_sr else sr
-            if file_sr_i > 0 and file_sr_i != eff_sr and len(audio) > 0:
-                audio = resample_buffer(audio, file_sr_i, eff_sr)
-                resampled_tracks += 1
-            t.buffer = audio
+            if audio.ndim == 2 and audio.shape[1] >= 2:
+                al = np.asarray(audio[:, 0], dtype=np.float32)
+                ar = np.asarray(audio[:, 1], dtype=np.float32)
+                if file_sr_i > 0 and file_sr_i != eff_sr and len(al) > 0:
+                    al = resample_buffer(al, file_sr_i, eff_sr)
+                    ar = resample_buffer(ar, file_sr_i, eff_sr)
+                    resampled_tracks += 1
+                t.stereo_buffer = np.column_stack((al, ar)).astype(np.float32)
+                t.buffer = (0.5 * (al + ar)).astype(np.float32)
+            else:
+                if audio.ndim > 1:
+                    audio = audio.mean(axis=1)
+                audio = np.asarray(audio, dtype=np.float32)
+                if file_sr_i > 0 and file_sr_i != eff_sr and len(audio) > 0:
+                    audio = resample_buffer(audio, file_sr_i, eff_sr)
+                    resampled_tracks += 1
+                t.stereo_buffer = None
+                t.buffer = audio
             t.load_meta_dict(meta)
             if meta_scale != 1.0 and t.offset != 0:
                 t.offset = int(round(t.offset * meta_scale))

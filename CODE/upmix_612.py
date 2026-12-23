@@ -1,9 +1,18 @@
 """
-upmix_612.py  (Live Looper Pro v2.0 — Phase A2: Industry-Grade Pure-Math 6.1.2 STFT Upmixer)
+upmix_612.py  (Live Looper Pro v2.0 — Phase A2 v2: Rich Cinema/Dome Pure-Math 6.1.2 STFT Upmixer)
 
-Transforms any normal stereo or mono audio stream into an immersive, phase-coherent
-8-channel 6.1.2 dome bed (`FL, FR, SL, SR, RL, RR, TL, TR`) in real time using pure
-DSP mathematics, psychoacoustics, and zero-allocation vectorized NumPy.
+Tailored specifically for a 6.1.2 dome:
+  * 6 identical full-range ear-level speakers in a hexagon: FL/FR (±30°), SL/SR (±90°), RL/RR (±150°)
+  * 2 overhead height speakers: TL/TR (±90°, +45° elevation)
+  * 1 front floor subwoofer (.1 via downstream LR4SubTap < 80 Hz)
+
+Core DSP Architecture (48 kHz, N_FFT=512, HOP=256 -> 10.67 ms):
+  1. Exact COLA Sqrt-Hann STFT with arbitrary block-size FIFOs.
+  2. Avendano/Jot ERB-Smoothed Primary-Ambient Extraction (PAE) + Subtractive Hexagonal Steering.
+  3. Dedicated Overhead Canopy (>240 Hz -> TL/TR) with vocal-core protection & air shimmer.
+  4. Lauridsen ERB Complementary-Band + 90-deg Hilbert Quadrature Mono-to-3D Synthesis.
+  5. Kendall Frequency-Domain Bounded-Group-Delay All-Pass Phase Diffusion + Single-Stage
+     Mutually-Prime Schroeder All-Pass + Haas Precedence Micro-Delays.
 """
 
 import math
@@ -33,15 +42,15 @@ UPMIX_SLIDER_SPECS: Tuple[Tuple[str, str], ...] = (
 
 PRESET_VALUES: Dict[str, Dict[str, float]] = {
     "off": {"upmix_vocal_lock": 0.75, "upmix_surround_wrap": 0.0, "upmix_height_lift": 0.0, "upmix_ambience": 0.0, "upmix_mono_width": 0.0, "upmix_haas_ms": 0.0},
-    "music_dome": {"upmix_vocal_lock": 0.75, "upmix_surround_wrap": 0.65, "upmix_height_lift": 0.50, "upmix_ambience": 0.60, "upmix_mono_width": 0.55, "upmix_haas_ms": 10.0},
-    "cinema": {"upmix_vocal_lock": 0.92, "upmix_surround_wrap": 0.78, "upmix_height_lift": 0.58, "upmix_ambience": 0.72, "upmix_mono_width": 0.45, "upmix_haas_ms": 12.0},
-    "wide_concert": {"upmix_vocal_lock": 0.60, "upmix_surround_wrap": 0.85, "upmix_height_lift": 0.72, "upmix_ambience": 0.85, "upmix_mono_width": 0.70, "upmix_haas_ms": 15.0},
-    "subtle": {"upmix_vocal_lock": 0.88, "upmix_surround_wrap": 0.35, "upmix_height_lift": 0.25, "upmix_ambience": 0.32, "upmix_mono_width": 0.28, "upmix_haas_ms": 6.0},
-    "mono_dome": {"upmix_vocal_lock": 0.78, "upmix_surround_wrap": 0.72, "upmix_height_lift": 0.55, "upmix_ambience": 0.75, "upmix_mono_width": 0.85, "upmix_haas_ms": 11.0},
+    "music_dome": {"upmix_vocal_lock": 0.70, "upmix_surround_wrap": 0.78, "upmix_height_lift": 0.68, "upmix_ambience": 0.72, "upmix_mono_width": 0.75, "upmix_haas_ms": 9.5},
+    "cinema": {"upmix_vocal_lock": 0.85, "upmix_surround_wrap": 0.88, "upmix_height_lift": 0.80, "upmix_ambience": 0.85, "upmix_mono_width": 0.78, "upmix_haas_ms": 12.0},
+    "wide_concert": {"upmix_vocal_lock": 0.55, "upmix_surround_wrap": 0.95, "upmix_height_lift": 0.90, "upmix_ambience": 0.92, "upmix_mono_width": 0.90, "upmix_haas_ms": 15.0},
+    "subtle": {"upmix_vocal_lock": 0.88, "upmix_surround_wrap": 0.45, "upmix_height_lift": 0.40, "upmix_ambience": 0.42, "upmix_mono_width": 0.45, "upmix_haas_ms": 6.0},
+    "mono_dome": {"upmix_vocal_lock": 0.72, "upmix_surround_wrap": 0.86, "upmix_height_lift": 0.78, "upmix_ambience": 0.85, "upmix_mono_width": 0.95, "upmix_haas_ms": 11.5},
 }
 
 _AP_PRIMES_48K = (131, 179, 227, 281, 193, 251)
-_HAAS_WEIGHTS = (0.0, 0.0, 0.45, 0.48, 0.95, 1.00, 0.70, 0.76)
+_HAAS_WEIGHTS = (0.0, 0.0, 0.42, 0.47, 0.92, 1.00, 0.68, 0.77)
 
 
 def apply_upmix_preset(params, preset_key: str) -> str:
@@ -55,6 +64,21 @@ def apply_upmix_preset(params, preset_key: str) -> str:
     return key
 
 
+def _build_kendall_phase_diffusers(n_bins: int, freqs: np.ndarray) -> np.ndarray:
+    rng = np.random.default_rng(612084)
+    out = np.ones((6, n_bins), dtype=np.complex64)
+    hi_w = np.clip((freqs - 120.0) / 140.0, 0.0, 1.0).astype(np.float64)
+    for ch in range(6):
+        steps = rng.uniform(-0.75, 0.75, size=n_bins)
+        if ch % 2 == 1:
+            steps = -steps + rng.uniform(-0.35, 0.35, size=n_bins)
+        phi = np.cumsum(steps) * hi_w
+        phi[0] = 0.0
+        phi[-1] = 0.0
+        out[ch] = np.exp(1j * phi).astype(np.complex64)
+    return out
+
+
 class _VectorSchroederAllPass:
     def __init__(self, delay_samples: int):
         self.m = max(16, int(delay_samples))
@@ -65,37 +89,23 @@ class _VectorSchroederAllPass:
         self._w = np.zeros(self.m, dtype=np.float32)
 
     def reset(self):
-        self._ring.fill(0.0)
-        self._pos = 0
+        self._ring.fill(0.0); self._pos = 0
 
     def process_inplace(self, buf: np.ndarray, n: int, g: float):
-        if n <= 0 or abs(g) < 1e-5:
-            return
+        if n <= 0 or abs(g) < 1e-5: return
         g32 = np.float32(max(-0.78, min(0.78, float(g))))
-        m = self.m
-        ring = self._ring
-        pos = self._pos
-        off = 0
+        m = self.m; ring = self._ring; pos = self._pos; off = 0
         while off < n:
-            k = min(m, n - off)
-            x = buf[off:off + k]
-            d = self._d[:k]
+            k = min(m, n - off); x = buf[off:off + k]; d = self._d[:k]
             first = min(k, m - pos)
             np.copyto(d[:first], ring[pos:pos + first])
-            if first < k:
-                np.copyto(d[first:k], ring[:k - first])
-            y = self._y[:k]
-            np.multiply(x, g32, out=y)
-            np.add(y, d, out=y)
-            w = self._w[:k]
-            np.multiply(y, g32, out=w)
-            np.subtract(x, w, out=w)
+            if first < k: np.copyto(d[first:k], ring[:k - first])
+            y = self._y[:k]; np.multiply(x, g32, out=y); np.add(y, d, out=y)
+            w = self._w[:k]; np.multiply(y, g32, out=w); np.subtract(x, w, out=w)
             np.copyto(x, y)
             np.copyto(ring[pos:pos + first], w[:first])
-            if first < k:
-                np.copyto(ring[:k - first], w[first:k])
-            pos = (pos + k) % m
-            off += k
+            if first < k: np.copyto(ring[:k - first], w[first:k])
+            pos = (pos + k) % m; off += k
         self._pos = pos
 
 
@@ -109,38 +119,25 @@ class _MultiChannelMicroDelay:
         self._w = 0
 
     def reset(self):
-        self._buf.fill(0.0)
-        self._w = 0
+        self._buf.fill(0.0); self._w = 0
 
     def process_inplace(self, block_8ch: np.ndarray, frames: int, haas_ms: float):
         n = int(frames)
-        if n <= 0:
-            return
-        cap = self.cap
-        w = self._w
-        pos = w % cap
-        first = min(n, cap - pos)
+        if n <= 0: return
+        cap = self.cap; w = self._w; pos = w % cap; first = min(n, cap - pos)
         self._buf[pos:pos + first] = block_8ch[:first, :8]
-        if first < n:
-            self._buf[:n - first] = block_8ch[first:n, :8]
-        w_end = w + n
-        self._w = w_end
+        if first < n: self._buf[:n - first] = block_8ch[first:n, :8]
+        w_end = w + n; self._w = w_end
         hms = max(0.0, min(25.0, float(haas_ms)))
-        if hms < 0.05:
-            return
-        if n > len(self._tmp):
-            self._tmp = np.zeros(n, dtype=np.float32)
-        tmp = self._tmp[:n]
-        sr_ms = self.sr / 1000.0
+        if hms < 0.05: return
+        if n > len(self._tmp): self._tmp = np.zeros(n, dtype=np.float32)
+        tmp = self._tmp[:n]; sr_ms = self.sr / 1000.0
         for ch in range(2, 8):
             d_samp = min(self.max_delay, int(round(hms * _HAAS_WEIGHTS[ch] * sr_ms)))
-            if d_samp <= 0:
-                continue
-            start = (w_end - n - d_samp) % cap
-            f1 = min(n, cap - start)
+            if d_samp <= 0: continue
+            start = (w_end - n - d_samp) % cap; f1 = min(n, cap - start)
             np.copyto(tmp[:f1], self._buf[start:start + f1, ch])
-            if f1 < n:
-                np.copyto(tmp[f1:n], self._buf[:n - f1, ch])
+            if f1 < n: np.copyto(tmp[f1:n], self._buf[:n - f1, ch])
             np.copyto(block_8ch[:n, ch], tmp)
 
 
@@ -150,28 +147,36 @@ class Upmixer612:
     N_BINS = N_FFT // 2 + 1
 
     def __init__(self, sample_rate: float = 48000.0, max_block: int = 4096):
-        self.sr = float(sample_rate)
-        self.max_block = max(1024, int(max_block))
+        self.sr = float(sample_rate); self.max_block = max(1024, int(max_block))
         n_idx = np.arange(self.N_FFT, dtype=np.float32)
         self._win = np.sin(np.pi * n_idx / float(self.N_FFT)).astype(np.float32)
         freqs = np.fft.rfftfreq(self.N_FFT, d=1.0 / self.sr).astype(np.float32)
         self._freqs = freqs
+
         self._w_bass = np.clip((140.0 - freqs) / 60.0, 0.0, 1.0).astype(np.float32)
-        lo_v = np.clip((freqs - 120.0) / 140.0, 0.0, 1.0)
-        hi_v = np.clip((6500.0 - freqs) / 2500.0, 0.0, 1.0)
-        self._w_vocal_band = (0.35 + 0.65 * (lo_v * hi_v)).astype(np.float32)
-        ht_t = np.clip((freqs - 180.0) / 180.0, 0.0, 1.0)
+        lo_v = np.clip((freqs - 150.0) / 140.0, 0.0, 1.0)
+        hi_v = np.clip((4800.0 - freqs) / 2000.0, 0.0, 1.0)
+        self._w_vocal_band = (0.25 + 0.75 * (lo_v * hi_v)).astype(np.float32)
+        ht_t = np.clip((freqs - 170.0) / 160.0, 0.0, 1.0)
         self._w_height_hp = (0.5 * (1.0 - np.cos(np.pi * ht_t))).astype(np.float32)
-        air_t = np.clip((freqs - 1400.0) / 2200.0, 0.0, 1.0)
+        air_t = np.clip((freqs - 900.0) / 1800.0, 0.0, 1.0)
         self._w_air = (0.5 * (1.0 - np.cos(np.pi * air_t))).astype(np.float32)
-        mc_t = np.clip((freqs - 110.0) / 110.0, 0.0, 1.0)
+        mc_t = np.clip((freqs - 100.0) / 100.0, 0.0, 1.0)
         self._w_mono_hi = (0.5 * (1.0 - np.cos(np.pi * mc_t))).astype(np.float32)
+
+        erb = 21.4 * np.log10(1.0 + 0.00437 * np.maximum(freqs, 1.0))
+        phase_s = np.pi * 0.45 * erb
+        self._erb_l = (0.28 + 0.72 * (np.cos(phase_s) ** 2)).astype(np.float32)
+        self._erb_r = (0.28 + 0.72 * (np.sin(phase_s) ** 2)).astype(np.float32)
+        phase_r = np.pi * 0.45 * erb + np.pi * 0.25
+        self._erb_rl = (0.28 + 0.72 * (np.cos(phase_r) ** 2)).astype(np.float32)
+        self._erb_rr = (0.28 + 0.72 * (np.sin(phase_r) ** 2)).astype(np.float32)
+        self._phase_diff = _build_kendall_phase_diffusers(self.N_BINS, freqs)
 
         fifo_cap = max(self.max_block * 2 + self.N_FFT * 4, 8192)
         self._in_fifo = np.zeros((fifo_cap, 2), dtype=np.float32)
         self._out_fifo = np.zeros((fifo_cap, 8), dtype=np.float32)
-        self._in_len = 0
-        self._out_len = 0
+        self._in_len = 0; self._out_len = 0
 
         self._frame_in = np.zeros((self.N_FFT, 2), dtype=np.float32)
         self._win_in = np.zeros((2, self.N_FFT), dtype=np.float32)
@@ -194,26 +199,17 @@ class Upmixer612:
         self._allpass = tuple(_VectorSchroederAllPass(max(19, int(round(p * sr_scale)))) for p in _AP_PRIMES_48K)
         self._haas = _MultiChannelMicroDelay(self.sr, max_delay_ms=35.0, max_block=self.max_block)
 
-        self.preset = "off"
-        self.vocal_lock = 0.75
-        self.surround_wrap = 0.65
-        self.height_lift = 0.50
-        self.ambience = 0.60
-        self.mono_width = 0.55
-        self.haas_ms = 10.0
-
-        self.mean_coherence = 1.0
-        self.mono_blend = 0.0
-        self.transient_ratio = 0.0
+        self.preset = "off"; self.vocal_lock = 0.70; self.surround_wrap = 0.78; self.height_lift = 0.68
+        self.ambience = 0.72; self.mono_width = 0.75; self.haas_ms = 9.5
+        self.mean_coherence = 1.0; self.mono_blend = 0.0; self.transient_ratio = 0.0
+        self.surround_share_pct = 0.0; self.height_share_pct = 0.0
         self.reset()
 
     @property
-    def algorithmic_latency_samples(self) -> int:
-        return self.N_FFT
+    def algorithmic_latency_samples(self) -> int: return self.N_FFT
 
     @property
-    def algorithmic_latency_ms(self) -> float:
-        return (self.N_FFT / self.sr) * 1000.0 if self.sr > 0 else 0.0
+    def algorithmic_latency_ms(self) -> float: return (self.N_FFT / self.sr) * 1000.0 if self.sr > 0 else 0.0
 
     def reset(self):
         self._in_fifo.fill(0.0); self._out_fifo.fill(0.0); self._frame_in.fill(0.0); self._ola_tail.fill(0.0)
@@ -223,6 +219,7 @@ class Upmixer612:
         for ap in self._allpass: ap.reset()
         self._haas.reset()
         self.mean_coherence = 1.0; self.mono_blend = 0.0; self.transient_ratio = 0.0
+        self.surround_share_pct = 0.0; self.height_share_pct = 0.0
 
     def update_from_params(self, params):
         if params is None: return
@@ -255,7 +252,7 @@ class Upmixer612:
         lr_re_i = (L.real * R.real + L.imag * R.imag).astype(np.float32, copy=False)
         lr_im_i = (L.imag * R.real - L.real * R.imag).astype(np.float32, copy=False)
 
-        a_t = np.float32(0.26); om_a = np.float32(1.0) - a_t
+        a_t = np.float32(0.28); om_a = np.float32(1.0) - a_t
         self._p_ll *= om_a; self._p_ll += a_t * ll_i
         self._p_rr *= om_a; self._p_rr += a_t * rr_i
         self._p_lr_re *= om_a; self._p_lr_re += a_t * lr_re_i
@@ -276,20 +273,21 @@ class Upmixer612:
 
         diff_p = float(np.sum((L.real - R.real) ** 2 + (L.imag - R.imag) ** 2))
         sum_p = float(np.sum((L.real + R.real) ** 2 + (L.imag + R.imag) ** 2)) + 1e-12
-        mono_inst = 1.0 if (diff_p / sum_p) < 0.015 else max(0.0, 1.0 - (diff_p / sum_p) / 0.12)
+        mono_inst = 1.0 if (diff_p / sum_p) < 0.015 else max(0.0, 1.0 - (diff_p / sum_p) / 0.14)
         if self.preset == "mono_dome":
-            mono_inst = max(mono_inst, 0.85)
+            mono_inst = max(mono_inst, 0.90)
         self.mono_blend = 0.85 * self.mono_blend + 0.15 * mono_inst
         self.mean_coherence = 0.85 * self.mean_coherence + 0.15 * float(np.mean(gamma[4:120]))
 
         mag = np.sqrt(np.float32(0.5) * (ll_i + rr_i) + eps)
         self._e_fast = np.float32(0.45) * self._e_fast + np.float32(0.55) * mag
-        self._e_slow = np.float32(0.91) * self._e_slow + np.float32(0.09) * mag
-        trans = np.clip((self._e_fast - self._e_slow) / (self._e_fast + np.float32(1e-7)), np.float32(0.0), np.float32(1.0))
+        self._e_slow = np.float32(0.90) * self._e_slow + np.float32(0.10) * mag
+        trans = np.clip((self._e_fast - self._e_slow) / (self._e_fast + np.float32(1e-7)) * np.float32(1.6), np.float32(0.0), np.float32(1.0))
         sust = np.float32(1.0) - trans
         self.transient_ratio = 0.85 * self.transient_ratio + 0.15 * float(np.mean(trans[4:120]))
 
-        d_mask = np.power(gamma, np.float32(1.15))
+        # Avendano/Jot PAE: direct sound = coherent OR strongly panned; ambience = uncorrelated & balanced
+        d_mask = np.clip(np.maximum(np.power(gamma, np.float32(1.25)), abs_psi), np.float32(0.0), np.float32(1.0))
         a_mask = np.sqrt(np.maximum(np.float32(0.0), np.float32(1.0) - d_mask * d_mask))
 
         v_lock = np.float32(max(0.0, min(1.0, self.vocal_lock)))
@@ -298,53 +296,83 @@ class Upmixer612:
         amb_g = np.float32(max(0.0, min(1.0, self.ambience)))
         m_wid = np.float32(max(0.0, min(1.0, self.mono_width)))
         m_blend = np.float32(self.mono_blend)
+        s_blend = np.float32(1.0) - m_blend
 
-        center_raw = d_mask * phi_pos * np.power(np.maximum(np.float32(0.0), np.float32(1.0) - abs_psi), np.float32(1.4))
-        c_mask = np.clip(center_raw * (np.float32(0.35) + np.float32(0.65) * v_lock * self._w_vocal_band), np.float32(0.0), np.float32(1.0))
+        center_raw = d_mask * phi_pos * np.power(np.maximum(np.float32(0.0), np.float32(1.0) - abs_psi), np.float32(1.6))
+        c_mask = np.clip(center_raw * (np.float32(0.25) + np.float32(0.75) * v_lock * self._w_vocal_band), np.float32(0.0), np.float32(1.0))
 
-        pan_wide = np.clip(abs_psi * np.float32(1.15), np.float32(0.0), np.float32(1.0)) * d_mask * (np.float32(1.0) - self._w_bass)
-        pan_l = np.clip(-psi, np.float32(0.0), np.float32(1.0)) * d_mask * (np.float32(1.0) - self._w_bass)
-        pan_r = np.clip(psi, np.float32(0.0), np.float32(1.0)) * d_mask * (np.float32(1.0) - self._w_bass)
+        nb = np.float32(1.0) - self._w_bass
+        pan_l = np.clip(-psi * np.float32(1.25), np.float32(0.0), np.float32(1.0)) * d_mask * nb
+        pan_r = np.clip(psi * np.float32(1.25), np.float32(0.0), np.float32(1.0)) * d_mask * nb
+        pan_wide = np.clip(abs_psi * np.float32(1.25), np.float32(0.0), np.float32(1.0)) * d_mask * nb
 
         M = np.float32(0.5) * (L + R); S_diff = np.float32(0.5) * (L - R)
+
         V_c = (c_mask * v_lock) * M
         D_l = (d_mask * L) - V_c; D_r = (d_mask * R) - V_c
-        A_l = a_mask * (L + np.float32(0.45) * S_diff); A_r = a_mask * (R - np.float32(0.45) * S_diff)
+        s_diff_unpanned = (np.float32(1.0) - abs_psi) * S_diff * nb
+        A_l = a_mask * L + (np.float32(0.75) + np.float32(0.40) * amb_g) * s_diff_unpanned
+        A_r = a_mask * R - (np.float32(0.75) + np.float32(0.40) * amb_g) * s_diff_unpanned
 
-        mono_exp = (m_blend * m_wid) * sust * self._w_mono_hi * M
-        mono_ht = (m_blend * m_wid) * sust * self._w_height_hp * M
-        steer_s = wrap * np.float32(0.75) * pan_wide
-        keep_f = np.sqrt(np.maximum(np.float32(0.10), np.float32(1.0) - steer_s * steer_s))
+        steer = np.clip(wrap * np.float32(0.84) * pan_wide, np.float32(0.0), np.float32(0.88))
+        keep_f = np.sqrt(np.maximum(np.float32(0.36), np.float32(1.0) - steer * steer))
+        front_amb_k = np.float32(0.28) * (np.float32(1.0) - np.float32(0.70) * amb_g)
+
+        mono_front_keep = np.float32(0.78) + np.float32(0.25) * trans + np.float32(0.25) * v_lock * self._w_vocal_band
+        mono_sustain = m_wid * self._w_mono_hi * (np.float32(0.38) + np.float32(0.62) * sust) * M
+        mono_v_duck = np.float32(1.0) - np.float32(0.58) * v_lock * self._w_vocal_band * (np.float32(1.0) - np.float32(0.65) * self._w_air)
+        mono_ht_sig = m_wid * self._w_height_hp * mono_v_duck * (np.float32(0.38) + np.float32(0.62) * sust) * (np.float32(0.75) + np.float32(0.65) * self._w_air) * M
+        quad_j = np.complex64(1j)
 
         Y = self._Y_spec
-        Y[0] = V_c + keep_f * D_l + (np.float32(0.28) * (np.float32(1.0) - np.float32(0.5) * amb_g)) * A_l + (m_blend * trans) * M + self._w_bass * (np.float32(0.85) * L)
-        Y[1] = V_c + keep_f * D_r + (np.float32(0.28) * (np.float32(1.0) - np.float32(0.5) * amb_g)) * A_r + (m_blend * trans) * M + self._w_bass * (np.float32(0.85) * R)
+        Y_fl_st = V_c + keep_f * D_l + front_amb_k * (a_mask * L) + self._w_bass * (np.float32(0.72) * L)
+        Y_fr_st = V_c + keep_f * D_r + front_amb_k * (a_mask * R) + self._w_bass * (np.float32(0.72) * R)
+        Y_fl_mo = mono_front_keep * M + self._w_bass * (np.float32(0.68) * M)
+        Y[0] = s_blend * Y_fl_st + m_blend * Y_fl_mo
+        Y[1] = s_blend * Y_fr_st + m_blend * Y_fl_mo
 
-        side_amb = (amb_g * np.float32(0.68) + wrap * np.float32(0.22)) * (np.float32(1.0) - np.float32(0.45) * self._w_bass)
-        Y[2] = (wrap * np.float32(0.85)) * (pan_l * L + np.float32(0.20) * steer_s * D_l) + side_amb * A_l + np.float32(0.55) * mono_exp + (self._w_bass * wrap * np.float32(0.32)) * L
-        Y[3] = (wrap * np.float32(0.85)) * (pan_r * R + np.float32(0.20) * steer_s * D_r) + side_amb * A_r - np.float32(0.55) * mono_exp + (self._w_bass * wrap * np.float32(0.32)) * R
+        sl_st = (wrap * np.float32(1.10)) * (pan_l * L + np.float32(0.40) * steer * D_l) + (np.float32(0.50) * wrap + np.float32(0.75) * amb_g) * A_l + (self._w_bass * wrap * np.float32(0.35)) * L
+        sr_st = (wrap * np.float32(1.10)) * (pan_r * R + np.float32(0.40) * steer * D_r) + (np.float32(0.50) * wrap + np.float32(0.75) * amb_g) * A_r + (self._w_bass * wrap * np.float32(0.35)) * R
+        sl_mo = (np.float32(0.55) + np.float32(0.58) * wrap) * self._erb_l * mono_sustain + (self._w_bass * wrap * np.float32(0.28)) * M
+        sr_mo = ((np.float32(0.55) + np.float32(0.58) * wrap) * self._erb_r * mono_sustain) * quad_j + (self._w_bass * wrap * np.float32(0.28)) * M
+        Y[2] = s_blend * sl_st + m_blend * sl_mo
+        Y[3] = s_blend * sr_st + m_blend * sr_mo
 
-        rear_amb = (amb_g * wrap * np.float32(0.78)) * (np.float32(1.0) - np.float32(0.55) * self._w_bass)
-        Y[4] = (wrap * wrap * np.float32(0.30)) * pan_l * L + rear_amb * (A_l + np.float32(0.30) * S_diff) + np.float32(0.42) * mono_exp
-        Y[5] = (wrap * wrap * np.float32(0.30)) * pan_r * R + rear_amb * (A_r - np.float32(0.30) * S_diff) - np.float32(0.42) * mono_exp
+        rl_st = (wrap * wrap * np.float32(0.52)) * pan_l * L + (wrap * amb_g * np.float32(1.10)) * (A_l + np.float32(0.35) * s_diff_unpanned) + (self._w_bass * wrap * np.float32(0.24)) * L
+        rr_st = (wrap * wrap * np.float32(0.52)) * pan_r * R + (wrap * amb_g * np.float32(1.10)) * (A_r - np.float32(0.35) * s_diff_unpanned) + (self._w_bass * wrap * np.float32(0.24)) * R
+        rl_mo = (np.float32(0.48) + np.float32(0.58) * wrap * amb_g) * self._erb_rl * mono_sustain
+        rr_mo = ((np.float32(0.48) + np.float32(0.58) * wrap * amb_g) * self._erb_rr * mono_sustain) * quad_j
+        Y[4] = s_blend * rl_st + m_blend * rl_mo
+        Y[5] = s_blend * rr_st + m_blend * rr_mo
 
-        vocal_duck = np.float32(1.0) - np.float32(0.88) * v_lock * c_mask
-        ht_env = h_lift * self._w_height_hp * vocal_duck * (np.float32(0.55) + np.float32(0.45) * self._w_air)
-        ht_amb_g = np.float32(0.35) + np.float32(0.65) * amb_g
-        Y[6] = ht_env * (ht_amb_g * A_l + np.float32(0.22) * wrap * pan_l * L + np.float32(0.25) * sust * D_l) + (h_lift * np.float32(0.55)) * mono_ht
-        Y[7] = ht_env * (ht_amb_g * A_r + np.float32(0.22) * wrap * pan_r * R + np.float32(0.25) * sust * D_r) - (h_lift * np.float32(0.55)) * mono_ht
+        vocal_duck = np.float32(1.0) - np.float32(0.75) * v_lock * c_mask * (np.float32(1.0) - np.float32(0.55) * self._w_air)
+        ht_shape = h_lift * self._w_height_hp * vocal_duck * (np.float32(0.75) + np.float32(0.70) * self._w_air)
+        tl_st = ht_shape * ((np.float32(0.58) + np.float32(0.85) * amb_g) * A_l + np.float32(0.42) * wrap * pan_l * L + np.float32(0.35) * sust * D_l)
+        tr_st = ht_shape * ((np.float32(0.58) + np.float32(0.85) * amb_g) * A_r + np.float32(0.42) * wrap * pan_r * R + np.float32(0.35) * sust * D_r)
+        tl_mo = (h_lift * np.float32(1.55)) * self._erb_l * mono_ht_sig
+        tr_mo = ((h_lift * np.float32(1.55)) * self._erb_r * mono_ht_sig) * quad_j
+        Y[6] = s_blend * tl_st + m_blend * tl_mo
+        Y[7] = s_blend * tr_st + m_blend * tr_mo
+
+        Y[2:8] *= self._phase_diff
 
         p_in = ll_i + rr_i
-        p_out = np.sum(Y.real * Y.real + Y.imag * Y.imag, axis=0)
-        norm = np.clip(np.sqrt((p_in + eps) / (p_out + eps)), np.float32(0.45), np.float32(1.45))
+        p_ch = Y.real * Y.real + Y.imag * Y.imag
+        p_out = np.sum(p_ch, axis=0)
+        dome_comp = np.float32(1.0 + 0.08 * max(float(wrap), float(h_lift)))
+        norm = np.clip(dome_comp * np.sqrt((p_in + eps) / (p_out + eps)), np.float32(0.15), np.float32(1.40))
         Y *= norm[None, :]
+
+        e_tot = float(np.sum(p_out)) + 1e-12
+        self.surround_share_pct = 0.85 * self.surround_share_pct + 0.15 * (100.0 * float(np.sum(p_ch[2:6])) / e_tot)
+        self.height_share_pct = 0.85 * self.height_share_pct + 0.15 * (100.0 * float(np.sum(p_ch[6:8])) / e_tot)
 
         y_time = np.fft.irfft(Y, n=self.N_FFT, axis=1)
         y_time *= self._win[None, :]
         np.add(self._ola_tail, y_time[:, :self.HOP].T, out=self._hop_out)
         np.copyto(self._ola_tail, y_time[:, self.HOP:].T)
 
-        ap_g = float(0.18 + 0.42 * max(float(amb_g), float(m_blend * m_wid)))
+        ap_g = float(0.22 + 0.38 * max(float(amb_g), float(m_blend * m_wid)))
         for idx_ap, ch in enumerate((2, 3, 4, 5, 6, 7)):
             self._allpass[idx_ap].process_inplace(self._hop_out[:, ch], self.HOP, ap_g)
         self._haas.process_inplace(self._hop_out, self.HOP, self.haas_ms)
@@ -373,8 +401,7 @@ class Upmixer612:
             np.copyto(self._out_fifo[out_len:out_len + hop], self._hop_out)
             out_len += hop
         rem_in = in_len - in_pos
-        if in_pos > 0 and rem_in > 0:
-            self._in_fifo[:rem_in] = self._in_fifo[in_pos:in_len]
+        if in_pos > 0 and rem_in > 0: self._in_fifo[:rem_in] = self._in_fifo[in_pos:in_len]
         self._in_len = rem_in
         if out_len >= n:
             np.copyto(out_8ch[:n], self._out_fifo[:n])
@@ -393,5 +420,7 @@ class Upmixer612:
             "mono_blend": round(float(self.mono_blend), 3),
             "transient_ratio": round(float(self.transient_ratio), 3),
             "is_mono": bool(self.mono_blend >= 0.65),
+            "surround_pct": round(float(self.surround_share_pct), 0),
+            "height_pct": round(float(self.height_share_pct), 0),
             "latency_ms": round(float(self.algorithmic_latency_ms), 2),
         }

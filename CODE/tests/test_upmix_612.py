@@ -95,3 +95,54 @@ class Upmix612MathTests(unittest.TestCase):
         t0 = time.perf_counter()
         for _ in range(200): u.process_block(x, y, 256)
         self.assertLess((time.perf_counter() - t0) * 1000.0 / 200.0, 2.5)
+
+    def test_v084_stereo_track_import_triggers_true_stereo_pae_and_rich_surround(self):
+        import os, tempfile, types, soundfile as sf, audio_engine
+        from unittest import mock
+        from stream_config import StreamConfig
+        sr = 48000; n = sr; t = np.arange(n, dtype=np.float64) / sr; rng = np.random.default_rng(11)
+        st = np.column_stack((
+            0.25 * np.sin(2*math.pi*440*t) + 0.25 * np.sin(2*math.pi*550*t) + 0.14 * rng.standard_normal(n),
+            0.25 * np.sin(2*math.pi*440*t) + 0.25 * np.sin(2*math.pi*700*t) + 0.14 * rng.standard_normal(n),
+        )).astype(np.float32)
+        with tempfile.TemporaryDirectory() as tmp:
+            wav_p = os.path.join(tmp, "stereo_song.wav")
+            sf.write(wav_p, st, sr)
+            tr = Track("StereoSong", sr)
+            info = tr.import_audio(wav_p, at_sample=0)
+            self.assertTrue(tr.has_stereo); self.assertEqual(info["channels"], 2)
+            eng = audio_engine.AudioEngine(sample_rate=sr, block_size=256)
+            sc = eng.spatial_scene; sc.params["output_mode"] = "multi_speakers"; sc.params["dh_column_map"] = "0,1,2,3,4,5"
+            sc.params["dh612_latency_mode"] = "aligned"; sc.params["dh612_align_delay_ms"] = 0.0
+            sc.layout_preset = "desk_hex_612"; sc.speakers = sl.make_preset_layout("desk_hex_612", params=sc.params)
+            u612.apply_upmix_preset(sc.params, "cinema")
+            eng.add_track(tr)
+            class _Out:
+                def __init__(self, **kw): self.samplerate = 48000.0; self.latency = 0.012
+                def start(self): pass
+                def stop(self): pass
+                def close(self): pass
+            fake_sd = types.SimpleNamespace(
+                OutputStream=_Out, WasapiSettings=lambda exclusive=False: types.SimpleNamespace(exclusive=exclusive),
+                query_devices=lambda: [{"name": "Realtek", "hostapi": 0, "max_output_channels": 6}, {"name": "AB17X", "hostapi": 0, "max_output_channels": 2}],
+                query_hostapis=lambda: [{"name": "Windows WASAPI"}],
+            )
+            with mock.patch.object(audio_engine, "sd", fake_sd):
+                eng.active_config = StreamConfig(sample_rate=sr, block_size=256, in_device=None, out_device=0, channels_in=0, channels_out=6)
+                eng.is_active = True; eng.set_secondary_output(1, device_name="AB17X"); eng.quad_sync(); eng.play()
+                eng._height_smooth.reset(1.0); eng._master_smooth.reset(1.0); eng._play_smooth.reset(1.0)
+                ears, usbs = [], []
+                for _ in range(80):
+                    out = np.zeros((256, 6), dtype=np.float32)
+                    eng._callback(np.zeros((256, 1), dtype=np.float32), out, 256, None, None)
+                    ears.append(out.copy()); usbs.append(eng._usb_buf[:256].copy())
+                eng.close_stream()
+            e_all = np.concatenate(ears, axis=0)[4096:]; u_all = np.concatenate(usbs, axis=0)[4096:]
+            self.assertFalse(eng.upmix_stats()["is_mono"])
+            rms_f = float(np.sqrt(np.mean(e_all[:, 0:2] ** 2)))
+            rms_s = float(np.sqrt(np.mean(e_all[:, 2:4] ** 2)))
+            rms_r = float(np.sqrt(np.mean(e_all[:, 4:6] ** 2)))
+            rms_h = float(np.sqrt(np.mean(u_all[:, 0:2] ** 2)))
+            self.assertGreater(rms_s / rms_f, 0.45)
+            self.assertGreater(rms_r / rms_f, 0.35)
+            self.assertGreater(rms_h / rms_f, 0.35)
