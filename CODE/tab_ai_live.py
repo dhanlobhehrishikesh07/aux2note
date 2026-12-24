@@ -24,7 +24,7 @@ class Tab(BaseTab):
     def __init__(self, parent, app):
         super().__init__(parent, app)
         self.engine = app.engine; self.columnconfigure(0, weight=1); self.rowconfigure(0, weight=1)
-        self._syncing = False; self._manual_pause = False; self._auto_paused = False; self.vars = {}
+        self._syncing = False; self._manual_pause = False; self._auto_paused = False; self.vars = {}; self.phase_c_vars = {}
         self.scroll = ScrollableFrame(self); self.scroll.grid(row=0, column=0, sticky="nsew")
         body = self.scroll.body; body.columnconfigure(0, weight=1); body.columnconfigure(1, weight=1)
         self._build_topbar(body); self._build_model_cards(body); self._build_visuals(body); self._build_controls(body)
@@ -34,7 +34,7 @@ class Tab(BaseTab):
         p = theme.PALETTE
         bar = tk.Frame(parent, bg=p["surface1"], highlightbackground=p["border"], highlightthickness=1, padx=10, pady=6)
         bar.grid(row=0, column=0, columnspan=2, sticky="ew", padx=10, pady=(8, 4))
-        tk.Label(bar, text="AI LIVE STUDIO — 4-MODEL REAL-TIME MONITOR", bg=p["surface1"], fg="#C77DFF", font=theme.font("UI_BOLD")).pack(side="left")
+        tk.Label(bar, text="AI LIVE STUDIO — 5-MODEL 6.1.2 ENGINE", bg=p["surface1"], fg="#C77DFF", font=theme.font("UI_BOLD")).pack(side="left")
         self.mode_var = tk.StringVar(value=AI_MODES[0][1])
         self.mode_combo = ttk.Combobox(bar, textvariable=self.mode_var, state="readonly", width=23, values=[v for _, v in AI_MODES])
         self.mode_combo.pack(side="left", padx=(12, 8)); self.mode_combo.bind("<<ComboboxSelected>>", self._on_mode_change)
@@ -45,6 +45,16 @@ class Tab(BaseTab):
             activeforeground="#00E5FF", font=theme.font("SMALL"),
         )
         self.binaural_chk.pack(side="left", padx=(4, 8))
+        for pkey, plbl, pcol in (("ai_rear_focus", "Rear", "#38B2AC"), ("ai_height_focus", "Height", "#C77DFF")):
+            sp_c = sp_reg.PARAM_BY_KEY[pkey]
+            tk.Label(bar, text=f"{plbl}:", bg=p["surface1"], fg=pcol, font=theme.font("SMALL")).pack(side="left", padx=(4, 2))
+            pv = tk.DoubleVar(value=float(sp_c.default)); self.phase_c_vars[pkey] = pv
+            tk.Scale(
+                bar, from_=sp_c.min, to=sp_c.max, resolution=0.05, orient="horizontal", variable=pv,
+                showvalue=True, length=theme.scaled(68), bg=p["surface1"], troughcolor=p["surface2"],
+                fg=pcol, highlightthickness=0, bd=0, sliderlength=theme.scaled(10),
+                command=lambda _v, k=pkey: self._on_phase_c_slider(k),
+            ).pack(side="left", padx=(0, 6))
         self.guard_badge = tk.Label(bar, text="AUDIO PRIORITY: ACTIVE", bg="#00AA55", fg="white", font=theme.font("SMALL"), padx=8, pady=2)
         self.guard_badge.pack(side="right", padx=(6, 0))
         self.pause_btn = tk.Button(bar, text="Pause Visuals", command=self._toggle_pause, bg=p["surface2"], fg=p["text"], relief="flat", font=theme.font("SMALL"), padx=8, pady=2)
@@ -55,7 +65,7 @@ class Tab(BaseTab):
         p = theme.PALETTE
         strip = tk.Frame(parent, bg=p["bg"]); strip.grid(row=1, column=0, columnspan=2, sticky="ew", padx=10, pady=4)
         self._m_cards = {}
-        for i, (k, cap, col) in enumerate((("m1", "MODEL 1: SPEECH GATE (0 ms)", "#00E5FF"), ("m2", "MODEL 2: SEMANTIC SCENE BRAIN", "#C77DFF"), ("m3", "MODEL 3: CAUSAL SEPARATOR", "#00E676"), ("m4", "MODEL 4: DIALOGUE DEREVERB", "#FFD60A"))):
+        for i, (k, cap, col) in enumerate((("m1", "M1: SPEECH GATE", "#00E5FF"), ("m2", "M2: YAMNET 521 BRAIN", "#C77DFF"), ("m3", "M3: CAUSAL 4-STEM", "#00E676"), ("m4", "M4: PER-BIN DEREVERB", "#FFD60A"), ("m5", "M5: 360° HRTF & HEIGHT", "#FF7B00"))):
             strip.columnconfigure(i, weight=1, uniform="mcards")
             box = tk.Frame(strip, bg=p["surface1"], highlightbackground=p["border"], highlightthickness=1, padx=8, pady=6)
             box.grid(row=0, column=i, sticky="nsew", padx=(0 if i == 0 else 4, 0))
@@ -127,6 +137,10 @@ class Tab(BaseTab):
         self._params().set("ai_binaural_decode", bool(self.binaural_var.get()), strict=False)
         self._mirror_other_tabs()
 
+    def _on_phase_c_slider(self, key):
+        if self._syncing: return
+        self._params().set(key, float(self.phase_c_vars[key].get()), strict=False); self._mirror_other_tabs()
+
     def _on_slider(self, key):
         if self._syncing: return
         self._params().set(key, float(self.vars[key].get()), strict=False); self._mirror_other_tabs()
@@ -144,6 +158,8 @@ class Tab(BaseTab):
             if "ai_binaural_decode" in ps:
                 self.binaural_var.set(bool(ps["ai_binaural_decode"]))
             for k, v in self.vars.items():
+                if k in ps: v.set(float(ps[k]))
+            for k, v in self.phase_c_vars.items():
                 if k in ps: v.set(float(ps[k]))
         finally: self._syncing = False
 
@@ -175,7 +191,11 @@ class Tab(BaseTab):
         else:
             m4_txt = "STANDBY (0%)"
         self._m_cards["m4"][0].set(m4_txt)
-        self._m_cards["m4"][1].set("Causal vocal gate (shed > 0.80 RTF)")
+        self._m_cards["m4"][1].set("Per-bin late-reverb gate")
+        m5_on = str(ps["ai_mode"]) != "off" and float(ps["ai_immersive_360"]) > 0.02
+        m5_be = ("C99" if doa.get("native_c99") else "PY") + ("/BG" if doa.get("running") else "")
+        self._m_cards["m5"][0].set(f"[{m5_be}] Az {doa.get('az_deg',0):+.0f}° | El {doa.get('elev_deg',0):+.0f}°" if m5_on else "STANDBY (Off)")
+        self._m_cards["m5"][1].set(f"Rear {doa.get('rear_prob',0)*100:.0f}% | Ht {doa.get('height_prob',0)*100:.0f}% | {doa.get('infer_ms',0):.2f}ms")
 
         str_k = float(ps["ai_conductor_strength"]) if "ai_conductor_strength" in ps else 0.7
         sky_k = float(ps["ai_semantic_height"]) if "ai_semantic_height" in ps else 0.65
@@ -244,8 +264,16 @@ class Tab(BaseTab):
             orf = max(0.28, 0.92 - 0.50 * (max(0.0, o_el) / 45.0))
             oar = math.radians(o_az)
             ox = cx + rad * orf * math.sin(oar); oy = cy - rad * orf * math.cos(oar)
+            # Secondary Rear/Sky Counter-Object (Object 2)
+            if float(doa.get("obj2_conf", 0.0)) > 0.14:
+                o2_az = float(doa.get("az2_deg", 180.0)); o2_el = float(doa.get("elev2_deg", 20.0))
+                o2rf = max(0.26, 0.90 - 0.50 * (max(0.0, o2_el) / 45.0))
+                o2ar = math.radians(o2_az)
+                o2x = cx + rad * o2rf * math.sin(o2ar); o2y = cy - rad * o2rf * math.cos(o2ar)
+                o2_col = "#E0AAFF" if o2_el >= 22.0 else "#38B2AC"
+                c.create_oval(o2x - 5, o2y - 5, o2x + 5, o2y + 5, fill=o2_col, outline="#FFFFFF", width=1)
             c.create_oval(ox - 6, oy - 6, ox + 6, oy + 6, fill="#FFD60A", outline="#FFFFFF", width=2)
-            c.create_text(cx, h - 9, text=f"360° OBJ: {o_az:+.0f}° / El {o_el:+.0f}°", fill="#FFD60A", font=theme.font("SMALL"))
+            c.create_text(cx, h - 9, text=f"360° OBJ: {o_az:+.0f}°/El{o_el:+.0f}° R{doa.get('rear_prob',0)*100:.0f}% H{doa.get('height_prob',0)*100:.0f}%", fill="#FFD60A", font=theme.font("SMALL"))
 
     def on_show(self): self.sync_ai(); self._sync_viz_flag(); self.redraw_all()
     def on_hide(self):

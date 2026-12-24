@@ -1063,6 +1063,19 @@ class Tab(BaseTab):
                         ev_t = cs.get("top_event_str", "")
                         o_lbl = f"360° OBJ ({o_az:+.0f}°/{o_el:+.0f}°)" + (f" · {ev_t}" if ev_t else "")
                         c.create_text(op[0], op[1] - ro - 10, text=o_lbl, fill="#FFD60A", font=theme.font("SMALL"))
+                if float(doa.get("obj2_conf", 0.0)) > 0.14:
+                    o2_az = float(doa.get("az2_deg", 180.0)); o2_el = float(doa.get("elev2_deg", 20.0))
+                    o2_az_r = math.radians(o2_az); o2_el_r = math.radians(o2_el)
+                    or2 = 2.7
+                    x2 = or2 * math.cos(o2_el_r) * math.sin(o2_az_r)
+                    y2 = or2 * math.cos(o2_el_r) * math.cos(o2_az_r)
+                    z2 = or2 * math.sin(o2_el_r)
+                    p2 = proj(x2, y2, z2); b2 = proj(x2, y2, 0.0)
+                    if p2 is not None:
+                        col2 = "#C77DFF" if o2_el >= 22.0 else "#38B2AC"
+                        if b2 is not None: c.create_line(b2[0], b2[1], p2[0], p2[1], fill=col2, dash=(2, 2), width=1)
+                        c.create_oval(p2[0] - 7, p2[1] - 7, p2[0] + 7, p2[1] + 7, fill=col2, outline="#FFFFFF", width=2)
+                        c.create_text(p2[0], p2[1] - 15, text=f"{'SKY' if o2_el >= 22.0 else 'REAR'} OBJ2 ({o2_az:+.0f}°/{o2_el:+.0f}°)", fill=col2, font=theme.font("SMALL"))
         hud_lines = [
             f"3D Stage: {n_3d_active}/{n_tracks} active 3D  |  Mode: {scene.listening_mode.upper()}{bed_note}  |  t = {t_sec:.2f} s" + (f"  |  CB {self.engine.cpu_load() * 100:.0f}% / MT {self.engine.lookahead_cpu_load() * 100:.0f}%" if self.engine.lookahead_active else f"  |  CPU {self.engine.cpu_load() * 100:.0f}%")
         ]

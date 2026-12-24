@@ -99,7 +99,9 @@ class Tab(BaseTab):
 
         from native import build_native as bn
         kind, cc = bn.find_compiler()
-        if getattr(sn, "HAS_UPMIX_NATIVE", False): self._set_row("c99_native", "PASS", f"ACTIVE ({os.path.basename(sn.LIB_PATH or 'native')}) — 2.6x Upmix Speedup enabled!"); pass_cnt += 1
+        if getattr(sn, "HAS_UPMIX_NATIVE", False):
+            doa_tag = "+ 360° C99 Steer (v92)" if getattr(sn, "HAS_DOA_NATIVE", False) else "(Rebuild DLL for v92 360° Steer)"
+            self._set_row("c99_native", "PASS", f"ACTIVE v{getattr(sn, 'ACCEL_VERSION', 90)} ({os.path.basename(sn.LIB_PATH or 'native')}) — 2.6x Upmix {doa_tag}"); pass_cnt += 1
         else:
             tip = f"Compiler found ({os.path.basename(cc)}) — click '4. Build C99 Native DLL'!" if cc else "Optimized NumPy fallback active (install MinGW GCC via button below for 2.6x C99 speedup)"
             self._set_row("c99_native", "WARN", tip)
@@ -110,7 +112,7 @@ class Tab(BaseTab):
 
         sem_be = cs.get("semantic_backend", "multiband_dsp")
         if sem_be == "yamnet_521_onnx":
-            self._set_row("model2_sem", "PASS", f"YAMNet 521-Class ONNX ACTIVE ({cs.get('yamnet_infer_ms', 0.0):.1f} ms) | {cs.get('top_event_str') or 'Listening...'}")
+            self._set_row("model2_sem", "PASS", f"YAMNet 521 ONNX + M5 24-Dir HRTF-DOA ({cs.get('yamnet_infer_ms', 0.0):.1f} ms) | {cs.get('top_event_str') or 'Listening...'}")
         else:
             self._set_row("model2_sem", "PASS", f"ACTIVE ({sem_be}) | Click '2. Download AI Models' to upgrade to YAMNet 521-Class ONNX")
         pass_cnt += 1

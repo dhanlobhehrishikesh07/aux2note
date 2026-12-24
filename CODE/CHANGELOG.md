@@ -1,3 +1,25 @@
+## v092 — Phase C Master: 5-Model Multi-Core 24-Dir KEMAR HRTF-DOA, High-Accuracy Rear & Height + C99 v92 (2026-12-24)
+
+### Multi-Core Efficiency & C99 ABI v92
+* **Model 5 Dedicated Multi-Core Thread (`spatial_doa_decoder.py`, `audio_engine.py`):**
+  * Moved all 360° HRTF-DOA FFTs, 24-direction template matching, sub-band ICC, and dual-object One-Euro smoothing off the Core 0 audio callback into a dedicated `Model5-HRTF-DOA-360` worker thread fed via a lock-free SPSC ring (~60 Hz update cadence, 0 ms FFT on Core 0).
+* **New C99 ABI v92 Kernel `spatial_steer_8ch_f32` (`native/spatial_accel.c`, `spatial_native.py`):**
+  * Performs sample-by-sample click-free gain ramping for Dual Simultaneous 3D Objects, Active Rear Steering, Front/Ear Vertical Relief, and True Stereo Band-Limited Overhead Sky Canopy (`320 Hz .. 9.5 kHz`) in **~0.23 ms total Core 0 cost (`4.3%` of 1 core — 4.3x faster than `v091`!)** with `1.76e-6` NumPy fallback parity.
+
+### High-Accuracy Rear (`RL/RR`), Height (`TL/TR`) & Smooth 3D Paths
+* **24-Direction KEMAR Acoustic Template Matcher (`spatial_doa_decoder.py`):**
+  * 12 horizontal azimuths × 2 elevation planes (`0°` ear, `+45°` overhead) matching 5 physical cues (`ILD/ITD`, `2.2–5.4 kHz` concha presence, `6.2–9.8 kHz` Blauert overhead pinna peak, `9.8–15 kHz` head shadow + matrix rear, and `ICC_low - ICC_mid` mid-band coherence drop).
+* **Rear-Pair Precision (`ai_rear_focus`, default `0.70`):**
+  * Fuses Active Matrix `L-R`, KEMAR rear templates, mid-band ICC drop, rear hold hysteresis, and side-to-rear angular momentum so bright sounds (waterfalls, voices, storms) lock decisively into `RL/RR` and complete clean `360°` orbits without pulling back to `FL/FR`.
+* **Height Precision & Realism (`ai_height_focus`, default `0.75`):**
+  * Fuses Blauert `6.2–9.8 kHz` overhead pinna peak + YAMNet 521-class Semantic Sky prior + stereo overhead `TL <-> TR` panning + gentle ear-plane vertical relief (up to `-3.5 dB` when `elev > 20°`) so rain, thunder, and fly-by aircraft genuinely lift above your head.
+* **One-Euro Adaptive Circular Tracker & Dual Simultaneous 3D Objects:**
+  * Eliminates stationary 3D radar zig-zag while preserving smooth, low-lag curved 360° motion for **Object 1 (Primary Moving FX/Voice)** and **Object 2 (Secondary Rear/Overhead Counter-Object)**.
+* **5-Model UI (`tab_ai_live.py`, `tab_spatial.py`, `tab_setup.py`, `tab_layout.py`):**
+  * Added **Model 5 (`M5: 360° HRTF & HEIGHT`)** live card, `Rear` and `Height` precision sliders in `AI Live`, and Dual-Object live visualization in both Dome Radar and `3D Stage`.
+
+---
+
 ## v091 — Phase C1 + C2: True 360° Object Immersive Engine & YAMNet 521-Class ONNX (2026-12-24)
 
 ### Phase C1: 360° Active Matrix, Binaural HRTF-Pinna DOA & Moving 3D Objects

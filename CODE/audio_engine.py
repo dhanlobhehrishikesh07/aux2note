@@ -333,6 +333,7 @@ class AudioEngine:
         self._ai_conductor = AISceneConductor(sample_rate=int(rate))
         self._ai_bridge.stop()
         self._ai_bridge = AIStemBridge(sample_rate=int(rate), max_block=max(2048, int(self.block_size)))
+        self._doa_360.stop()
         self._doa_360 = SpatialDOA360(sample_rate=int(rate), max_block=max(2048, int(self.block_size)))
 
     def open_stream(self, in_device, out_device, cfg=None):
@@ -475,6 +476,7 @@ class AudioEngine:
             self._ai_conductor.start()
             self._ai_router.reset()
             self._doa_360.reset()
+            self._doa_360.start()
             # v091: Auto-start Model 3 worker if scene is already in Hybrid 2S/4S mode on mount
             try:
                 _aim0 = str(self.spatial_scene.params["ai_mode"]) if "ai_mode" in self.spatial_scene.params else "off"
@@ -519,6 +521,8 @@ class AudioEngine:
             self._ai_conductor.stop()
         if getattr(self, "_ai_bridge", None) is not None:
             self._ai_bridge.stop()
+        if getattr(self, "_doa_360", None) is not None:
+            self._doa_360.stop()
         if getattr(self, "live_pc_bridge", None) is not None:
             try: self.live_pc_bridge.stop()
             except Exception: pass
@@ -1459,6 +1463,7 @@ class AudioEngine:
         import spatial_native as sn
         ok = sn.reload_native()
         if getattr(self, "_upmixer", None) is not None: self._upmixer.use_native = bool(ok)
+        if getattr(self, "_doa_360", None) is not None: self._doa_360.use_native = bool(getattr(sn, "HAS_DOA_NATIVE", False))
         warn = getattr(sn, "ACCEL_STALE_WARN", "")
         if ok:
             self._log(f"[C99] Native acceleration v{getattr(sn, 'ACCEL_VERSION', 0)} ACTIVE", "SUCCESS")
@@ -1700,6 +1705,8 @@ class AudioEngine:
             uout = self._upmix_out_8ch[:frames]
             imm_360 = float(ps["ai_immersive_360"]) if (ai_mode != "off" and "ai_immersive_360" in ps) else 0.0
             bin_dec = bool(ps["ai_binaural_decode"]) if (ai_mode != "off" and "ai_binaural_decode" in ps) else False
+            rear_f = float(ps["ai_rear_focus"]) if "ai_rear_focus" in ps else 0.70
+            ht_f = float(ps["ai_height_focus"]) if "ai_height_focus" in ps else 0.75
             sem_priors = {
                 "sky_prob": float(self._ai_conductor.sky_prob),
                 "speech_prob": float(self._ai_conductor.speech_prob),
@@ -1712,13 +1719,12 @@ class AudioEngine:
                 self._ai_bridge.process_block(uin, self._ai_stems_buf, frames, dereverb=derev)
                 self._ai_router.route_into(self._ai_stems_buf, self._upmixer, ps, uout, frames, is_4stem=(ai_mode == "hybrid_4stem"), preserve_upmixer_params=True)
                 if imm_360 > 1e-3:
-                    # Feed vocal-free music/FX stem (or full stereo in binaural decode so voice orbits 360 deg!)
                     doa_src = uin if bin_dec else self._ai_stems_buf[:frames, 2:4]
-                    self._doa_360.apply_active_360_steering(doa_src, uout, frames, strength=imm_360, binaural_decode=bin_dec, sem_priors=sem_priors)
+                    self._doa_360.apply_active_360_steering(doa_src, uout, frames, strength=imm_360, binaural_decode=bin_dec, sem_priors=sem_priors, rear_focus=rear_f, height_focus=ht_f)
                 return uout, (self._upmixer.algorithmic_latency_samples if upmix_on else 0) + self._ai_bridge.total_latency_samples
             self._upmixer.process_block(uin, uout, frames)
             if imm_360 > 1e-3:
-                self._doa_360.apply_active_360_steering(uin, uout, frames, strength=imm_360, binaural_decode=bin_dec, sem_priors=sem_priors)
+                self._doa_360.apply_active_360_steering(uin, uout, frames, strength=imm_360, binaural_decode=bin_dec, sem_priors=sem_priors, rear_focus=rear_f, height_focus=ht_f)
             return uout, self._upmixer.algorithmic_latency_samples
         if self._upmix_was_on:
             self._upmixer.reset()

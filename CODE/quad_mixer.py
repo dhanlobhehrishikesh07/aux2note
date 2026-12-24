@@ -27,7 +27,7 @@ LIVE_KEYS = frozenset(
         "ai_mode", "ai_conductor_strength", "ai_semantic_height", "ai_semantic_sub",
         "ai_blend", "ai_vocal_gain_db", "ai_vocal_elev_deg", "ai_vocal_az_deg",
         "ai_dialogue_dereverb", "ai_music_wrap_boost", "ai_bass_sub_boost_db", "ai_drum_punch",
-        "ai_immersive_360", "ai_binaural_decode",
+        "ai_immersive_360", "ai_binaural_decode", "ai_rear_focus", "ai_height_focus",
     ) + tuple(LEVEL_KEYS) + tuple(HEX_LEVEL_KEYS) + tuple(HEX612_LEVEL_KEYS)
 )
 LIMITER_KNEE = 0.8

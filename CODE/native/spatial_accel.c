@@ -524,7 +524,7 @@ SPATIAL_API void haas_delay8_f32(float *block_8ch, int n, float *ring_8ch, int c
     *w_ptr = w;
 }
 
-SPATIAL_API int spatial_accel_version(void) { return 90; }
+SPATIAL_API int spatial_accel_version(void) { return 92; }
 
 SPATIAL_API void upmix_pae_synth_f32(
     const float *L_re, const float *L_im, const float *R_re, const float *R_im,
@@ -664,4 +664,90 @@ SPATIAL_API void upmix_pae_synth_f32(
     metrics_io[2] = 0.92f*metrics_io[2] + 0.08f*(coh_cnt > 0 ? (trans_sum / (float)coh_cnt) : 0.0f);
     metrics_io[3] = 0.92f*metrics_io[3] + 0.08f*(100.0f*e_sur / e_tot);
     metrics_io[4] = 0.92f*metrics_io[4] + 0.08f*(100.0f*e_ht / e_tot);
+}
+
+
+/* =========================================================================
+ * Phase C Master (v092): Per-Sample Smooth Dual-Object 6.1.2 VBAP +
+ * Active Matrix Rear Steering + Stereo Band-Limited Overhead Sky Canopy
+ * ========================================================================= */
+SPATIAL_API void spatial_steer_8ch_f32(
+    const float *stereo_in,
+    float *out_8ch,
+    int n,
+    const float *g1_cur,
+    const float *g1_tgt,
+    const float *g2_cur,
+    const float *g2_tgt,
+    const float *params,
+    float *filter_state
+) {
+    if (n <= 0) return;
+    const float inv_n = 1.0f / (float)n;
+    const float w1_l = params[0], w1_r = params[1];
+    const float w2_l = params[2], w2_r = params[3];
+    const float fduck0 = params[4], dfduck = (params[5] - params[4]) * inv_n;
+    const float educk0 = params[6], deduck = (params[7] - params[6]) * inv_n;
+    const float rm0 = params[8],  drm = (params[9] - params[8]) * inv_n;
+    const float rs0 = params[10], drs = (params[11] - params[10]) * inv_n;
+    const float skyl0 = params[12], dskyl = (params[13] - params[12]) * inv_n;
+    const float skyr0 = params[14], dskyr = (params[15] - params[14]) * inv_n;
+    const float hp_a = params[16], om_hp = 1.0f - hp_a;
+    const float lp_a = params[17], om_lp = 1.0f - lp_a;
+
+    float g1[8], dg1[8], g2[8], dg2[8];
+    for (int ch = 0; ch < 8; ++ch) {
+        g1[ch] = g1_cur[ch]; dg1[ch] = (g1_tgt[ch] - g1_cur[ch]) * inv_n;
+        g2[ch] = g2_cur[ch]; dg2[ch] = (g2_tgt[ch] - g2_cur[ch]) * inv_n;
+    }
+
+    float hp_zl = filter_state[0], lp_zl = filter_state[1];
+    float hp_zr = filter_state[2], lp_zr = filter_state[3];
+
+    float fd = fduck0, ed = educk0, rm = rm0, rs = rs0, sl = skyl0, sr = skyr0;
+    for (int i = 0; i < n; ++i) {
+        fd += dfduck; ed += deduck; rm += drm; rs += drs; sl += dskyl; sr += dskyr;
+        const float lin = stereo_in[i * 2];
+        const float rin = stereo_in[i * 2 + 1];
+        const float m = 0.5f * (lin + rin);
+        const float s = 0.5f * (lin - rin);
+        const float obj1 = w1_l * lin + w1_r * rin;
+        const float obj2 = w2_l * lin + w2_r * rin;
+
+        /* True stereo silky overhead canopy filter: 1-pole HP (~320 Hz) + 1-pole LP (~9.5 kHz) */
+        hp_zl = hp_a * hp_zl + om_hp * lin;
+        float hpl = lin - hp_zl;
+        lp_zl = lp_a * lp_zl + om_lp * hpl;
+        hp_zr = hp_a * hp_zr + om_hp * rin;
+        float hpr = rin - hp_zr;
+        lp_zr = lp_a * lp_zr + om_lp * hpr;
+
+        float *row = out_8ch + i * 8;
+        /* Front-plane & vertical ear-plane relief */
+        row[0] *= fd;
+        row[1] *= fd;
+        if (ed != 1.0f) {
+            row[2] *= ed; row[3] *= ed; row[4] *= ed; row[5] *= ed;
+        }
+        /* Active Matrix + Binaural Rear injection (RL, RR) */
+        if (rm > 1e-5f || rs > 1e-5f) {
+            row[4] += rm * m + rs * s;
+            row[5] += rm * m - rs * s;
+        }
+        /* Dual Simultaneous 3D Objects (8-channel smooth VBAP) */
+        for (int ch = 0; ch < 8; ++ch) {
+            g1[ch] += dg1[ch];
+            g2[ch] += dg2[ch];
+            row[ch] += g1[ch] * obj1 + g2[ch] * obj2;
+        }
+        /* Stereo Overhead Sky Canopy (TL, TR) */
+        if (sl > 1e-5f || sr > 1e-5f) {
+            row[6] += sl * lp_zl;
+            row[7] += sr * lp_zr;
+        }
+    }
+    filter_state[0] = flush_denorm_f(hp_zl);
+    filter_state[1] = flush_denorm_f(lp_zl);
+    filter_state[2] = flush_denorm_f(hp_zr);
+    filter_state[3] = flush_denorm_f(lp_zr);
 }

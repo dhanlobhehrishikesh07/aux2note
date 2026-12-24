@@ -271,17 +271,37 @@ def _bind_upmix_kernels(lib):
     return True
 
 
+REQUIRED_DOA_ACCEL_VERSION = 92
 HAS_UPMIX_NATIVE = False
-if HAS_NATIVE and _LIB is not None and _bind_upmix_kernels(_LIB):
-    _LIB.schroeder_ap_bank6_f32.argtypes = [_c_float_p, ctypes.c_int, _c_float_p, ctypes.c_int, _c_int32_p, _c_float_p, _c_int32_p]
-    _LIB.schroeder_ap_bank6_f32.restype = None
-    _LIB.hilbert_quad4_f32.argtypes = [_c_float_p, ctypes.c_int, _c_double_p, _c_double_p]
-    _LIB.hilbert_quad4_f32.restype = None
-    _LIB.haas_delay8_f32.argtypes = [_c_float_p, ctypes.c_int, _c_float_p, ctypes.c_int, _c_int32_p, _c_int32_p]
-    _LIB.haas_delay8_f32.restype = None
-    _LIB.upmix_pae_synth_f32.argtypes = [_c_float_p, _c_float_p, _c_float_p, _c_float_p, ctypes.c_int, _c_float_p, _c_float_p, _c_float_p, _c_float_p, _c_float_p, _c_float_p]
-    _LIB.upmix_pae_synth_f32.restype = None
-    HAS_UPMIX_NATIVE = True
+HAS_DOA_NATIVE = False
+
+
+def _setup_v9x_bindings(lib):
+    global HAS_UPMIX_NATIVE, HAS_DOA_NATIVE
+    HAS_UPMIX_NATIVE = False
+    HAS_DOA_NATIVE = False
+    if lib is not None and _bind_upmix_kernels(lib):
+        lib.schroeder_ap_bank6_f32.argtypes = [_c_float_p, ctypes.c_int, _c_float_p, ctypes.c_int, _c_int32_p, _c_float_p, _c_int32_p]
+        lib.schroeder_ap_bank6_f32.restype = None
+        lib.hilbert_quad4_f32.argtypes = [_c_float_p, ctypes.c_int, _c_double_p, _c_double_p]
+        lib.hilbert_quad4_f32.restype = None
+        lib.haas_delay8_f32.argtypes = [_c_float_p, ctypes.c_int, _c_float_p, ctypes.c_int, _c_int32_p, _c_int32_p]
+        lib.haas_delay8_f32.restype = None
+        lib.upmix_pae_synth_f32.argtypes = [_c_float_p, _c_float_p, _c_float_p, _c_float_p, ctypes.c_int, _c_float_p, _c_float_p, _c_float_p, _c_float_p, _c_float_p, _c_float_p]
+        lib.upmix_pae_synth_f32.restype = None
+        HAS_UPMIX_NATIVE = True
+        if ACCEL_VERSION >= REQUIRED_DOA_ACCEL_VERSION and hasattr(lib, "spatial_steer_8ch_f32"):
+            lib.spatial_steer_8ch_f32.argtypes = [
+                _c_float_p, _c_float_p, ctypes.c_int,
+                _c_float_p, _c_float_p, _c_float_p, _c_float_p,
+                _c_float_p, _c_float_p,
+            ]
+            lib.spatial_steer_8ch_f32.restype = None
+            HAS_DOA_NATIVE = True
+
+
+if HAS_NATIVE and _LIB is not None:
+    _setup_v9x_bindings(_LIB)
 
 def upmix_schroeder_ap_bank6(block_8ch, n, ring_6ch, delays_i32, g_signed_f32, w_i32):
     if not HAS_UPMIX_NATIVE: return False
@@ -304,20 +324,27 @@ def upmix_pae_synth(L_re, L_im, R_re, R_im, state_f32, weights_f32, params_f32, 
     return True
 
 
+def spatial_steer_8ch(stereo_in, out_8ch, n, g1_cur, g1_tgt, g2_cur, g2_tgt, params_18, filter_state_4):
+    if not HAS_DOA_NATIVE:
+        return False
+    _LIB.spatial_steer_8ch_f32(
+        stereo_in.ctypes.data_as(_c_float_p),
+        out_8ch.ctypes.data_as(_c_float_p),
+        int(n),
+        g1_cur.ctypes.data_as(_c_float_p),
+        g1_tgt.ctypes.data_as(_c_float_p),
+        g2_cur.ctypes.data_as(_c_float_p),
+        g2_tgt.ctypes.data_as(_c_float_p),
+        params_18.ctypes.data_as(_c_float_p),
+        filter_state_4.ctypes.data_as(_c_float_p),
+    )
+    return True
+
+
 def reload_native():
-    global _LIB, _LIB_PATH, HAS_NATIVE, HAS_UPMIX_NATIVE
+    global _LIB, _LIB_PATH, HAS_NATIVE
     lib, path = _load_library()
     _LIB, _LIB_PATH = lib, path
     HAS_NATIVE = lib is not None
-    HAS_UPMIX_NATIVE = False
-    if HAS_NATIVE and _LIB is not None and _bind_upmix_kernels(_LIB):
-        _LIB.schroeder_ap_bank6_f32.argtypes = [_c_float_p, ctypes.c_int, _c_float_p, ctypes.c_int, _c_int32_p, _c_float_p, _c_int32_p]
-        _LIB.schroeder_ap_bank6_f32.restype = None
-        _LIB.hilbert_quad4_f32.argtypes = [_c_float_p, ctypes.c_int, _c_double_p, _c_double_p]
-        _LIB.hilbert_quad4_f32.restype = None
-        _LIB.haas_delay8_f32.argtypes = [_c_float_p, ctypes.c_int, _c_float_p, ctypes.c_int, _c_int32_p, _c_int32_p]
-        _LIB.haas_delay8_f32.restype = None
-        _LIB.upmix_pae_synth_f32.argtypes = [_c_float_p, _c_float_p, _c_float_p, _c_float_p, ctypes.c_int, _c_float_p, _c_float_p, _c_float_p, _c_float_p, _c_float_p, _c_float_p]
-        _LIB.upmix_pae_synth_f32.restype = None
-        HAS_UPMIX_NATIVE = True
+    _setup_v9x_bindings(_LIB)
     return HAS_UPMIX_NATIVE

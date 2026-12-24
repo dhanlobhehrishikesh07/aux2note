@@ -519,7 +519,7 @@ class Tab(BaseTab):
             "ai_mode", "ai_conductor_strength", "ai_semantic_height", "ai_semantic_sub",
             "ai_blend", "ai_vocal_gain_db", "ai_vocal_elev_deg", "ai_vocal_az_deg",
             "ai_dialogue_dereverb", "ai_music_wrap_boost", "ai_bass_sub_boost_db", "ai_drum_punch",
-            "ai_immersive_360", "ai_binaural_decode",
+            "ai_immersive_360", "ai_binaural_decode", "ai_rear_focus", "ai_height_focus",
         )
         for key in reg_keys:
             spec = sp_reg.PARAM_BY_KEY[key]
@@ -1411,7 +1411,7 @@ class Tab(BaseTab):
             for k in ("ai_mode", "ai_conductor_strength", "ai_semantic_height", "ai_semantic_sub",
                       "ai_blend", "ai_vocal_gain_db", "ai_vocal_elev_deg", "ai_vocal_az_deg",
                       "ai_dialogue_dereverb", "ai_music_wrap_boost", "ai_bass_sub_boost_db", "ai_drum_punch",
-                      "ai_immersive_360", "ai_binaural_decode"):
+                      "ai_immersive_360", "ai_binaural_decode", "ai_rear_focus", "ai_height_focus"):
                 var = self.reg_vars.get(k)
                 if var is not None and k in self.scene.params:
                     val = self.scene.params[k]

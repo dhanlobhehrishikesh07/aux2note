@@ -1,5 +1,11 @@
 # Change log (reconstructed from saved folders)
 
+## M55
+
+v092: five models across cores; better rear and height placement.
+
+[Details](versions/M55.md)
+
 ## M54
 
 v091: 360 degree object engine and a 521-class sound classification model.
