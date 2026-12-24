@@ -524,7 +524,7 @@ SPATIAL_API void haas_delay8_f32(float *block_8ch, int n, float *ring_8ch, int c
     *w_ptr = w;
 }
 
-SPATIAL_API int spatial_accel_version(void) { return 92; }
+SPATIAL_API int spatial_accel_version(void) { return 93; }
 
 SPATIAL_API void upmix_pae_synth_f32(
     const float *L_re, const float *L_im, const float *R_re, const float *R_im,
@@ -750,4 +750,214 @@ SPATIAL_API void spatial_steer_8ch_f32(
     filter_state[1] = flush_denorm_f(lp_zl);
     filter_state[2] = flush_denorm_f(hp_zr);
     filter_state[3] = flush_denorm_f(lp_zr);
+}
+
+
+/* =========================================================================
+ * Phase D Master (v093):
+ *   1. spatial_dirac_steer_8ch_f32 — 3-Object DirAC/SIRR + Rear Air-Absorption
+ *      + Active Rear + Ear Vertical Relief + Stereo Silky Overhead Canopy
+ *   2. cinema_lfe_subharm_f32      — Model 6: Phase-Locked Sub-Harmonic .1 LFE
+ *   3. adaptive_fdn8_612_f32       — Model 7: 8-Channel 6.1.2 Householder FDN
+ * ========================================================================= */
+SPATIAL_API void spatial_dirac_steer_8ch_f32(
+    const float *stereo_in,
+    float *out_8ch,
+    int n,
+    const float *g1_cur, const float *g1_tgt,
+    const float *g2_cur, const float *g2_tgt,
+    const float *g3_cur, const float *g3_tgt,
+    const float *params,
+    float *filter_state
+) {
+    if (n <= 0) return;
+    const float inv_n = 1.0f / (float)n;
+    const float w1_l = params[0], w1_r = params[1];
+    const float w2_l = params[2], w2_r = params[3];
+    const float w3_l = params[4], w3_r = params[5];
+    const float fduck0 = params[6],  dfduck = (params[7]  - params[6])  * inv_n;
+    const float educk0 = params[8],  deduck = (params[9]  - params[8])  * inv_n;
+    const float rm0 = params[10],    drm    = (params[11] - params[10]) * inv_n;
+    const float rs0 = params[12],    drs    = (params[13] - params[12]) * inv_n;
+    const float skyl0 = params[14],  dskyl  = (params[15] - params[14]) * inv_n;
+    const float skyr0 = params[16],  dskyr  = (params[17] - params[16]) * inv_n;
+    const float hp_a = params[18],   om_hp  = 1.0f - hp_a;
+    const float lp_a = params[19],   om_lp  = 1.0f - lp_a;
+    const float air_a = params[20],  om_air = 1.0f - air_a;
+    const float air_mix = params[21];
+
+    float g1[8], dg1[8], g2[8], dg2[8], g3[8], dg3[8];
+    for (int ch = 0; ch < 8; ++ch) {
+        g1[ch] = g1_cur[ch]; dg1[ch] = (g1_tgt[ch] - g1_cur[ch]) * inv_n;
+        g2[ch] = g2_cur[ch]; dg2[ch] = (g2_tgt[ch] - g2_cur[ch]) * inv_n;
+        g3[ch] = g3_cur[ch]; dg3[ch] = (g3_tgt[ch] - g3_cur[ch]) * inv_n;
+    }
+
+    float hp_zl = filter_state[0], lp_zl = filter_state[1];
+    float hp_zr = filter_state[2], lp_zr = filter_state[3];
+    float air_z1 = filter_state[4], air_z2 = filter_state[5];
+
+    float fd = fduck0, ed = educk0, rm = rm0, rs = rs0, sl = skyl0, sr = skyr0;
+    for (int i = 0; i < n; ++i) {
+        fd += dfduck; ed += deduck; rm += drm; rs += drs; sl += dskyl; sr += dskyr;
+        const float lin = stereo_in[i * 2];
+        const float rin = stereo_in[i * 2 + 1];
+        const float m = 0.5f * (lin + rin);
+        const float s = 0.5f * (lin - rin);
+
+        float obj1 = w1_l * lin + w1_r * rin;
+        float obj2 = w2_l * lin + w2_r * rin;
+
+        /* Subtle distance air-absorption LPF (~5.5 kHz) when an object sits behind head */
+        air_z1 = air_a * air_z1 + om_air * obj1;
+        air_z2 = air_a * air_z2 + om_air * obj2;
+        if (air_mix > 1e-4f) {
+            obj1 = (1.0f - air_mix) * obj1 + air_mix * air_z1;
+        }
+        obj2 = 0.72f * obj2 + 0.28f * air_z2;
+
+        /* True stereo silky overhead canopy filter: 1-pole HP (~320 Hz) + 1-pole LP (~9.5 kHz) */
+        hp_zl = hp_a * hp_zl + om_hp * lin;
+        lp_zl = lp_a * lp_zl + om_lp * (lin - hp_zl);
+        hp_zr = hp_a * hp_zr + om_hp * rin;
+        lp_zr = lp_a * lp_zr + om_lp * (rin - hp_zr);
+        const float obj3 = w3_l * lp_zl + w3_r * lp_zr;
+
+        float *row = out_8ch + i * 8;
+        row[0] *= fd;
+        row[1] *= fd;
+        if (ed != 1.0f) {
+            row[2] *= ed; row[3] *= ed; row[4] *= ed; row[5] *= ed;
+        }
+        if (rm > 1e-5f || rs > 1e-5f) {
+            row[4] += rm * m + rs * s;
+            row[5] += rm * m - rs * s;
+        }
+        for (int ch = 0; ch < 8; ++ch) {
+            g1[ch] += dg1[ch];
+            g2[ch] += dg2[ch];
+            g3[ch] += dg3[ch];
+            row[ch] += g1[ch] * obj1 + g2[ch] * obj2 + g3[ch] * obj3;
+        }
+        if (sl > 1e-5f || sr > 1e-5f) {
+            row[6] += sl * lp_zl;
+            row[7] += sr * lp_zr;
+        }
+    }
+    filter_state[0] = flush_denorm_f(hp_zl);
+    filter_state[1] = flush_denorm_f(lp_zl);
+    filter_state[2] = flush_denorm_f(hp_zr);
+    filter_state[3] = flush_denorm_f(lp_zr);
+    filter_state[4] = flush_denorm_f(air_z1);
+    filter_state[5] = flush_denorm_f(air_z2);
+}
+
+/* Model 6: Phase-Locked Sub-Harmonic Cinema .1 LFE Synthesizer (28-65 Hz chest-punch) */
+SPATIAL_API void cinema_lfe_subharm_f32(
+    const float *mono_in,
+    float *sub_out,
+    int n,
+    const float *params,
+    float *state
+) {
+    if (n <= 0) return;
+    const float f_bp = params[0];
+    const float q_bp = params[1];
+    const float f_lp = params[2];
+    const float atk  = params[3];
+    const float rel  = params[4];
+    const float drv0 = params[5];
+    const float ddrv = (params[6] - params[5]) / (float)n;
+
+    float bp_lp = state[0], bp_bp = state[1];
+    float lp1 = state[2], lp2 = state[3];
+    float env = state[4], prev_x = state[5];
+    float sign = (state[6] >= 0.0f) ? 1.0f : -1.0f;
+
+    float drv = drv0;
+    for (int i = 0; i < n; ++i) {
+        drv += ddrv;
+        const float x = mono_in[i];
+        const float hp = x - bp_lp - q_bp * bp_bp;
+        bp_bp += f_bp * hp;
+        bp_lp += f_bp * bp_bp;
+        const float fund = bp_bp;
+
+        const float af = fabsf(fund);
+        const float c_e = (af > env) ? atk : rel;
+        env = env + c_e * (af - env);
+
+        if (prev_x <= 0.0f && fund > 0.0f) {
+            sign = -sign;
+        }
+        prev_x = fund;
+
+        const float raw_sub = sign * env * 1.45f;
+        lp1 += f_lp * (raw_sub - lp1);
+        lp2 += f_lp * (lp1 - lp2);
+
+        const float out_v = tanhf(lp2 * drv * 1.35f) * 0.78f;
+        sub_out[i] += out_v;
+    }
+    state[0] = flush_denorm_f(bp_lp);
+    state[1] = flush_denorm_f(bp_bp);
+    state[2] = flush_denorm_f(lp1);
+    state[3] = flush_denorm_f(lp2);
+    state[4] = flush_denorm_f(env);
+    state[5] = flush_denorm_f(prev_x);
+    state[6] = sign;
+}
+
+/* Model 7: Scene-Adaptive 8-Channel 6.1.2 Virtual Cinema Room (Householder FDN) */
+SPATIAL_API void adaptive_fdn8_612_f32(
+    float *io_8ch,
+    int n,
+    float *ring_buf,
+    int stride,
+    const int32_t *delays_8,
+    int32_t *idx_8,
+    float *lp_z8,
+    const float *g_arr8,
+    const float *b_arr8,
+    const float *wet_cur8,
+    const float *wet_tgt8
+) {
+    if (n <= 0 || stride <= 0) return;
+    const float inv_n = 1.0f / (float)n;
+    const float hh_scale = 0.25f;
+    float wet[8], dwet[8];
+    for (int c = 0; c < 8; ++c) {
+        wet[c] = wet_cur8[c];
+        dwet[c] = (wet_tgt8[c] - wet_cur8[c]) * inv_n;
+    }
+
+    for (int i = 0; i < n; ++i) {
+        float *row = io_8ch + i * 8;
+        float y[8], d[8];
+        float sum_d = 0.0f;
+
+        for (int c = 0; c < 8; ++c) {
+            const int idx = idx_8[c];
+            const float yc = ring_buf[c * stride + idx];
+            y[c] = yc;
+            const float b = b_arr8[c];
+            const float g = g_arr8[c];
+            float dc = g * (1.0f - b) * yc + b * lp_z8[c];
+            dc = flush_denorm_f(dc);
+            lp_z8[c] = dc;
+            d[c] = dc;
+            sum_d += dc;
+        }
+
+        const float hh = hh_scale * sum_d;
+        for (int c = 0; c < 8; ++c) {
+            wet[c] += dwet[c];
+            const float dry_in = row[c];
+            const int idx = idx_8[c];
+            ring_buf[c * stride + idx] = flush_denorm_f(d[c] - hh + dry_in * 0.35355339f);
+            int next_i = idx + 1;
+            idx_8[c] = (next_i < delays_8[c]) ? next_i : 0;
+            row[c] = dry_in + wet[c] * y[c];
+        }
+    }
 }

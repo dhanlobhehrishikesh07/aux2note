@@ -24,17 +24,17 @@ class Tab(BaseTab):
     def __init__(self, parent, app):
         super().__init__(parent, app)
         self.engine = app.engine; self.columnconfigure(0, weight=1); self.rowconfigure(0, weight=1)
-        self._syncing = False; self._manual_pause = False; self._auto_paused = False; self.vars = {}; self.phase_c_vars = {}
+        self._syncing = False; self._manual_pause = False; self._auto_paused = False; self.vars = {}; self.phase_c_vars = {}; self.phase_d_vars = {}
         self.scroll = ScrollableFrame(self); self.scroll.grid(row=0, column=0, sticky="nsew")
         body = self.scroll.body; body.columnconfigure(0, weight=1); body.columnconfigure(1, weight=1)
-        self._build_topbar(body); self._build_model_cards(body); self._build_visuals(body); self._build_controls(body)
+        self._build_topbar(body); self._build_model_cards(body); self._build_phase_d_strip(body); self._build_visuals(body); self._build_controls(body)
         self.sync_ai()
 
     def _build_topbar(self, parent):
         p = theme.PALETTE
         bar = tk.Frame(parent, bg=p["surface1"], highlightbackground=p["border"], highlightthickness=1, padx=10, pady=6)
         bar.grid(row=0, column=0, columnspan=2, sticky="ew", padx=10, pady=(8, 4))
-        tk.Label(bar, text="AI LIVE STUDIO — 5-MODEL 6.1.2 ENGINE", bg=p["surface1"], fg="#C77DFF", font=theme.font("UI_BOLD")).pack(side="left")
+        tk.Label(bar, text="AI LIVE STUDIO — 7-MODEL PHASE D ENGINE", bg=p["surface1"], fg="#C77DFF", font=theme.font("UI_BOLD")).pack(side="left")
         self.mode_var = tk.StringVar(value=AI_MODES[0][1])
         self.mode_combo = ttk.Combobox(bar, textvariable=self.mode_var, state="readonly", width=23, values=[v for _, v in AI_MODES])
         self.mode_combo.pack(side="left", padx=(12, 8)); self.mode_combo.bind("<<ComboboxSelected>>", self._on_mode_change)
@@ -75,10 +75,46 @@ class Tab(BaseTab):
             tk.Label(box, textvariable=v2, bg=p["surface1"], fg=p["muted"], font=theme.font("MONO"), anchor="w").pack(fill="x")
             self._m_cards[k] = (v1, v2)
 
+    def _build_phase_d_strip(self, parent):
+        p = theme.PALETTE
+        strip = tk.Frame(parent, bg=p["bg"]); strip.grid(row=2, column=0, columnspan=2, sticky="ew", padx=10, pady=(0, 4))
+        self._phase_d_cards = {}
+        for i, (k, cap, col) in enumerate((
+            ("m6", "M6: CINEMA .1 LFE SUB-HARM", "#FF5722"),
+            ("m7", "M7: ADAPTIVE 8CH FDN ROOM", "#38BDF8"),
+            ("mc", "MULTI-CORE LOAD (C0 RT / C1 STEM / C2 AI)", "#A3E635"),
+        )):
+            strip.columnconfigure(i, weight=1, uniform="pdcards")
+            box = tk.Frame(strip, bg=p["surface1"], highlightbackground=p["border"], highlightthickness=1, padx=8, pady=4)
+            box.grid(row=0, column=i, sticky="nsew", padx=(0 if i == 0 else 4, 0))
+            hdr_r = tk.Frame(box, bg=p["surface1"]); hdr_r.pack(fill="x")
+            tk.Label(hdr_r, text=cap, bg=p["surface1"], fg=col, font=theme.font("SMALL"), anchor="w").pack(side="left")
+            if k == "m6":
+                sp_l = sp_reg.PARAM_BY_KEY["ai_lfe_subharm"]
+                vl = tk.DoubleVar(value=float(sp_l.default)); self.phase_d_vars["ai_lfe_subharm"] = vl
+                tk.Scale(hdr_r, from_=sp_l.min, to=sp_l.max, resolution=0.05, orient="horizontal", variable=vl, showvalue=True, length=theme.scaled(74),
+                         bg=p["surface1"], troughcolor=p["surface2"], fg=col, highlightthickness=0, bd=0, sliderlength=theme.scaled(10),
+                         command=lambda _v: self._on_phase_d_slider("ai_lfe_subharm")).pack(side="right")
+            elif k == "m7":
+                sp_r = sp_reg.PARAM_BY_KEY["ai_room_fdn"]
+                vr = tk.DoubleVar(value=float(sp_r.default)); self.phase_d_vars["ai_room_fdn"] = vr
+                tk.Scale(hdr_r, from_=sp_r.min, to=sp_r.max, resolution=0.05, orient="horizontal", variable=vr, showvalue=True, length=theme.scaled(74),
+                         bg=p["surface1"], troughcolor=p["surface2"], fg=col, highlightthickness=0, bd=0, sliderlength=theme.scaled(10),
+                         command=lambda _v: self._on_phase_d_slider("ai_room_fdn")).pack(side="right")
+            elif k == "mc":
+                va = tk.BooleanVar(value=False); self.phase_d_vars["ai_auto_lufs"] = va
+                tk.Checkbutton(hdr_r, text="Auto-LUFS", variable=va, command=self._on_auto_lufs_toggle,
+                               bg=p["surface1"], fg="#00E5FF", selectcolor=p["surface2"], activebackground=p["surface1"],
+                               activeforeground="#00E5FF", font=theme.font("SMALL")).pack(side="right")
+            v1 = tk.StringVar(value="-"); v2 = tk.StringVar(value="-")
+            tk.Label(box, textvariable=v1, bg=p["surface1"], fg=p["text"], font=theme.font("UI_BOLD"), anchor="w").pack(fill="x")
+            tk.Label(box, textvariable=v2, bg=p["surface1"], fg=p["muted"], font=theme.font("MONO"), anchor="w").pack(fill="x")
+            self._phase_d_cards[k] = (v1, v2)
+
     def _build_visuals(self, parent):
         p = theme.PALETTE
         left = tk.LabelFrame(parent, text=" LIVE 32-BAND FREQUENCY ROUTING (30 Hz -> 8 kHz) & 4-STEM METERS ", bg=p["surface1"], fg="#00E5FF", font=theme.font("UI_BOLD"), padx=8, pady=6)
-        left.grid(row=2, column=0, sticky="nsew", padx=(10, 5), pady=4); left.columnconfigure(0, weight=1)
+        left.grid(row=3, column=0, sticky="nsew", padx=(10, 5), pady=4); left.columnconfigure(0, weight=1)
         self.spec_canvas = tk.Canvas(left, bg="#080B10", highlightthickness=0, height=theme.scaled(190)); self.spec_canvas.grid(row=0, column=0, sticky="ew")
         leg = tk.Frame(left, bg=p["surface1"]); leg.grid(row=1, column=0, sticky="ew", pady=(4, 2))
         for nm, col in (("SUB .1", ZONE_COLORS["sub"]), ("VOCAL/SCREEN", ZONE_COLORS["vocal"]), ("DRUMS", ZONE_COLORS["drum"]), ("360° RING", ZONE_COLORS["ring"]), ("SKY HEIGHTS", ZONE_COLORS["sky"])):
@@ -86,7 +122,7 @@ class Tab(BaseTab):
         self.stems_canvas = tk.Canvas(left, bg="#080B10", highlightthickness=0, height=theme.scaled(74)); self.stems_canvas.grid(row=2, column=0, sticky="ew", pady=(2, 0))
 
         right = tk.LabelFrame(parent, text=" AI CONDUCTOR BRAIN CURVES, LIVE MODULATION & 6.1.2 DOME ENERGY ", bg=p["surface1"], fg="#C77DFF", font=theme.font("UI_BOLD"), padx=8, pady=6)
-        right.grid(row=2, column=1, sticky="nsew", padx=(5, 10), pady=4); right.columnconfigure(0, weight=3); right.columnconfigure(1, weight=2)
+        right.grid(row=3, column=1, sticky="nsew", padx=(5, 10), pady=4); right.columnconfigure(0, weight=3); right.columnconfigure(1, weight=2)
         self.brain_canvas = tk.Canvas(right, bg="#080B10", highlightthickness=0, height=theme.scaled(190)); self.brain_canvas.grid(row=0, column=0, sticky="nsew", padx=(0, 6))
         self.dome_canvas = tk.Canvas(right, bg="#080B10", highlightthickness=0, height=theme.scaled(190), width=theme.scaled(180)); self.dome_canvas.grid(row=0, column=1, sticky="nsew")
         self.mod_lbl = tk.Label(right, text="Live Deltas: VocalLock +0.00 | Wrap +0.00 | Height +0.00 | Hall ER +0.00 | Sub +0.0 dB", bg=p["surface1"], fg="#E0AAFF", font=theme.font("MONO"), anchor="w")
@@ -95,7 +131,7 @@ class Tab(BaseTab):
     def _build_controls(self, parent):
         p = theme.PALETTE
         box = tk.LabelFrame(parent, text=" FULL 12-PARAMETER PHASE B LIVE CONTROL RACK (MIRRORED WITH MIXER & LAYOUT) ", bg=p["surface1"], fg="#00E676", font=theme.font("UI_BOLD"), padx=8, pady=6)
-        box.grid(row=3, column=0, columnspan=2, sticky="ew", padx=10, pady=(4, 12))
+        box.grid(row=4, column=0, columnspan=2, sticky="ew", padx=10, pady=(4, 12))
         for c in range(4): box.columnconfigure(c, weight=1, uniform="aictl")
         for idx, (key, label) in enumerate(ALL_AI_SLIDERS):
             r, c = divmod(idx, 4); spec = sp_reg.PARAM_BY_KEY[key]
@@ -141,6 +177,19 @@ class Tab(BaseTab):
         if self._syncing: return
         self._params().set(key, float(self.phase_c_vars[key].get()), strict=False); self._mirror_other_tabs()
 
+    def _on_phase_d_slider(self, key):
+        if self._syncing: return
+        self._params().set(key, float(self.phase_d_vars[key].get()), strict=False); self._mirror_other_tabs()
+
+    def _on_auto_lufs_toggle(self):
+        if self._syncing: return
+        val = bool(self.phase_d_vars["ai_auto_lufs"].get())
+        self._params().set("ai_auto_lufs", val, strict=False)
+        lpc_b = getattr(self.engine, "live_pc_bridge", None)
+        if lpc_b is not None and hasattr(lpc_b, "set_auto_lufs"):
+            lpc_b.set_auto_lufs(val)
+        self._mirror_other_tabs()
+
     def _on_slider(self, key):
         if self._syncing: return
         self._params().set(key, float(self.vars[key].get()), strict=False); self._mirror_other_tabs()
@@ -161,6 +210,9 @@ class Tab(BaseTab):
                 if k in ps: v.set(float(ps[k]))
             for k, v in self.phase_c_vars.items():
                 if k in ps: v.set(float(ps[k]))
+            for k, v in self.phase_d_vars.items():
+                if k in ps:
+                    v.set(bool(ps[k]) if k == "ai_auto_lufs" else float(ps[k]))
         finally: self._syncing = False
 
     def redraw_all(self):
@@ -195,7 +247,22 @@ class Tab(BaseTab):
         m5_on = str(ps["ai_mode"]) != "off" and float(ps["ai_immersive_360"]) > 0.02
         m5_be = ("C99" if doa.get("native_c99") else "PY") + ("/BG" if doa.get("running") else "")
         self._m_cards["m5"][0].set(f"[{m5_be}] Az {doa.get('az_deg',0):+.0f}° | El {doa.get('elev_deg',0):+.0f}°" if m5_on else "STANDBY (Off)")
-        self._m_cards["m5"][1].set(f"Rear {doa.get('rear_prob',0)*100:.0f}% | Ht {doa.get('height_prob',0)*100:.0f}% | {doa.get('infer_ms',0):.2f}ms")
+        self._m_cards["m5"][1].set(f"Rear {doa.get('rear_prob',0)*100:.0f}% | Ht {doa.get('height_prob',0)*100:.0f}% | Psi {doa.get('mean_diffuseness',0):.2f} | {doa.get('infer_ms',0):.2f}ms")
+        cfx = self.engine.cinema_fx_stats() if hasattr(self.engine, "cinema_fx_stats") else {"lfe": {}, "fdn": {}}
+        mc = self.engine.multicore_telemetry() if hasattr(self.engine, "multicore_telemetry") else {"c0_rt_pct": cpu_pct, "c1_stems_pct": 0.0, "c2_ai_pct": 0.0, "total_4core_pct": cpu_pct * 0.25}
+        ai_on_d = (str(ps["ai_mode"]) != "off")
+        lfe_a = float(ps["ai_lfe_subharm"]) if "ai_lfe_subharm" in ps else 0.0
+        fdn_a = float(ps["ai_room_fdn"]) if "ai_room_fdn" in ps else 0.0
+        lfe_s = cfx.get("lfe", {}); fdn_s = cfx.get("fdn", {})
+        c99_d = "C99" if lfe_s.get("native_c99") else "PY"
+        self._phase_d_cards["m6"][0].set(f"[{c99_d}] Drive {lfe_s.get('active_drive',0):.2f} | SubHarm {lfe_s.get('sub_harm_peak',0):.2f}" if (ai_on_d and lfe_a > 0.01) else "STANDBY (0%)")
+        self._phase_d_cards["m6"][1].set("Phase-locked 28-65 Hz .1 octave (speech-safe)")
+        self._phase_d_cards["m7"][0].set(f"[{fdn_s.get('scene','CINEMA')}] RT60 {fdn_s.get('rt60_s',0.55):.2f}s | Wet {fdn_s.get('wet_level',0)*100:.0f}%" if (ai_on_d and fdn_a > 0.01) else "STANDBY (0%)")
+        self._phase_d_cards["m7"][1].set("8-ch Householder FDN (FL..TR YAMNet morph)")
+        lpc_s = self.engine.live_pc_stats() if hasattr(self.engine, "live_pc_stats") else None
+        lufs_s = f" | LUFS {lpc_s.get('auto_gain_db',0):+.1f}dB" if (lpc_s and lpc_s.get("auto_lufs")) else ""
+        self._phase_d_cards["mc"][0].set(f"C0:{mc['c0_rt_pct']:.0f}% | C1:{mc['c1_stems_pct']:.0f}% | C2:{mc['c2_ai_pct']:.0f}%{lufs_s}")
+        self._phase_d_cards["mc"][1].set(f"Est 4-Core Total: {mc['total_4core_pct']:.0f}% | 3-Obj CTRV DirAC")
 
         str_k = float(ps["ai_conductor_strength"]) if "ai_conductor_strength" in ps else 0.7
         sky_k = float(ps["ai_semantic_height"]) if "ai_semantic_height" in ps else 0.65
@@ -272,6 +339,12 @@ class Tab(BaseTab):
                 o2x = cx + rad * o2rf * math.sin(o2ar); o2y = cy - rad * o2rf * math.cos(o2ar)
                 o2_col = "#E0AAFF" if o2_el >= 22.0 else "#38B2AC"
                 c.create_oval(o2x - 5, o2y - 5, o2x + 5, o2y + 5, fill=o2_col, outline="#FFFFFF", width=1)
+            if float(doa.get("obj3_conf", 0.0)) > 0.14:
+                o3_az = float(doa.get("az3_deg", 0.0)); o3_el = float(doa.get("elev3_deg", 40.0))
+                o3rf = max(0.20, 0.72 - 0.45 * (max(0.0, o3_el) / 45.0))
+                o3ar = math.radians(o3_az)
+                o3x = cx + rad * o3rf * math.sin(o3ar); o3y = cy - rad * o3rf * math.cos(o3ar)
+                c.create_oval(o3x - 5, o3y - 5, o3x + 5, o3y + 5, fill="#FF66CC", outline="#FFFFFF", width=1)
             c.create_oval(ox - 6, oy - 6, ox + 6, oy + 6, fill="#FFD60A", outline="#FFFFFF", width=2)
             c.create_text(cx, h - 9, text=f"360° OBJ: {o_az:+.0f}°/El{o_el:+.0f}° R{doa.get('rear_prob',0)*100:.0f}% H{doa.get('height_prob',0)*100:.0f}%", fill="#FFD60A", font=theme.font("SMALL"))
 

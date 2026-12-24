@@ -104,6 +104,7 @@ class CausalDspSeparator:
         self._ola = np.zeros((self.N_FFT, 8), dtype=np.float32)
         self._p_ll = np.zeros(self.N_BINS, dtype=np.float32); self._p_rr = np.zeros(self.N_BINS, dtype=np.float32); self._p_lr = np.zeros(self.N_BINS, dtype=np.float32)
         self._e_fast = np.zeros(self.N_BINS, dtype=np.float32); self._e_slow = np.zeros(self.N_BINS, dtype=np.float32)
+        self._hpr_ring = np.zeros((7, self.N_BINS), dtype=np.float32); self._hpr_idx = 0
         # v090 Model 4 per-bin causal late-reverb suppressor state (tau ~ 160 ms @ 48k/128)
         self._v_env_decay = np.zeros(self.N_BINS, dtype=np.float32)
         self._v_derev_g = np.ones(self.N_BINS, dtype=np.float32)
@@ -117,7 +118,7 @@ class CausalDspSeparator:
 
     def reset(self):
         self._frame_in.fill(0.0); self._ola.fill(0.0); self._p_ll.fill(0.0); self._p_rr.fill(0.0); self._p_lr.fill(0.0)
-        self._e_fast.fill(0.0); self._e_slow.fill(0.0); self._in_fifo.fill(0.0); self._out_fifo.fill(0.0)
+        self._e_fast.fill(0.0); self._e_slow.fill(0.0); self._hpr_ring.fill(0.0); self._hpr_idx = 0; self._in_fifo.fill(0.0); self._out_fifo.fill(0.0)
         self._v_env_decay.fill(0.0); self._v_derev_g.fill(1.0)
         self._in_len = 0; self._out_len = self.HOP
 
@@ -160,14 +161,22 @@ class CausalDspSeparator:
         if self.stems == 2:
             Y[2] = rem_l; Y[3] = rem_r; Y[4].fill(0.0); Y[5].fill(0.0); Y[6].fill(0.0); Y[7].fill(0.0)
         else:
-            # v091 Causal HPSS: combine temporal onset (trans) with spectral broadband continuity
-            # (harmonic notes are narrowband peaks; percussive hits span neighboring bins simultaneously)
-            mag_smooth = np.empty_like(mag)
-            mag_smooth[0] = mag[0]; mag_smooth[-1] = mag[-1]
-            mag_smooth[1:-1] = np.float32(0.25) * mag[:-2] + np.float32(0.50) * mag[1:-1] + np.float32(0.25) * mag[2:]
-            perc_hpss = np.clip(trans * np.clip(mag_smooth / (mag + np.float32(1e-7)), np.float32(0.45), np.float32(1.25)), np.float32(0.0), np.float32(1.0))
+            # v093 Multi-Scale Causal HPR + Wiener Soft-Mask Refinement (Harmonic / Percussive / Bass)
+            self._hpr_ring[self._hpr_idx] = mag
+            self._hpr_idx = (self._hpr_idx + 1) % 7
+            h_est = np.median(self._hpr_ring, axis=0).astype(np.float32, copy=False)
+            p_est = np.empty_like(mag)
+            p_est[0] = mag[0]; p_est[1] = mag[1]; p_est[-2] = mag[-2]; p_est[-1] = mag[-1]
+            p_est[2:-2] = (
+                np.float32(0.15) * mag[:-4] + np.float32(0.22) * mag[1:-3] + np.float32(0.26) * mag[2:-2]
+                + np.float32(0.22) * mag[3:-1] + np.float32(0.15) * mag[4:]
+            )
+            hp_p = np.power(p_est + np.float32(1e-7), np.float32(1.6))
+            hh_p = np.power(h_est + np.float32(1e-7), np.float32(1.6))
+            wiener_perc = hp_p / (hp_p + hh_p + np.float32(1e-12))
+            perc_hpr = np.clip(np.float32(0.55) * trans + np.float32(0.45) * trans * wiener_perc * np.float32(1.6), np.float32(0.0), np.float32(1.0))
             b_l = self._w_bass * rem_l; b_r = self._w_bass * rem_r; rem2_l = rem_l - b_l; rem2_r = rem_r - b_r
-            d_l = perc_hpss * self._w_drum * rem2_l; d_r = perc_hpss * self._w_drum * rem2_r
+            d_l = perc_hpr * self._w_drum * rem2_l; d_r = perc_hpr * self._w_drum * rem2_r
             Y[2] = rem2_l - d_l; Y[3] = rem2_r - d_r; Y[4] = d_l; Y[5] = d_r; Y[6] = b_l; Y[7] = b_r
         yt = sp_fft.irfft(Y, n=self.N_FFT, axis=1); yt *= self._win[None, :]; self._ola += yt.T
 

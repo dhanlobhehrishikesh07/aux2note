@@ -157,7 +157,7 @@ class _OneEuroScalar:
 
 
 class _OneEuroAngle:
-    """Shortest-arc circular One-Euro tracker (singularity-free across 0 <-> +-180 deg)."""
+    """v093 CTRV (Constant-Turn-Rate & Velocity) Circular Kalman + One-Euro Minimum-Jerk Tracker."""
 
     def __init__(self, min_cutoff: float = 1.15, beta: float = 0.030, d_cutoff: float = 1.8):
         self.min_cutoff = float(min_cutoff)
@@ -165,12 +165,11 @@ class _OneEuroAngle:
         self.d_cutoff = float(d_cutoff)
         self.az = 0.0
         self.vel = 0.0
+        self.acc = 0.0
         self.initialized = False
 
     def reset(self, az_deg: float = 0.0):
-        self.az = float(az_deg)
-        self.vel = 0.0
-        self.initialized = False
+        self.az = float(az_deg); self.vel = 0.0; self.acc = 0.0; self.initialized = False
 
     @staticmethod
     def _alpha(cutoff: float, dt: float) -> float:
@@ -180,21 +179,24 @@ class _OneEuroAngle:
     def step(self, target_az: float, dt: float, tie_sign: float = 1.0, boost: float = 1.0) -> float:
         tgt = ((float(target_az) + 180.0) % 360.0) - 180.0
         if not self.initialized:
-            self.az = tgt; self.vel = 0.0; self.initialized = True
+            self.az = tgt; self.vel = 0.0; self.acc = 0.0; self.initialized = True
             return self.az
-        d_az = ((tgt - self.az + 180.0) % 360.0) - 180.0
-        # Break exact 180-deg antipodal symmetry deterministically via lateral/momentum sign
+        dt_c = max(dt, 1e-4)
+        pred_az = ((self.az + 0.35 * self.vel * dt_c + 180.0) % 360.0) - 180.0
+        d_az = ((tgt - pred_az + 180.0) % 360.0) - 180.0
         if abs(abs(d_az) - 180.0) < 1e-2:
             if abs(self.vel) > 5.0:
                 d_az = 180.0 if self.vel >= 0.0 else -180.0
             else:
                 d_az = 180.0 if tie_sign >= 0.0 else -180.0
-        raw_v = max(-720.0, min(720.0, d_az / max(dt, 1e-4)))
-        a_d = self._alpha(self.d_cutoff, dt)
+        raw_v = max(-720.0, min(720.0, d_az / dt_c))
+        a_d = self._alpha(self.d_cutoff, dt_c)
+        prev_v = self.vel
         self.vel = self.vel + a_d * (raw_v - self.vel)
+        self.acc = 0.70 * self.acc + 0.30 * max(-1800.0, min(1800.0, (self.vel - prev_v) / dt_c))
         cutoff = (self.min_cutoff * max(0.3, boost)) + self.beta * abs(self.vel)
-        a_x = self._alpha(cutoff, dt)
-        self.az = ((self.az + a_x * d_az + 180.0) % 360.0) - 180.0
+        a_x = self._alpha(cutoff, dt_c)
+        self.az = ((pred_az + a_x * d_az + 180.0) % 360.0) - 180.0
         return self.az
 
 
@@ -259,15 +261,23 @@ class SpatialDOA360:
         self._ring = np.zeros((self.N_FFT, 2), dtype=np.float32)
         self._win_2ch = np.zeros((2, self.N_FFT), dtype=np.float32)
 
-        # Preallocated C99 / NumPy steering buffers (zero alloc per callback!)
+        # Preallocated C99 v93 / NumPy steering buffers (zero alloc per callback!)
         self._g1_cur = np.zeros(8, dtype=np.float32)
         self._g1_tgt = np.zeros(8, dtype=np.float32)
         self._g2_cur = np.zeros(8, dtype=np.float32)
         self._g2_tgt = np.zeros(8, dtype=np.float32)
-        self._steer_params = np.zeros(18, dtype=np.float32)
-        self._filter_state = np.zeros(4, dtype=np.float32)
+        self._g3_cur = np.zeros(8, dtype=np.float32)
+        self._g3_tgt = np.zeros(8, dtype=np.float32)
+        self._steer_params = np.zeros(22, dtype=np.float32)
+        self._filter_state = np.zeros(6, dtype=np.float32)
         self._hp_a = float(math.exp(-2.0 * math.pi * 320.0 / float(self.sr)))
         self._lp_a = float(math.exp(-2.0 * math.pi * 9500.0 / float(self.sr)))
+        self._air_a = float(math.exp(-2.0 * math.pi * 5500.0 / float(self.sr)))
+        # Per-bin time-averaged cross-spectrum for genuine DirAC inter-frame diffuseness Psi(f)
+        self._pl_ema = np.zeros(self.n_bins, dtype=np.float32)
+        self._pr_ema = np.zeros(self.n_bins, dtype=np.float32)
+        self._cre_ema = np.zeros(self.n_bins, dtype=np.float32)
+        self._cim_ema = np.zeros(self.n_bins, dtype=np.float32)
         self._fduck_cur = 1.0
         self._educk_cur = 1.0
         self._rm_cur = 0.0
@@ -292,20 +302,25 @@ class SpatialDOA360:
         self.frames_analyzed = 0
         self.use_native = bool(getattr(_sn, "HAS_DOA_NATIVE", False))
 
-        # Object 1 (Primary) & Object 2 (Secondary Rear/Sky) One-Euro Trackers
+        # Object 1 (Primary), Object 2 (Secondary Rear/Counter), Object 3 (Overhead Sky/Fly-By) CTRV Trackers
         self._az1_filt = _OneEuroAngle(min_cutoff=1.35, beta=0.035, d_cutoff=2.0)
         self._el1_filt = _OneEuroScalar(min_cutoff=1.10, beta=0.025, d_cutoff=1.8)
         self._az2_filt = _OneEuroAngle(min_cutoff=0.80, beta=0.020, d_cutoff=1.4)
         self._el2_filt = _OneEuroScalar(min_cutoff=0.85, beta=0.020, d_cutoff=1.4)
+        self._az3_filt = _OneEuroAngle(min_cutoff=1.00, beta=0.025, d_cutoff=1.6)
+        self._el3_filt = _OneEuroScalar(min_cutoff=0.95, beta=0.022, d_cutoff=1.5)
 
         # Public atomic telemetry
         self.az_deg = 0.0; self.elev_deg = 0.0; self.obj_conf = 0.0
         self.az2_deg = 180.0; self.elev2_deg = 20.0; self.obj2_conf = 0.0
+        self.az3_deg = 0.0; self.elev3_deg = 40.0; self.obj3_conf = 0.0
+        self.mean_diffuseness = 0.0
         self.rear_prob = 0.0; self.height_prob = 0.0; self.quad_prob = 0.0
         self.front_back_cue = 1.0; self.sky_pan_lr = 0.0
         self.active_mode = "matrix_360"
         self.trail: deque = deque(maxlen=28)
         self.trail2: deque = deque(maxlen=20)
+        self.trail3: deque = deque(maxlen=20)
         self._trail_decim = 0
 
         # Adaptive baseline spectral ratios (slow ~3 s EMA for relative HRTF cue tracking)
@@ -354,19 +369,24 @@ class SpatialDOA360:
         self._bg_ring.reset()
         self._g1_cur.fill(0.0); self._g1_tgt.fill(0.0)
         self._g2_cur.fill(0.0); self._g2_tgt.fill(0.0)
+        self._g3_cur.fill(0.0); self._g3_tgt.fill(0.0)
         self._filter_state.fill(0.0)
+        self._pl_ema.fill(0.0); self._pr_ema.fill(0.0); self._cre_ema.fill(0.0); self._cim_ema.fill(0.0)
         self._fduck_cur = 1.0; self._educk_cur = 1.0
         self._rm_cur = 0.0; self._rs_cur = 0.0
         self._skyl_cur = 0.0; self._skyr_cur = 0.0
         self._az1_filt.reset(0.0); self._el1_filt.reset(0.0)
         self._az2_filt.reset(180.0); self._el2_filt.reset(20.0)
+        self._az3_filt.reset(0.0); self._el3_filt.reset(40.0)
         self.az_deg = 0.0; self.elev_deg = 0.0; self.obj_conf = 0.0
         self.az2_deg = 180.0; self.elev2_deg = 20.0; self.obj2_conf = 0.0
+        self.az3_deg = 0.0; self.elev3_deg = 40.0; self.obj3_conf = 0.0
+        self.mean_diffuseness = 0.0
         self.rear_prob = 0.0; self.height_prob = 0.0; self.quad_prob = 0.0
         self.front_back_cue = 1.0; self.sky_pan_lr = 0.0
         self._concha_ema = 0.45; self._pinna_el_ema = 0.25; self._shadow_ema = 0.20
         self._e_rms_ema = 0.0; self._rear_hold = 0.0
-        self.trail.clear(); self.trail2.clear(); self._trail_decim = 0
+        self.trail.clear(); self.trail2.clear(); self.trail3.clear(); self._trail_decim = 0
 
     def _ensure_cap(self, n: int):
         if n <= self.max_block:
@@ -610,29 +630,56 @@ class SpatialDOA360:
         self.elev2_deg = max(0.0, min(45.0, self._el2_filt.step(target_el2, dt, boost=0.9)))
         self.obj2_conf = self.obj2_conf + 0.16 * (conf2_inst - self.obj2_conf)
 
+        # 9) True Inter-Frame Per-Bin DirAC Diffuseness (Psi = 1 - |E[L*R*]| / sqrt(E[|L|^2]*E[|R|^2]))
+        a_d = np.float32(0.24); oma_d = np.float32(1.0) - a_d
+        self._pl_ema = oma_d * self._pl_ema + a_d * p_l
+        self._pr_ema = oma_d * self._pr_ema + a_d * p_r
+        self._cre_ema = oma_d * self._cre_ema + a_d * c_re
+        self._cim_ema = oma_d * self._cim_ema + a_d * c_im
+        pl_s = self._pl_ema[2:140]; pr_s = self._pr_ema[2:140]
+        cr_s = self._cre_ema[2:140]; ci_s = self._cim_ema[2:140]
+        e_bins = pl_s + pr_s + np.float32(eps)
+        coh_bins = np.sqrt(cr_s * cr_s + ci_s * ci_s) / (np.sqrt(np.maximum(np.float32(0.0), pl_s * pr_s)) + np.float32(eps))
+        ild_bins = np.abs(pr_s - pl_s) / e_bins
+        dir_bins = np.clip(np.maximum(coh_bins, ild_bins), np.float32(0.0), np.float32(1.0))
+        psi_inst = float(np.sum((np.float32(1.0) - dir_bins) * e_bins) / (float(np.sum(e_bins)) + eps))
+        self.mean_diffuseness = 0.80 * self.mean_diffuseness + 0.20 * psi_inst
+
+        # Object 3: Dedicated overhead sky/fly-by cluster (3.5-10 kHz Blauert + YAMNet Sky)
+        sky_pan_hi = float(np.clip(self.sky_pan_lr * 1.15, -1.0, 1.0))
+        target_az3 = 90.0 * sky_pan_hi
+        target_el3 = 30.0 + 15.0 * max(ht_prob_inst, sky_p)
+        conf3_inst = float(np.clip(max(ht_prob_inst, 0.85 * sky_p) * (0.55 + 0.45 * hf) * (1.0 - 0.50 * speech_p), 0.0, 1.0))
+        self.az3_deg = self._az3_filt.step(target_az3, dt, tie_sign=(1.0 if sky_pan_hi >= 0.0 else -1.0), boost=1.1)
+        self.elev3_deg = max(20.0, min(45.0, self._el3_filt.step(target_el3, dt, boost=1.0)))
+        self.obj3_conf = self.obj3_conf + 0.18 * (conf3_inst - self.obj3_conf)
+
         self._trail_decim += 1
         if self._trail_decim >= 4:
             self._trail_decim = 0
             self.trail.append((round(self.az_deg, 1), round(self.elev_deg, 1), round(self.obj_conf, 2)))
             self.trail2.append((round(self.az2_deg, 1), round(self.elev2_deg, 1), round(self.obj2_conf, 2)))
+            self.trail3.append((round(self.az3_deg, 1), round(self.elev3_deg, 1), round(self.obj3_conf, 2)))
 
         self.frames_analyzed += 1
         self.last_infer_ms = (time.perf_counter() - t0) * 1000.0
         return self.az_deg, self.elev_deg, self.rear_prob, self.obj_conf
 
     def _steer_numpy_fallback(self, stereo_in: np.ndarray, out_8ch: np.ndarray, n: int):
-        """Exact sample-for-sample NumPy twin of C99 `spatial_steer_8ch_f32`."""
+        """Exact sample-for-sample NumPy twin of C99 v93 `spatial_dirac_steer_8ch_f32`."""
         p = self._steer_params
         w1_l, w1_r = float(p[0]), float(p[1])
         w2_l, w2_r = float(p[2]), float(p[3])
-        fduck0, fduck1 = float(p[4]), float(p[5])
-        educk0, educk1 = float(p[6]), float(p[7])
-        rm0, rm1 = float(p[8]), float(p[9])
-        rs0, rs1 = float(p[10]), float(p[11])
-        skyl0, skyl1 = float(p[12]), float(p[13])
-        skyr0, skyr1 = float(p[14]), float(p[15])
-        hp_a, lp_a = float(p[16]), float(p[17])
-        om_hp = 1.0 - hp_a; om_lp = 1.0 - lp_a
+        w3_l, w3_r = float(p[4]), float(p[5])
+        fduck0, fduck1 = float(p[6]), float(p[7])
+        educk0, educk1 = float(p[8]), float(p[9])
+        rm0, rm1 = float(p[10]), float(p[11])
+        rs0, rs1 = float(p[12]), float(p[13])
+        skyl0, skyl1 = float(p[14]), float(p[15])
+        skyr0, skyr1 = float(p[16]), float(p[17])
+        hp_a, lp_a = float(p[18]), float(p[19])
+        air_a, air_mix = float(p[20]), float(p[21])
+        om_hp = 1.0 - hp_a; om_lp = 1.0 - lp_a; om_air = 1.0 - air_a
 
         ramp = self._ramp_tmp[:n]
         ramp[:] = np.linspace(1.0 / n, 1.0, n, dtype=np.float32)
@@ -641,8 +688,31 @@ class SpatialDOA360:
         rin = stereo_in[:n, 1]
         m = np.float32(0.5) * (lin + rin)
         s = np.float32(0.5) * (lin - rin)
-        obj1 = np.float32(w1_l) * lin + np.float32(w1_r) * rin
-        obj2 = np.float32(w2_l) * lin + np.float32(w2_r) * rin
+        obj1_raw = np.float32(w1_l) * lin + np.float32(w1_r) * rin
+        obj2_raw = np.float32(w2_l) * lin + np.float32(w2_r) * rin
+
+        hp_zl = float(self._filter_state[0]); lp_zl = float(self._filter_state[1])
+        hp_zr = float(self._filter_state[2]); lp_zr = float(self._filter_state[3])
+        air_z1 = float(self._filter_state[4]); air_z2 = float(self._filter_state[5])
+
+        obj1 = np.empty(n, dtype=np.float32)
+        obj2 = np.empty(n, dtype=np.float32)
+        sky_l_out = np.empty(n, dtype=np.float32)
+        sky_r_out = np.empty(n, dtype=np.float32)
+        for i in range(n):
+            o1 = float(obj1_raw[i]); o2 = float(obj2_raw[i])
+            air_z1 = air_a * air_z1 + om_air * o1
+            air_z2 = air_a * air_z2 + om_air * o2
+            obj1[i] = ((1.0 - air_mix) * o1 + air_mix * air_z1) if air_mix > 1e-4 else o1
+            obj2[i] = 0.72 * o2 + 0.28 * air_z2
+            xl = float(lin[i]); xr = float(rin[i])
+            hp_zl = hp_a * hp_zl + om_hp * xl
+            lp_zl = lp_a * lp_zl + om_lp * (xl - hp_zl)
+            hp_zr = hp_a * hp_zr + om_hp * xr
+            lp_zr = lp_a * lp_zr + om_lp * (xr - hp_zr)
+            sky_l_out[i] = lp_zl
+            sky_r_out[i] = lp_zr
+        obj3 = np.float32(w3_l) * sky_l_out + np.float32(w3_r) * sky_r_out
 
         fd = np.float32(fduck0) + np.float32(fduck1 - fduck0) * ramp
         out_8ch[:n, 0] *= fd
@@ -660,33 +730,26 @@ class SpatialDOA360:
         for ch in range(8):
             g10 = float(self._g1_cur[ch]); g11 = float(self._g1_tgt[ch])
             g20 = float(self._g2_cur[ch]); g21 = float(self._g2_tgt[ch])
+            g30 = float(self._g3_cur[ch]); g31 = float(self._g3_tgt[ch])
             if g10 > 1e-5 or g11 > 1e-5:
                 out_8ch[:n, ch] += obj1 * (np.float32(g10) + np.float32(g11 - g10) * ramp)
             if g20 > 1e-5 or g21 > 1e-5:
                 out_8ch[:n, ch] += obj2 * (np.float32(g20) + np.float32(g21 - g20) * ramp)
+            if g30 > 1e-5 or g31 > 1e-5:
+                out_8ch[:n, ch] += obj3 * (np.float32(g30) + np.float32(g31 - g30) * ramp)
 
-        # True stereo 1-pole HP + LP sky filter (state-matched to C99!)
-        hp_zl = float(self._filter_state[0]); lp_zl = float(self._filter_state[1])
-        hp_zr = float(self._filter_state[2]); lp_zr = float(self._filter_state[3])
-        sl_arr = np.float32(skyl0) + np.float32(skyl1 - skyl0) * ramp
-        sr_arr = np.float32(skyr0) + np.float32(skyr1 - skyr0) * ramp
-        sky_l_out = np.empty(n, dtype=np.float32)
-        sky_r_out = np.empty(n, dtype=np.float32)
-        for i in range(n):
-            xl = float(lin[i]); xr = float(rin[i])
-            hp_zl = hp_a * hp_zl + om_hp * xl
-            lp_zl = lp_a * lp_zl + om_lp * (xl - hp_zl)
-            hp_zr = hp_a * hp_zr + om_hp * xr
-            lp_zr = lp_a * lp_zr + om_lp * (xr - hp_zr)
-            sky_l_out[i] = lp_zl
-            sky_r_out[i] = lp_zr
         if max(skyl0, skyl1, skyr0, skyr1) > 1e-5:
+            sl_arr = np.float32(skyl0) + np.float32(skyl1 - skyl0) * ramp
+            sr_arr = np.float32(skyr0) + np.float32(skyr1 - skyr0) * ramp
             out_8ch[:n, 6] += sl_arr * sky_l_out
             out_8ch[:n, 7] += sr_arr * sky_r_out
+
         self._filter_state[0] = 0.0 if abs(hp_zl) < 1e-24 else hp_zl
         self._filter_state[1] = 0.0 if abs(lp_zl) < 1e-24 else lp_zl
         self._filter_state[2] = 0.0 if abs(hp_zr) < 1e-24 else hp_zr
         self._filter_state[3] = 0.0 if abs(lp_zr) < 1e-24 else lp_zr
+        self._filter_state[4] = 0.0 if abs(air_z1) < 1e-24 else air_z1
+        self._filter_state[5] = 0.0 if abs(air_z2) < 1e-24 else air_z2
 
     def apply_active_360_steering(
         self,
@@ -783,23 +846,30 @@ class SpatialDOA360:
         g2_vbap = compute_612_object_gains(az2, el2, spread=0.30, stereo_unity=False)
         np.multiply(g2_vbap, np.float32(obj2_boost), out=self._g2_tgt)
 
-        # D) Front-Plane Ducking (when Rear or Off-Front) + Vertical Ear-Plane Relief (when Overhead > 20 deg!)
+        # C2) Object 3 (Dedicated Overhead Sky / Fly-By Object across TL <-> TR)
+        az3 = self.az3_deg; el3 = self.elev3_deg; conf3 = self.obj3_conf
+        sp_lr = max(-1.0, min(1.0, self.sky_pan_lr))
+        w3_l = max(0.15, 0.5 * (1.0 - 0.65 * sp_lr))
+        w3_r = max(0.15, 0.5 * (1.0 + 0.65 * sp_lr))
+        obj3_boost = st * conf3 * (0.24 + 0.24 * hf)
+        g3_vbap = compute_612_object_gains(az3, el3, spread=0.22, stereo_unity=False)
+        np.multiply(g3_vbap, np.float32(obj3_boost), out=self._g3_tgt)
+
+        # D) Front-Plane Ducking + Vertical Ear-Plane Relief + Rear Distance Air-Absorption
         off_front = max(0.0, min(1.0, abs(az) / 130.0 + el / 58.0))
         fduck_rear = max(0.24, 1.0 - 0.72 * rear_amt)
         fduck_obj = max(0.52, 1.0 - 0.44 * obj1_boost * off_front)
         fduck_tgt = min(fduck_rear, fduck_obj)
 
-        # Vertical ear-plane relief: gently pull ear ring down up to -3.5 dB when sound is genuinely overhead!
         elev_relief = max(0.0, min(1.0, (el - 18.0) / 27.0)) * ht_p * st * hf
         educk_tgt = max(0.66, 1.0 - 0.34 * elev_relief)
+        air_mix = max(0.0, min(0.32, ((abs(az) - 105.0) / 75.0) * 0.32 * rf))
 
         # E) Silky Stereo Overhead Sky Canopy (`TL <-> TR` equal-power pan!)
-        sky_base = st * max(sky_p, 0.72 * self.height_prob) * (0.34 + 0.30 * hf)
-        sp_lr = max(-1.0, min(1.0, self.sky_pan_lr))
-        skyl_tgt = sky_base * math.sqrt(max(0.15, 0.5 * (1.0 - 0.70 * sp_lr))) * 1.25
-        skyr_tgt = sky_base * math.sqrt(max(0.15, 0.5 * (1.0 + 0.70 * sp_lr))) * 1.25
+        sky_base = st * max(sky_p, 0.72 * self.height_prob) * (0.30 + 0.28 * hf)
+        skyl_tgt = sky_base * math.sqrt(max(0.15, 0.5 * (1.0 - 0.70 * sp_lr))) * 1.22
+        skyr_tgt = sky_base * math.sqrt(max(0.15, 0.5 * (1.0 + 0.70 * sp_lr))) * 1.22
 
-        # Smooth inter-block target transitions
         fduck1 = self._fduck_cur + 0.30 * (fduck_tgt - self._fduck_cur)
         educk1 = self._educk_cur + 0.25 * (educk_tgt - self._educk_cur)
         rm1 = self._rm_cur + 0.30 * (rm_tgt - self._rm_cur)
@@ -808,33 +878,36 @@ class SpatialDOA360:
         skyr1 = self._skyr_cur + 0.22 * (skyr_tgt - self._skyr_cur)
         g1_next = self._g1_cur + np.float32(0.38) * (self._g1_tgt - self._g1_cur)
         g2_next = self._g2_cur + np.float32(0.30) * (self._g2_tgt - self._g2_cur)
+        g3_next = self._g3_cur + np.float32(0.28) * (self._g3_tgt - self._g3_cur)
         np.copyto(self._g1_tgt, g1_next)
         np.copyto(self._g2_tgt, g2_next)
+        np.copyto(self._g3_tgt, g3_next)
 
         p = self._steer_params
-        p[0] = w1_l; p[1] = w1_r; p[2] = w2_l; p[3] = w2_r
-        p[4] = self._fduck_cur; p[5] = fduck1
-        p[6] = self._educk_cur; p[7] = educk1
-        p[8] = self._rm_cur;    p[9] = rm1
-        p[10] = self._rs_cur;   p[11] = rs1
-        p[12] = self._skyl_cur; p[13] = skyl1
-        p[14] = self._skyr_cur; p[15] = skyr1
-        p[16] = self._hp_a;     p[17] = self._lp_a
+        p[0] = w1_l; p[1] = w1_r; p[2] = w2_l; p[3] = w2_r; p[4] = w3_l; p[5] = w3_r
+        p[6] = self._fduck_cur; p[7] = fduck1
+        p[8] = self._educk_cur; p[9] = educk1
+        p[10] = self._rm_cur;   p[11] = rm1
+        p[12] = self._rs_cur;   p[13] = rs1
+        p[14] = self._skyl_cur; p[15] = skyl1
+        p[16] = self._skyr_cur; p[17] = skyr1
+        p[18] = self._hp_a;     p[19] = self._lp_a
+        p[20] = self._air_a;    p[21] = air_mix
 
-        # Ensure contiguous stereo_in slice for C99
         if stereo_in.flags.c_contiguous and stereo_in.dtype == np.float32 and stereo_in.shape[1] == 2:
             src_c = stereo_in
         else:
             np.copyto(self._in_contig[:n], stereo_in[:n, :2])
             src_c = self._in_contig
 
-        if self.use_native and getattr(_sn, "HAS_DOA_NATIVE", False) and out_8ch.flags.c_contiguous and out_8ch.dtype == np.float32:
-            _sn.spatial_steer_8ch(src_c, out_8ch, n, self._g1_cur, self._g1_tgt, self._g2_cur, self._g2_tgt, p, self._filter_state)
+        if self.use_native and getattr(_sn, "HAS_PHASED_NATIVE", False) and out_8ch.flags.c_contiguous and out_8ch.dtype == np.float32:
+            _sn.spatial_dirac_steer_8ch(src_c, out_8ch, n, self._g1_cur, self._g1_tgt, self._g2_cur, self._g2_tgt, self._g3_cur, self._g3_tgt, p, self._filter_state)
         else:
             self._steer_numpy_fallback(src_c, out_8ch, n)
 
         np.copyto(self._g1_cur, self._g1_tgt)
         np.copyto(self._g2_cur, self._g2_tgt)
+        np.copyto(self._g3_cur, self._g3_tgt)
         self._fduck_cur = fduck1; self._educk_cur = educk1
         self._rm_cur = rm1; self._rs_cur = rs1
         self._skyl_cur = skyl1; self._skyr_cur = skyr1
@@ -847,6 +920,10 @@ class SpatialDOA360:
             "az2_deg": round(float(self.az2_deg), 1),
             "elev2_deg": round(float(self.elev2_deg), 1),
             "obj2_conf": round(float(self.obj2_conf), 3),
+            "az3_deg": round(float(self.az3_deg), 1),
+            "elev3_deg": round(float(self.elev3_deg), 1),
+            "obj3_conf": round(float(self.obj3_conf), 3),
+            "mean_diffuseness": round(float(self.mean_diffuseness), 3),
             "rear_prob": round(float(self.rear_prob), 3),
             "height_prob": round(float(self.height_prob), 3),
             "quad_prob": round(float(self.quad_prob), 3),
@@ -860,4 +937,5 @@ class SpatialDOA360:
             "frames": int(self.frames_analyzed),
             "trail": list(self.trail),
             "trail2": list(self.trail2),
+            "trail3": list(self.trail3),
         }

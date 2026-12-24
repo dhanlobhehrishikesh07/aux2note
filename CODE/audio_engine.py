@@ -33,6 +33,7 @@ from ai_conductor import AISceneConductor
 from ai_worker import AIStemBridge
 from ai_stem_router import StemDomeRouter
 from spatial_doa_decoder import SpatialDOA360
+from spatial_cinema_fx import CinemaLFESubHarmonic, AdaptiveRoomFDN612
 from quad_mixer import (QuadMixer, active_speaker_set, quad_decision, quad_reason,
                         KIND_3D, KIND_L, KIND_R, AMBIENCE_KEY, LEVEL_KEYS)
 from spatial_audio import SpatialPanner, SpatialRoomFX, DelayBankSpatialMixer
@@ -189,6 +190,8 @@ class AudioEngine:
         self._ai_bridge = AIStemBridge(sample_rate=int(sample_rate), max_block=max(2048, int(block_size)))
         self._ai_router = StemDomeRouter(max_block=max(2048, int(block_size)))
         self._doa_360 = SpatialDOA360(sample_rate=int(sample_rate), max_block=max(2048, int(block_size)))
+        self._cinema_lfe = CinemaLFESubHarmonic(sample_rate=int(sample_rate), max_block=max(2048, int(block_size)))
+        self._room_fdn = AdaptiveRoomFDN612(sample_rate=int(sample_rate))
         self._ai_stems_buf = np.zeros((max(2048, int(block_size)), 8), dtype=np.float32)
         self._ai_cfg = {"model_id": "builtin_causal_2stem", "worker_threads": None}
         self._usb_grace_until = 0.0
@@ -335,6 +338,8 @@ class AudioEngine:
         self._ai_bridge = AIStemBridge(sample_rate=int(rate), max_block=max(2048, int(self.block_size)))
         self._doa_360.stop()
         self._doa_360 = SpatialDOA360(sample_rate=int(rate), max_block=max(2048, int(self.block_size)))
+        self._cinema_lfe = CinemaLFESubHarmonic(sample_rate=int(rate), max_block=max(2048, int(self.block_size)))
+        self._room_fdn = AdaptiveRoomFDN612(sample_rate=int(rate))
 
     def open_stream(self, in_device, out_device, cfg=None):
         """Open the audio stream, walking the fallback ladder.
@@ -477,6 +482,8 @@ class AudioEngine:
             self._ai_router.reset()
             self._doa_360.reset()
             self._doa_360.start()
+            self._cinema_lfe.reset()
+            self._room_fdn.reset()
             # v091: Auto-start Model 3 worker if scene is already in Hybrid 2S/4S mode on mount
             try:
                 _aim0 = str(self.spatial_scene.params["ai_mode"]) if "ai_mode" in self.spatial_scene.params else "off"
@@ -1099,6 +1106,11 @@ class AudioEngine:
         self._live_pc_has_audio = False
         lpc = getattr(self, "live_pc_bridge", None)
         if lpc is not None and lpc.is_active and frames:
+            _ps_al = self.spatial_scene.params
+            if "ai_auto_lufs" in _ps_al:
+                _want_al = bool(_ps_al["ai_auto_lufs"])
+                if lpc.auto_lufs != _want_al:
+                    lpc.set_auto_lufs(_want_al)
             if self._live_pc_buf.shape[0] < frames:
                 self._live_pc_buf = np.zeros((frames, 2), dtype=np.float32)
             self._live_pc_has_audio = lpc.pull(
@@ -1463,7 +1475,9 @@ class AudioEngine:
         import spatial_native as sn
         ok = sn.reload_native()
         if getattr(self, "_upmixer", None) is not None: self._upmixer.use_native = bool(ok)
-        if getattr(self, "_doa_360", None) is not None: self._doa_360.use_native = bool(getattr(sn, "HAS_DOA_NATIVE", False))
+        if getattr(self, "_doa_360", None) is not None: self._doa_360.use_native = bool(getattr(sn, "HAS_PHASED_NATIVE", False) or getattr(sn, "HAS_DOA_NATIVE", False))
+        if getattr(self, "_cinema_lfe", None) is not None: self._cinema_lfe.use_native = bool(getattr(sn, "HAS_PHASED_NATIVE", False))
+        if getattr(self, "_room_fdn", None) is not None: self._room_fdn.use_native = bool(getattr(sn, "HAS_PHASED_NATIVE", False))
         warn = getattr(sn, "ACCEL_STALE_WARN", "")
         if ok:
             self._log(f"[C99] Native acceleration v{getattr(sn, 'ACCEL_VERSION', 0)} ACTIVE", "SUCCESS")
@@ -1487,6 +1501,32 @@ class AudioEngine:
     def spatial_doa_stats(self):
         d = getattr(self, "_doa_360", None)
         return d.stats() if d is not None else {"az_deg": 0.0, "elev_deg": 0.0, "rear_prob": 0.0, "obj_conf": 0.0, "mode": "idle", "trail": []}
+
+    def cinema_fx_stats(self):
+        lfe = getattr(self, "_cinema_lfe", None)
+        fdn = getattr(self, "_room_fdn", None)
+        return {
+            "lfe": lfe.stats() if lfe is not None else {"active_drive": 0.0, "sub_harm_peak": 0.0, "native_c99": False},
+            "fdn": fdn.stats() if fdn is not None else {"scene": "OFF", "rt60_s": 0.0, "wet_level": 0.0, "native_c99": False},
+        }
+
+    def multicore_telemetry(self):
+        c0 = float(self.telemetry.summary().get("cpu_avg_pct", 0.0))
+        ws = self.ai_worker_stats()
+        c1 = min(100.0, float(ws.get("rtf", 0.0)) * 100.0) if ws.get("running") else 0.0
+        cs = self.ai_conductor_stats()
+        ds = self.spatial_doa_stats()
+        c2_vad = (float(cs.get("infer_ms", 0.0)) / 32.0) * 100.0 if cs.get("running") else 0.0
+        c2_yam = (float(cs.get("yamnet_infer_ms", 0.0)) / 480.0) * 100.0 if cs.get("semantic_backend") == "yamnet_521_onnx" else 0.0
+        c2_m5 = (float(ds.get("infer_ms", 0.0)) / 16.0) * 100.0 if ds.get("running") else 0.0
+        c2 = min(100.0, c2_vad + c2_yam + c2_m5)
+        total_4core = min(100.0, (c0 + c1 + c2) / 4.0)
+        return {
+            "c0_rt_pct": round(c0, 1),
+            "c1_stems_pct": round(c1, 1),
+            "c2_ai_pct": round(c2, 1),
+            "total_4core_pct": round(total_4core, 1),
+        }
 
     def _stream_channels_out(self):
         cfg = self.active_config
@@ -1633,7 +1673,14 @@ class AudioEngine:
                     self._ht_sub_delay.set_delay_ms(0.0)
                     self._ht_sub_delay.process_inplace(q[:, 6:8], frames)
                 sub = self._sub_tap.process_ear_level(q, frames)
-                sub_f32 = (sub * np.float32(10.0 ** (sub_db / 20.0))).astype(np.float32)
+                sub_f32 = np.ascontiguousarray(sub * np.float32(10.0 ** (sub_db / 20.0)), dtype=np.float32)
+                lfe_amt = float(ps["ai_lfe_subharm"]) if (ai_m_sub != "off" and "ai_lfe_subharm" in ps) else 0.0
+                if lfe_amt > 1e-3:
+                    self._cinema_lfe.process_add_sub(
+                        q, sub_f32, frames, amount=lfe_amt,
+                        sub_impact_prob=float(self._ai_conductor.sub_impact_prob),
+                        speech_prob=float(self._ai_conductor.speech_prob),
+                    )
                 self.sub_peak = 0.0 if live_mute_heights else (float(np.max(np.abs(sub_f32))) if frames else 0.0)
                 q[:, 6] += sub_f32; q[:, 7] += sub_f32
             else:
@@ -1718,13 +1765,19 @@ class AudioEngine:
                 derev = float(ps["ai_dialogue_dereverb"]) if "ai_dialogue_dereverb" in ps else 0.0
                 self._ai_bridge.process_block(uin, self._ai_stems_buf, frames, dereverb=derev)
                 self._ai_router.route_into(self._ai_stems_buf, self._upmixer, ps, uout, frames, is_4stem=(ai_mode == "hybrid_4stem"), preserve_upmixer_params=True)
+                room_fdn_amt = float(ps["ai_room_fdn"]) if (ai_mode != "off" and "ai_room_fdn" in ps) else 0.0
                 if imm_360 > 1e-3:
                     doa_src = uin if bin_dec else self._ai_stems_buf[:frames, 2:4]
                     self._doa_360.apply_active_360_steering(doa_src, uout, frames, strength=imm_360, binaural_decode=bin_dec, sem_priors=sem_priors, rear_focus=rear_f, height_focus=ht_f)
+                if room_fdn_amt > 1e-3:
+                    self._room_fdn.process_inplace(uout, frames, amount=room_fdn_amt, sem_priors=sem_priors)
                 return uout, (self._upmixer.algorithmic_latency_samples if upmix_on else 0) + self._ai_bridge.total_latency_samples
             self._upmixer.process_block(uin, uout, frames)
+            room_fdn_amt = float(ps["ai_room_fdn"]) if (ai_mode != "off" and "ai_room_fdn" in ps) else 0.0
             if imm_360 > 1e-3:
                 self._doa_360.apply_active_360_steering(uin, uout, frames, strength=imm_360, binaural_decode=bin_dec, sem_priors=sem_priors, rear_focus=rear_f, height_focus=ht_f)
+            if room_fdn_amt > 1e-3:
+                self._room_fdn.process_inplace(uout, frames, amount=room_fdn_amt, sem_priors=sem_priors)
             return uout, self._upmixer.algorithmic_latency_samples
         if self._upmix_was_on:
             self._upmixer.reset()

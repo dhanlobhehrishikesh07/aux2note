@@ -1076,6 +1076,18 @@ class Tab(BaseTab):
                         if b2 is not None: c.create_line(b2[0], b2[1], p2[0], p2[1], fill=col2, dash=(2, 2), width=1)
                         c.create_oval(p2[0] - 7, p2[1] - 7, p2[0] + 7, p2[1] + 7, fill=col2, outline="#FFFFFF", width=2)
                         c.create_text(p2[0], p2[1] - 15, text=f"{'SKY' if o2_el >= 22.0 else 'REAR'} OBJ2 ({o2_az:+.0f}°/{o2_el:+.0f}°)", fill=col2, font=theme.font("SMALL"))
+                if float(doa.get("obj3_conf", 0.0)) > 0.14:
+                    o3_az = float(doa.get("az3_deg", 0.0)); o3_el = float(doa.get("elev3_deg", 40.0))
+                    o3_az_r = math.radians(o3_az); o3_el_r = math.radians(o3_el)
+                    or3 = 2.6
+                    x3 = or3 * math.cos(o3_el_r) * math.sin(o3_az_r)
+                    y3 = or3 * math.cos(o3_el_r) * math.cos(o3_az_r)
+                    z3 = or3 * math.sin(o3_el_r)
+                    p3 = proj(x3, y3, z3); b3 = proj(x3, y3, 0.0)
+                    if p3 is not None:
+                        if b3 is not None: c.create_line(b3[0], b3[1], p3[0], p3[1], fill="#FF66CC", dash=(2, 2), width=1)
+                        c.create_oval(p3[0] - 6, p3[1] - 6, p3[0] + 6, p3[1] + 6, fill="#FF66CC", outline="#FFFFFF", width=2)
+                        c.create_text(p3[0], p3[1] - 14, text=f"SKY FLYBY OBJ3 ({o3_az:+.0f}°/{o3_el:+.0f}°)", fill="#FF66CC", font=theme.font("SMALL"))
         hud_lines = [
             f"3D Stage: {n_3d_active}/{n_tracks} active 3D  |  Mode: {scene.listening_mode.upper()}{bed_note}  |  t = {t_sec:.2f} s" + (f"  |  CB {self.engine.cpu_load() * 100:.0f}% / MT {self.engine.lookahead_cpu_load() * 100:.0f}%" if self.engine.lookahead_active else f"  |  CPU {self.engine.cpu_load() * 100:.0f}%")
         ]

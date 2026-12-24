@@ -1,3 +1,22 @@
+## v093 — Phase D Master: 7-Model Multi-Core 6.1.2 Engine (DirAC 3-Obj + Multi-Scale HPR + Cinema LFE + Adaptive 8ch FDN + Auto-LUFS) (2026-12-24)
+
+### Research-Grade 7-Model DSP & C99 ABI v93 Upgrades
+* **3 New Native C99 ABI v93 Kernels (`native/spatial_accel.c`, `spatial_native.py`):**
+  * `spatial_dirac_steer_8ch_f32` — Triple-Object DirAC/SIRR 8-channel VBAP steering + rear distance air-absorption LPF (~5.5 kHz) + active rear steering + vertical ear relief + stereo silky overhead canopy (`320 Hz–9.5 kHz`).
+  * `cinema_lfe_subharm_f32` (**Model 6**) — Phase-locked `/2` sub-harmonic `.1` LFE synthesizer (`28–65 Hz` theater chest-punch) gated dynamically by YAMNet Sub Impact (`Explosion / Thunder / Kick`) with speech auto-ducking so dialogue never booms.
+  * `adaptive_fdn8_612_f32` (**Model 7**) — True 8-channel 6.1.2 Householder Feedback Delay Network mapped 1-to-1 to all 8 physical speakers (`FL..TR`), morphing `RT60` live between `STUDIO (0.22s)`, `CINEMA (0.55s)`, `HALL (0.92s)`, and `SKY DOME (1.10s)` from YAMNet + Silero VAD.
+  * Combined Core 0 cost of **all three C99 v93 kernels**: **`~0.27 ms` / 256-blk (`5.1%` of 1 core)** with exact NumPy fallback parity (`<= 4.2e-6`).
+* **Model 5 v2: Inter-Frame Per-Bin DirAC Diffuseness + 3-Object CTRV Circular Kalman (`spatial_doa_decoder.py`):**
+  * Computes time-averaged cross-spectral DirAC diffuseness (`mean_diffuseness`), upgrades circular tracking to **CTRV (Constant-Turn-Rate & Velocity) + One-Euro Minimum-Jerk smoothing**, and adds **Object 3 (Dedicated Overhead Sky / Fly-By Object)** panning smoothly across `TL ↔ TR` alongside Object 1 (Primary) and Object 2 (Secondary Rear/Counter-Object).
+* **Model 3: Multi-Scale Causal HPR + Wiener Refinement (`ai_worker.py`):**
+  * Upgraded 4-Stem `CausalDspSeparator` with 7-hop temporal median harmonic persistence + 5-bin spectral percussive continuity + iterative Wiener soft-masking (`p = 1.6`) while preserving exact 512-sample PDC and 1.00 unity sum reconstruction.
+* **Fast-Seeding Auto-LUFS Live PC Leveller (`live_pc_input.py`, `tab_audio.py`, `tab_ai_live.py`):**
+  * Optional silence-gated (`< -50 dBFS`) EBU R128-style `-16 dBFS` automatic loudness leveller (`-6..+14 dB` smooth trim, `0.92` peak ceiling) that converges within ~0.5 s and freezes cleanly during silence.
+* **7-Model Studio UI & Per-Core Telemetry (`tab_ai_live.py`, `tab_spatial.py`, `tab_setup.py`, `tab_layout.py`):**
+  * Added live **M6 (Cinema LFE)**, **M7 (Adaptive 8ch FDN Room)**, and **Multi-Core Load (`C0 RT / C1 Stems / C2 AI / 4-Core Total`)** cards plus `LFE`, `Room`, and `Auto-LUFS` controls, and 3-object live rendering (`OBJ1`, `OBJ2`, `SKY FLYBY OBJ3`) on both Dome Radar and `3D Stage`.
+
+---
+
 ## v092 — Phase C Master: 5-Model Multi-Core 24-Dir KEMAR HRTF-DOA, High-Accuracy Rear & Height + C99 v92 (2026-12-24)
 
 ### Multi-Core Efficiency & C99 ABI v92

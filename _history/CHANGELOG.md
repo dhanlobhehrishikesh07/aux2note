@@ -1,5 +1,11 @@
 # Change log (reconstructed from saved folders)
 
+## M56a
+
+v093: seven models, three-object steering and cinema low-frequency effects.
+
+[Details](versions/M56a.md)
+
 ## M55
 
 v092: five models across cores; better rear and height placement.

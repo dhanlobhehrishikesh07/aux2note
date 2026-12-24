@@ -1,3 +1,4 @@
+import math
 """
 live_pc_input.py  (Live Looper Pro v2.0 — Phase A1: Live PC Audio & 3-Clock Drift Sync)
 
@@ -242,6 +243,12 @@ class LivePCInputBridge:
         self.actual_latency_ms = 0.0
         self.gain_db = float(max(-24.0, min(12.0, float(gain_db))))
         self.gain_lin = float(10.0 ** (self.gain_db / 20.0))
+        self.auto_lufs = False
+        self.auto_lufs_target_db = -16.0
+        self._lufs_rms_ema = 0.16
+        self._lufs_seeded = False
+        self.auto_gain_db = 0.0
+        self._auto_gain_lin = 1.0
         self.peak_l = 0.0
         self.peak_r = 0.0
         self._cap_scratch = np.zeros((max(4096, int(block_size) * 8), 2), dtype=np.float32)
@@ -250,6 +257,14 @@ class LivePCInputBridge:
         v = float(max(-24.0, min(12.0, float(db))))
         self.gain_db = v
         self.gain_lin = float(10.0 ** (v / 20.0))
+
+    def set_auto_lufs(self, enabled: bool, target_db: float = -16.0):
+        self.auto_lufs = bool(enabled)
+        self.auto_lufs_target_db = float(max(-24.0, min(-8.0, float(target_db))))
+        self._lufs_seeded = False
+        if not self.auto_lufs:
+            self.auto_gain_db = 0.0
+            self._auto_gain_lin = 1.0
 
     def start(self, sd_module: Any = None, pawp_module: Any = None,
               primary_out_name: str = "", usb_out_name: str = ""):
@@ -421,6 +436,26 @@ class LivePCInputBridge:
             return False
         self.ring.pull(out_2ch, n, perf_t=perf_t, status_flag=status_flag)
         g = self.gain_lin
+        if self.auto_lufs:
+            # Silence-gated (-50 dBFS) fast-seeding EBU R128-style RMS auto-leveller
+            rms_in = float(np.sqrt(np.mean(out_2ch[:n] * out_2ch[:n])))
+            if rms_in > 0.00316:  # > -50 dBFS active program gate
+                dt_s = float(n) / max(1.0, float(self.sample_rate))
+                if not self._lufs_seeded:
+                    self._lufs_rms_ema = rms_in
+                    self._lufs_seeded = True
+                else:
+                    a_rms = 1.0 - math.exp(-dt_s / (0.18 if rms_in > self._lufs_rms_ema else 0.45))
+                    self._lufs_rms_ema = self._lufs_rms_ema + a_rms * (rms_in - self._lufs_rms_ema)
+                cur_db = 20.0 * math.log10(max(self._lufs_rms_ema, 1e-6))
+                tgt_trim = max(-6.0, min(14.0, self.auto_lufs_target_db - cur_db))
+                a_g = 1.0 - math.exp(-dt_s / (0.15 if tgt_trim < self.auto_gain_db else 0.40))
+                self.auto_gain_db = self.auto_gain_db + a_g * (tgt_trim - self.auto_gain_db)
+                self._auto_gain_lin = float(10.0 ** (self.auto_gain_db / 20.0))
+            g = g * self._auto_gain_lin
+            pk_raw = float(np.max(np.abs(out_2ch[:n])))
+            if pk_raw * g > 0.92:
+                g = 0.92 / max(pk_raw, 1e-6)
         if g != 1.0:
             np.multiply(out_2ch[:n], np.float32(g), out=out_2ch[:n])
         l_col = out_2ch[:n, 0]
@@ -479,6 +514,8 @@ class LivePCInputBridge:
             actual_samplerate=float(self.actual_samplerate),
             actual_latency_ms=float(self.actual_latency_ms),
             gain_db=float(self.gain_db),
+            auto_lufs=bool(self.auto_lufs),
+            auto_gain_db=round(float(self.auto_gain_db), 1),
             peak_l=float(self.peak_l),
             peak_r=float(self.peak_r),
         )

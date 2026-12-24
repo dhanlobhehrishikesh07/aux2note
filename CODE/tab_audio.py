@@ -646,6 +646,12 @@ class Tab(BaseTab):
             bg=p["surface1"], fg="#00CFFF", troughcolor=p["surface2"], highlightthickness=0, bd=0,
             command=lambda _v: self._on_live_pc_gain(),
         ).pack(side="left", padx=(0, 10))
+        self._lpc_lufs_var = tk.BooleanVar(value=False)
+        tk.Checkbutton(
+            ctrl, text="Auto-LUFS (-16)", variable=self._lpc_lufs_var,
+            command=self._on_live_pc_lufs, bg=p["surface1"], fg="#00E5FF",
+            selectcolor=p["surface2"], activebackground=p["surface1"], font=theme.font("SMALL"),
+        ).pack(side="left", padx=(0, 8))
         self._lpc_sync_light = tk.Label(
             ctrl, text="IN-SYNC: IDLE", bg=p["surface2"], fg=p["muted"],
             font=theme.font("UI_BOLD"), padx=8, pady=2,
@@ -770,6 +776,16 @@ class Tab(BaseTab):
             eng.live_pc_monitor_enabled = bool(self._lpc_mon_var.get())
             eng.live_pc_record_enabled = bool(self._lpc_rec_var.get())
 
+    def _on_live_pc_lufs(self):
+        eng = getattr(self.app, "engine", None)
+        if eng is None: return
+        val = bool(self._lpc_lufs_var.get())
+        eng.spatial_scene.params.set("ai_auto_lufs", val, strict=False)
+        if getattr(eng, "live_pc_bridge", None) is not None and hasattr(eng.live_pc_bridge, "set_auto_lufs"):
+            eng.live_pc_bridge.set_auto_lufs(val)
+        tb = getattr(self.app, "tab_widgets", {}).get("ai_live")
+        if tb is not None and hasattr(tb, "sync_ai"): tb.sync_ai()
+
     def _on_live_pc_gain(self):
         eng = getattr(self.app, "engine", None)
         gdb = float(self._lpc_gain_var.get())
@@ -792,7 +808,8 @@ class Tab(BaseTab):
             pk_l = float(ls.get("peak_l", 0.0)); pk_r = float(ls.get("peak_r", 0.0)); pk_m = max(pk_l, pk_r)
             dbfs = 20.0 * math.log10(max(pk_m, 1e-6))
             dbfs_s = f"{dbfs:.0f} dBFS" if pk_m > 1e-5 else "silent"
-            low_hint = " | LOW LEVEL (raise CABLE Input vol)" if (st == "LOCKED" and 0.0005 < pk_m < 0.08) else ""
+            lufs_tag = f" | AUTO {ls.get('auto_gain_db', 0.0):+.1f}dB" if ls.get("auto_lufs") else ""
+            low_hint = lufs_tag + (" | LOW LEVEL (raise CABLE Input vol)" if (st == "LOCKED" and not ls.get("auto_lufs") and 0.0005 < pk_m < 0.08) else "")
             self._lpc_status_lbl.config(
                 text=(
                     f"Live PC [{st}] ({ls.get('device_name') or ls.get('backend')}): "
@@ -889,6 +906,10 @@ class Tab(BaseTab):
         return self._ai_models[0] if self._ai_models else None
 
     def sync_ai(self):
+        try:
+            ps_a = self.app.engine.spatial_scene.params
+            if hasattr(self, "_lpc_lufs_var") and "ai_auto_lufs" in ps_a: self._lpc_lufs_var.set(bool(ps_a["ai_auto_lufs"]))
+        except Exception: pass
         """v089: Keep Audio tab model selector aligned with Mixer / AI Live 2S vs 4S mode."""
         eng = getattr(self.app, "engine", None)
         if eng is None or not getattr(self, "_ai_models", None):

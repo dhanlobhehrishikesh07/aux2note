@@ -272,14 +272,17 @@ def _bind_upmix_kernels(lib):
 
 
 REQUIRED_DOA_ACCEL_VERSION = 92
+REQUIRED_PHASED_ACCEL_VERSION = 93
 HAS_UPMIX_NATIVE = False
 HAS_DOA_NATIVE = False
+HAS_PHASED_NATIVE = False
 
 
 def _setup_v9x_bindings(lib):
-    global HAS_UPMIX_NATIVE, HAS_DOA_NATIVE
+    global HAS_UPMIX_NATIVE, HAS_DOA_NATIVE, HAS_PHASED_NATIVE
     HAS_UPMIX_NATIVE = False
     HAS_DOA_NATIVE = False
+    HAS_PHASED_NATIVE = False
     if lib is not None and _bind_upmix_kernels(lib):
         lib.schroeder_ap_bank6_f32.argtypes = [_c_float_p, ctypes.c_int, _c_float_p, ctypes.c_int, _c_int32_p, _c_float_p, _c_int32_p]
         lib.schroeder_ap_bank6_f32.restype = None
@@ -298,6 +301,21 @@ def _setup_v9x_bindings(lib):
             ]
             lib.spatial_steer_8ch_f32.restype = None
             HAS_DOA_NATIVE = True
+        if ACCEL_VERSION >= REQUIRED_PHASED_ACCEL_VERSION and hasattr(lib, "spatial_dirac_steer_8ch_f32"):
+            lib.spatial_dirac_steer_8ch_f32.argtypes = [
+                _c_float_p, _c_float_p, ctypes.c_int,
+                _c_float_p, _c_float_p, _c_float_p, _c_float_p, _c_float_p, _c_float_p,
+                _c_float_p, _c_float_p,
+            ]
+            lib.spatial_dirac_steer_8ch_f32.restype = None
+            lib.cinema_lfe_subharm_f32.argtypes = [_c_float_p, _c_float_p, ctypes.c_int, _c_float_p, _c_float_p]
+            lib.cinema_lfe_subharm_f32.restype = None
+            lib.adaptive_fdn8_612_f32.argtypes = [
+                _c_float_p, ctypes.c_int, _c_float_p, ctypes.c_int,
+                _c_int32_p, _c_int32_p, _c_float_p, _c_float_p, _c_float_p, _c_float_p, _c_float_p,
+            ]
+            lib.adaptive_fdn8_612_f32.restype = None
+            HAS_PHASED_NATIVE = True
 
 
 if HAS_NATIVE and _LIB is not None:
@@ -337,6 +355,57 @@ def spatial_steer_8ch(stereo_in, out_8ch, n, g1_cur, g1_tgt, g2_cur, g2_tgt, par
         g2_tgt.ctypes.data_as(_c_float_p),
         params_18.ctypes.data_as(_c_float_p),
         filter_state_4.ctypes.data_as(_c_float_p),
+    )
+    return True
+
+
+def spatial_dirac_steer_8ch(stereo_in, out_8ch, n, g1_cur, g1_tgt, g2_cur, g2_tgt, g3_cur, g3_tgt, params_22, filter_state_6):
+    if not HAS_PHASED_NATIVE:
+        return False
+    _LIB.spatial_dirac_steer_8ch_f32(
+        stereo_in.ctypes.data_as(_c_float_p),
+        out_8ch.ctypes.data_as(_c_float_p),
+        int(n),
+        g1_cur.ctypes.data_as(_c_float_p),
+        g1_tgt.ctypes.data_as(_c_float_p),
+        g2_cur.ctypes.data_as(_c_float_p),
+        g2_tgt.ctypes.data_as(_c_float_p),
+        g3_cur.ctypes.data_as(_c_float_p),
+        g3_tgt.ctypes.data_as(_c_float_p),
+        params_22.ctypes.data_as(_c_float_p),
+        filter_state_6.ctypes.data_as(_c_float_p),
+    )
+    return True
+
+
+def cinema_lfe_subharm(mono_in, sub_out, n, params_7, state_8):
+    if not HAS_PHASED_NATIVE:
+        return False
+    _LIB.cinema_lfe_subharm_f32(
+        mono_in.ctypes.data_as(_c_float_p),
+        sub_out.ctypes.data_as(_c_float_p),
+        int(n),
+        params_7.ctypes.data_as(_c_float_p),
+        state_8.ctypes.data_as(_c_float_p),
+    )
+    return True
+
+
+def adaptive_fdn8_612(io_8ch, n, ring_buf, stride, delays_8, idx_8, lp_z8, g_arr8, b_arr8, wet_cur8, wet_tgt8):
+    if not HAS_PHASED_NATIVE:
+        return False
+    _LIB.adaptive_fdn8_612_f32(
+        io_8ch.ctypes.data_as(_c_float_p),
+        int(n),
+        ring_buf.ctypes.data_as(_c_float_p),
+        int(stride),
+        delays_8.ctypes.data_as(_c_int32_p),
+        idx_8.ctypes.data_as(_c_int32_p),
+        lp_z8.ctypes.data_as(_c_float_p),
+        g_arr8.ctypes.data_as(_c_float_p),
+        b_arr8.ctypes.data_as(_c_float_p),
+        wet_cur8.ctypes.data_as(_c_float_p),
+        wet_tgt8.ctypes.data_as(_c_float_p),
     )
     return True
 
