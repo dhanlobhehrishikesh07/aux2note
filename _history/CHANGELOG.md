@@ -1,5 +1,11 @@
 # Change log (reconstructed from saved folders)
 
+## M56b
+
+Variant of M56: same code, with differences in documents or data
+
+[Details](versions/M56b.md)
+
 ## M56a
 
 v093: seven models, three-object steering and cinema low-frequency effects.
