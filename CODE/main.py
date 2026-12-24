@@ -6,13 +6,13 @@ Entry point - run this file to launch Live Looper Pro:
 """
 
 import os
-os.environ.setdefault("SD_ENABLE_ASIO", "1")
-
-import tkinter as tk
-from app import LiveLooperApp
 
 
 def main():
+    os.environ.setdefault("SD_ENABLE_ASIO", "1")
+    import tkinter as tk
+    from app import LiveLooperApp
+
     root = tk.Tk()
     app = LiveLooperApp(root)
     root.protocol("WM_DELETE_WINDOW", app.on_close)

@@ -303,6 +303,13 @@ class Tab(BaseTab):
         eng = getattr(self.app, "engine", None)
         pri_id = getattr(getattr(eng, "active_config", None), "out_device", None)
 
+        active_usb_id = None
+        active_usb_label = None
+        db_cur = getattr(eng, "dual_bridge", None)
+        if db_cur is not None and getattr(db_cur, "is_active", False):
+            active_usb_id = getattr(db_cur, "device_id", None)
+        _VIRTUAL_USB_BLOCK = ("vb-audio", "cable input", "cable in 16ch", "virtual cable", "voicemeeter")
+
         try:
             import sounddevice as sd
             devs = sd.query_devices()
@@ -319,10 +326,14 @@ class Tab(BaseTab):
                     if (not has_wasapi) or ("WASAPI" in api_name.upper()):
                         if pri_id is not None and i == int(pri_id):
                             continue
+                        dn = str(d.get("name", "")).strip().lower()
+                        if any(tok in dn for tok in _VIRTUAL_USB_BLOCK) and (active_usb_id is None or i != int(active_usb_id)):
+                            continue
                         lbl = f"ID {i}: {d['name']}  [{api_name}]"
                         labels.append(lbl)
                         ids.append(i)
-                        dn = str(d.get("name", "")).strip().lower()
+                        if active_usb_id is not None and i == int(active_usb_id):
+                            active_usb_label = lbl
                         if want_name and dn == want_name and (not want_api or want_api in api_name.lower()):
                             saved_label = lbl
                         if auto_label is None and ("AB17X" in dn.upper() or "USB" in dn.upper()):
@@ -334,7 +345,9 @@ class Tab(BaseTab):
         self._usb_ids = ids
         self._usb_combo["values"] = labels
         cur = self._usb_var.get()
-        if cur not in labels:
+        if active_usb_label is not None:
+            self._usb_var.set(active_usb_label)
+        elif cur not in labels:
             self._usb_var.set(saved_label or auto_label or labels[0])
         elif cur == "None (6.0 only)" and (saved_label or auto_label):
             self._usb_var.set(saved_label or auto_label)
@@ -653,9 +666,11 @@ class Tab(BaseTab):
         self._lpc_sources = [None] + list(sources)
         labels = ["None (Live PC off)"]
         for s in sources:
-            tag = "SAFE" if s.get("safe", True) else "FEEDBACK RISK"
-            rec = " *" if s.get("recommended") else ""
-            labels.append(f"[{tag}{rec}] {s['name']} ({s.get('hostapi', s.get('backend', ''))}, {s.get('channels', 2)}ch)")
+            sr_khz = int(round(float(s.get("default_sr", 48000)) / 1000.0))
+            sr_ok = s.get("sr_match", True)
+            tag = ("SAFE" if sr_ok else f"RATE {sr_khz}kHz") if s.get("safe", True) else "FEEDBACK RISK"
+            rec = " *" if (s.get("recommended") and sr_ok) else ""
+            labels.append(f"[{tag}{rec}] {s['name']} ({s.get('hostapi', s.get('backend', ''))}, {s.get('channels', 2)}ch, {sr_khz}kHz)")
         self._lpc_labels = labels
         self._lpc_combo["values"] = labels
         saved = str(getattr(eng, "_live_pc_cfg", {}).get("device_name", "") or self.app.settings.get("live_pc_device", "")).strip().lower()
@@ -686,6 +701,13 @@ class Tab(BaseTab):
         src = self._selected_live_pc_source()
         if src is None:
             self.app.log("[LIVE-PC] Select an isolated Live PC capture source (VB-Cable / HDMI loopback) first.", "WARN")
+            return
+        if not src.get("sr_match", True):
+            self.app.log(
+                f"[LIVE-PC] '{src['name']}' runs at {src.get('default_sr', 0)} Hz, not engine rate {getattr(eng, 'sample_rate', 48000)} Hz. "
+                f"Pick '[SAFE *] CABLE Output (VB-Audio Virtual Cable)' or set the device to {getattr(eng, 'sample_rate', 48000)} Hz in Windows Sound Settings.",
+                "WARN",
+            )
             return
         try:
             gdb = float(self._lpc_gain_var.get())
@@ -752,11 +774,13 @@ class Tab(BaseTab):
         if ls and ls.get("active"):
             st = str(ls.get("state", "ACQUIRE"))
             err = float(ls.get("align_err_ms", 0.0))
+            pk_l = float(ls.get("peak_l", 0.0)); pk_r = float(ls.get("peak_r", 0.0)); pk_m = max(pk_l, pk_r)
+            low_hint = " | LOW LEVEL (raise CABLE Input vol)" if (st == "LOCKED" and 0.0005 < pk_m < 0.04) else ""
             self._lpc_status_lbl.config(
                 text=(
                     f"Live PC [{st}] ({ls.get('device_name') or ls.get('backend')}): "
                     f"{ls['ppm']:+7.1f} ppm | err {err:+.2f} ms | fill {ls['fill_ms']:4.1f} ms | "
-                    f"xruns {ls['underruns']}u/{ls['overruns']}o | pk {ls.get('peak_l', 0.0):.2f}/{ls.get('peak_r', 0.0):.2f}"
+                    f"xruns {ls['underruns']}u/{ls['overruns']}o | pk {pk_l:.2f}/{pk_r:.2f}{low_hint}"
                 ),
                 fg="#00CFFF",
             )
@@ -847,6 +871,28 @@ class Tab(BaseTab):
             return self._ai_models[self._ai_model_labels.index(lbl)]
         return self._ai_models[0] if self._ai_models else None
 
+    def sync_ai(self):
+        """v089: Keep Audio tab model selector aligned with Mixer / AI Live 2S vs 4S mode."""
+        eng = getattr(self.app, "engine", None)
+        if eng is None or not getattr(self, "_ai_models", None):
+            return
+        ws = eng.ai_worker_stats() if hasattr(eng, "ai_worker_stats") else {}
+        sc = getattr(eng, "spatial_scene", None)
+        ai_m = str(sc.params["ai_mode"]) if (sc is not None and "ai_mode" in sc.params) else "off"
+        want_id = None
+        if ws.get("running"):
+            want_id = getattr(getattr(eng, "_ai_bridge", None), "model_spec", {}).get("id")
+        elif ai_m == "hybrid_4stem":
+            want_id = "builtin_causal_4stem"
+        elif ai_m == "hybrid_2stem":
+            want_id = "builtin_causal_2stem"
+        if want_id:
+            for i, m in enumerate(self._ai_models):
+                if m["id"] == want_id and i < len(self._ai_model_labels):
+                    self._ai_model_var.set(self._ai_model_labels[i])
+                    break
+        self._update_ai_ui()
+
     def start_ai_worker_ui(self):
         eng = getattr(self.app, "engine", None)
         if eng is None:
@@ -860,8 +906,9 @@ class Tab(BaseTab):
             if hasattr(self.app, "save_ai_settings"):
                 self.app.save_ai_settings(model_id=m["id"], threads=th)
             sc = getattr(eng, "spatial_scene", None)
-            if sc is not None and "ai_mode" in sc.params and str(sc.params["ai_mode"]) == "off":
-                sc.params.set("ai_mode", "hybrid_4stem" if m["stems"] >= 4 else "hybrid_2stem", strict=False)
+            if sc is not None and "ai_mode" in sc.params:
+                target_mode = "hybrid_4stem" if m["stems"] >= 4 else "hybrid_2stem"
+                sc.params.set("ai_mode", target_mode, strict=False)
                 for tk_name in ("mixer", "layout", "ai_live"):
                     tb = getattr(self.app, "tab_widgets", {}).get(tk_name)
                     if tb is not None and hasattr(tb, "sync_ai"):
@@ -874,6 +921,13 @@ class Tab(BaseTab):
         eng = getattr(self.app, "engine", None)
         if eng is not None and hasattr(eng, "stop_ai_worker"):
             eng.stop_ai_worker()
+            sc = getattr(eng, "spatial_scene", None)
+            if sc is not None and "ai_mode" in sc.params and str(sc.params["ai_mode"]) in ("hybrid_2stem", "hybrid_4stem"):
+                sc.params.set("ai_mode", "conductor_0ms", strict=False)
+                for tk_name in ("mixer", "layout", "ai_live"):
+                    tb = getattr(self.app, "tab_widgets", {}).get(tk_name)
+                    if tb is not None and hasattr(tb, "sync_ai"):
+                        tb.sync_ai()
         self._update_ai_ui()
 
     def _update_ai_ui(self):
@@ -886,9 +940,10 @@ class Tab(BaseTab):
         err_s = f" | ERR: {ws.get('error')}" if ws.get("error") else ""
         vad_err = f" ({cs.get('vad_error')})" if (cs.get("vad_backend") == "formant_dsp" and cs.get("vad_error")) else ""
         if ws.get("running"):
+            bm = "THR" if ws.get("backend_mode") == "thread" else "PROC"
             self._ai_status_lbl.config(
                 text=(
-                    f"AI Worker [{st}] ({ws.get('stems', 2)}S, hop={ws.get('hop_samples', 512)}): {ws.get('infer_ms', 0.0):.2f} ms | "
+                    f"AI Worker [{st}] ({ws.get('stems', 2)}S/{bm}, hop={ws.get('hop_samples', 512)}): {ws.get('infer_ms', 0.0):.2f} ms | "
                     f"RTF={ws.get('rtf', 0.0):.2f} | PDC={ws.get('latency_ms', 0.0):.1f} ms | "
                     f"fb={ws.get('fallbacks', 0)} | VAD:{cs.get('vad_backend', 'dsp')}{err_s}"
                 ),

@@ -471,6 +471,11 @@ class AudioEngine:
             self._ai_conductor.reset()
             self._ai_conductor.start()
             self._ai_router.reset()
+            if step.channels_out >= 6:
+                sc_p = getattr(self.spatial_scene, "params", None)
+                lp_n = str(getattr(self.spatial_scene, "layout_preset", "")).strip().lower()
+                if sc_p is not None and "output_mode" in sc_p and str(sc_p["output_mode"]) == "headphones" and (lp_n.startswith("desk_hex") or self._usb_cfg.get("enabled")):
+                    sc_p["output_mode"] = "multi_speakers"
             self._quad_state = None
             self.quad_sync(log_reason=step.channels_out >= cfg.channels_out)
             if not step.exclusive:
@@ -912,15 +917,33 @@ class AudioEngine:
                     if st.get("state") == "LOCKED": self._save_locked_usb_ratio()
             lpc = getattr(self, "live_pc_bridge", None)
             if lpc is not None:
-                if lpc.is_stalled(timeout_s=1.5):
-                    self._log("[LIVE-PC] Live PC capture source lost or stalled; ear speakers uninterrupted.", "WARN")
-                    try: lpc.stop()
-                    except Exception: pass
-                    self.live_pc_bridge = None; self.live_pc_reconnect_needed = True
-                    self.telemetry.record_live_pc_stats({"state": "LOST", "lost": True})
+                if lpc.is_stalled(timeout_s=2.5):
+                    self._log("[LIVE-PC] Live PC capture source stalled > 2.5 s; attempting soft auto-reconnect...", "WARN")
+                    lpc_ok = False
+                    try:
+                        if self.active_config is not None: lpc_ok = self._open_configured_live_pc(self.active_config)
+                    except Exception: lpc_ok = False
+                    if not lpc_ok:
+                        self._log("[LIVE-PC] Live PC capture source lost; ear speakers uninterrupted.", "WARN")
+                        try: lpc.stop()
+                        except Exception: pass
+                        self.live_pc_bridge = None; self.live_pc_reconnect_needed = True
+                        self.telemetry.record_live_pc_stats({"state": "LOST", "lost": True})
                 else:
                     lst = lpc.stats(); self.telemetry.record_live_pc_stats(lst)
                     if lst.get("state") == "LOCKED": self._save_locked_live_pc_ratio()
+            # v089: AI Worker health & loading watchdog (prevents silent infinite hang)
+            ab = getattr(self, "_ai_bridge", None)
+            if ab is not None and ab.is_running:
+                wst = ab.stats()
+                wstate = wst.get("state", "IDLE")
+                if wstate == "ERROR" or (wstate == "LOADING" and float(wst.get("priming_age_s", 0.0)) > 8.0):
+                    reason = wst.get("error") or f"stuck in {wstate} > 8 s"
+                    self._log(f"[AI-WORKER] Worker failed ({reason}); reverting safely to AI Conductor (0 ms).", "ERROR")
+                    self.stop_ai_worker()
+                    ps_w = getattr(self.spatial_scene, "params", None)
+                    if ps_w is not None and "ai_mode" in ps_w and str(ps_w["ai_mode"]) in ("hybrid_2stem", "hybrid_4stem"):
+                        ps_w.set("ai_mode", "conductor_0ms", strict=False)
             self.quad_sync()
             if not self._clock_warned:
                 cd = self.telemetry.clock_drift_info(self.sample_rate)
@@ -1311,6 +1334,7 @@ class AudioEngine:
             sd_module=sd, pawp_module=pawp_module,
             primary_out_name=self._primary_output_name(),
             usb_out_name=self._usb_output_name(),
+            target_sr=int(self.sample_rate),
         )
 
     def _open_configured_live_pc(self, step=None, pawp_module=None):
@@ -1395,9 +1419,12 @@ class AudioEngine:
         mid = str(model_id or self._ai_cfg.get("model_id", "builtin_causal_2stem"))
         wt = worker_threads if worker_threads is not None else self._ai_cfg.get("worker_threads")
         self._ai_cfg["model_id"] = mid; self._ai_cfg["worker_threads"] = wt
-        self._usb_grace_until = time.perf_counter() + 6.0; self._ai_router.reset()
+        self._ai_router.reset()
         self._ai_bridge.start(model_id=mid, stems_hint=stems_hint, worker_threads=wt, async_spawn=bool(async_spawn))
-        self._log(f"[AI-WORKER] Starting BELOW_NORMAL child process: {self._ai_bridge.model_spec.get('name', mid)}", "SUCCESS")
+        mode_tag = "BELOW_NORMAL worker thread (zero-spawn)" if self._ai_bridge.backend_mode == "thread" else "BELOW_NORMAL child process"
+        if self._ai_bridge.backend_mode == "process":
+            self._usb_grace_until = time.perf_counter() + 6.0
+        self._log(f"[AI-WORKER] Starting {mode_tag}: {self._ai_bridge.model_spec.get('name', mid)}", "SUCCESS")
         return True
 
     def stop_ai_worker(self):

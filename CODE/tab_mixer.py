@@ -741,6 +741,10 @@ class HybridAIStrip(tk.Frame):
             want_s = 4 if key == "hybrid_4stem" else 2
             if not ws.get("running") or ws.get("stems") != want_s:
                 e.start_ai_worker(model_id="builtin_causal_4stem" if want_s == 4 else "builtin_causal_2stem", stems_hint=want_s, async_spawn=True)
+        elif key in ("off", "conductor_0ms") and hasattr(e, "stop_ai_worker"):
+            ws = e.ai_worker_stats() if hasattr(e, "ai_worker_stats") else {}
+            if ws.get("running"):
+                e.stop_ai_worker()
         self.update_status(); self.tab.mirror_ai_to_layout()
 
     def _on_slider(self, key):
@@ -753,6 +757,9 @@ class HybridAIStrip(tk.Frame):
         ps.set("ai_mode", "off", strict=False)
         for k, _ in self.AI_SLIDERS:
             ps.set(k, sp_reg.PARAM_BY_KEY[k].default, strict=False)
+        e = self.tab.engine
+        if hasattr(e, "stop_ai_worker") and getattr(getattr(e, "_ai_bridge", None), "is_running", False):
+            e.stop_ai_worker()
         self.sync(); self.tab.mirror_ai_to_layout()
 
     def sync(self):
@@ -928,7 +935,7 @@ class Tab(BaseTab):
         self.ai_strip.sync()
 
     def mirror_ai_to_layout(self):
-        for tname in ("layout", "ai_live"):
+        for tname in ("audio", "layout", "ai_live"):
             tb = getattr(self.app, "tab_widgets", {}).get(tname)
             sync = getattr(tb, "sync_ai", None)
             if sync is not None: sync()

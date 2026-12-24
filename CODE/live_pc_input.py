@@ -81,6 +81,7 @@ def enumerate_live_pc_sources(
     pawp_module: Any = None,
     primary_out_name: str = "",
     usb_out_name: str = "",
+    target_sr: int = 48000,
 ) -> List[Dict[str, Any]]:
     sources: List[Dict[str, Any]] = []
 
@@ -106,9 +107,10 @@ def enumerate_live_pc_sources(
                     "hostapi": "WASAPI Loopback",
                     "channels": int(dev.get("maxInputChannels", 2)),
                     "default_sr": int(round(float(dev.get("defaultSampleRate", 48000.0)))),
+                    "sr_match": abs(int(round(float(dev.get("defaultSampleRate", 48000.0)))) - int(target_sr)) <= 1,
                     "safe": bool(ok),
                     "reason": reason,
-                    "recommended": bool(ok and is_virtual_or_isolated_name(name)),
+                    "recommended": bool(ok and is_virtual_or_isolated_name(name) and abs(int(round(float(dev.get("defaultSampleRate", 48000.0)))) - int(target_sr)) <= 1),
                 })
         except Exception:
             pass
@@ -147,20 +149,27 @@ def enumerate_live_pc_sources(
                     "hostapi": ha_name or "sounddevice",
                     "channels": max_in,
                     "default_sr": int(round(float(dev.get("default_samplerate", 48000.0)))),
+                    "sr_match": abs(int(round(float(dev.get("default_samplerate", 48000.0)))) - int(target_sr)) <= 1,
                     "safe": bool(ok),
                     "reason": reason,
-                    "recommended": bool(ok and is_virtual_or_isolated_name(name) and (is_wasapi or not ha_name)),
+                    "recommended": bool(ok and is_virtual_or_isolated_name(name) and (is_wasapi or not ha_name) and abs(int(round(float(dev.get("default_samplerate", 48000.0)))) - int(target_sr)) <= 1),
                 })
         except Exception:
             pass
 
     def _rank(s: Dict[str, Any]):
+        nm = s["name"].lower()
+        is_16ch = ("16ch" in nm) or (int(s["channels"]) > 2)
+        is_direct_cable_out = ("cable output" in nm) and (not is_16ch) and (s["backend"] == "sounddevice")
+        is_loopback = (s["backend"] == "wasapi_loopback") or ("loopback" in nm)
         return (
             0 if s["safe"] else 1,
+            0 if s.get("sr_match", True) else 1,
             0 if s["recommended"] else 1,
+            0 if is_direct_cable_out else (1 if (not is_16ch and not is_loopback) else (2 if not is_16ch else 3)),
             0 if ("wasapi" in s["hostapi"].lower() or s["backend"] == "wasapi_loopback") else 1,
-            0 if s["channels"] >= 2 else 1,
-            s["name"].lower(),
+            0 if int(s["channels"]) == 2 else (1 if int(s["channels"]) > 2 else 2),
+            nm,
         )
 
     sources.sort(key=_rank)

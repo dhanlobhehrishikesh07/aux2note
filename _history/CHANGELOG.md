@@ -1,5 +1,11 @@
 # Change log (reconstructed from saved folders)
 
+## M52
+
+v089: AI worker no longer causes spikes; 6.1.2 sync repairs itself.
+
+[Details](versions/M52.md)
+
 ## M51
 
 v088: 16 audit fixes, protection against USB drops, Setup and AI Live tabs.

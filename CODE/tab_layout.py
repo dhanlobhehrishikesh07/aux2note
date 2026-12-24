@@ -1344,7 +1344,19 @@ class Tab(BaseTab):
             if mixer is not None and hasattr(mixer, "sync_upmix"):
                 mixer.sync_upmix()
         if key.startswith("ai_"):
-            for tname in ("mixer", "ai_live"):
+            if key == "ai_mode":
+                eng = getattr(self.app, "engine", None)
+                mk = str(self.scene.params["ai_mode"])
+                if eng is not None and mk in ("hybrid_2stem", "hybrid_4stem") and hasattr(eng, "start_ai_worker"):
+                    ws = eng.ai_worker_stats() if hasattr(eng, "ai_worker_stats") else {}
+                    want_s = 4 if mk == "hybrid_4stem" else 2
+                    if not ws.get("running") or ws.get("stems") != want_s:
+                        eng.start_ai_worker(model_id="builtin_causal_4stem" if want_s == 4 else "builtin_causal_2stem", stems_hint=want_s, async_spawn=True)
+                elif eng is not None and mk in ("off", "conductor_0ms") and hasattr(eng, "stop_ai_worker"):
+                    ws = eng.ai_worker_stats() if hasattr(eng, "ai_worker_stats") else {}
+                    if ws.get("running"):
+                        eng.stop_ai_worker()
+            for tname in ("audio", "mixer", "ai_live"):
                 tb = getattr(self.app, "tab_widgets", {}).get(tname)
                 if tb is not None and hasattr(tb, "sync_ai"): tb.sync_ai()
         if key == "speaker_span_deg" and self.scene.layout_preset == "stereo":

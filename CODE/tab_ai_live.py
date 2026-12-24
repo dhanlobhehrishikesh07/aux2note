@@ -109,6 +109,10 @@ class Tab(BaseTab):
             ws = self.engine.ai_worker_stats(); want_s = 4 if key == "hybrid_4stem" else 2
             if not ws.get("running") or ws.get("stems") != want_s:
                 self.engine.start_ai_worker(model_id="builtin_causal_4stem" if want_s == 4 else "builtin_causal_2stem", stems_hint=want_s, async_spawn=True)
+        elif key in ("off", "conductor_0ms") and hasattr(self.engine, "stop_ai_worker"):
+            ws = self.engine.ai_worker_stats() if hasattr(self.engine, "ai_worker_stats") else {}
+            if ws.get("running"):
+                self.engine.stop_ai_worker()
         self._mirror_other_tabs()
 
     def _on_slider(self, key):
@@ -116,7 +120,7 @@ class Tab(BaseTab):
         self._params().set(key, float(self.vars[key].get()), strict=False); self._mirror_other_tabs()
 
     def _mirror_other_tabs(self):
-        for tname in ("mixer", "layout"):
+        for tname in ("audio", "mixer", "layout"):
             tb = getattr(self.app, "tab_widgets", {}).get(tname)
             if tb is not None and hasattr(tb, "sync_ai"): tb.sync_ai()
 
@@ -144,7 +148,16 @@ class Tab(BaseTab):
         self._m_cards["m3"][0].set(f"[{ws.get('state', 'IDLE')}] {ws.get('stems', 2)}-Stem (hop {ws.get('hop_samples', 512)})")
         self._m_cards["m3"][1].set(f"{ws.get('infer_ms',0):.2f}ms | RTF={ws.get('rtf',0):.2f} | PDC={ws.get('latency_ms',0):.0f}ms | fb={ws.get('fallbacks',0)}")
         dv = float(ps["ai_dialogue_dereverb"]) if "ai_dialogue_dereverb" in ps else 0.0
-        self._m_cards["m4"][0].set("AUTO-SHED (CPU)" if ws.get("dereverb_shed") else (f"ACTIVE ({dv*100:.0f}%)" if dv > 0.01 else "STANDBY (0%)"))
+        m3_active = bool(ws.get("running")) and str(ps["ai_mode"]) in ("hybrid_2stem", "hybrid_4stem")
+        if ws.get("dereverb_shed") and m3_active:
+            m4_txt = "AUTO-SHED (CPU)"
+        elif dv > 0.01 and m3_active:
+            m4_txt = f"ACTIVE ({dv*100:.0f}%)"
+        elif dv > 0.01 and not m3_active:
+            m4_txt = f"STANDBY (Needs Hybrid)"
+        else:
+            m4_txt = "STANDBY (0%)"
+        self._m_cards["m4"][0].set(m4_txt)
         self._m_cards["m4"][1].set("Causal vocal gate (shed > 0.80 RTF)")
 
         str_k = float(ps["ai_conductor_strength"]) if "ai_conductor_strength" in ps else 0.7

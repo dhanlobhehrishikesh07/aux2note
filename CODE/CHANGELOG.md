@@ -1,3 +1,27 @@
+## v089 — Phase B Pro Stability, Model 3 Zero-Spike Worker & Self-Healing 6.1.2 Sync (2026-12-24)
+
+### Critical Fixes
+* **Model 3 (`2-Stem` / `4-Stem`) Zero-Spike Worker (`ai_worker.py`, `main.py`):**
+  * Built-in Causal `2-Stem` and `4-Stem` DSP now runs inside a lock-free `BELOW_NORMAL` worker thread instead of spawning a new Windows Python interpreter (`multiprocessing("spawn")`), eliminating the `21 ms / 397%` CPU stall on 4-core CPUs and locking in `< 100 ms` with zero audio drop.
+  * Process isolation (`multiprocessing`) is preserved automatically for external `.onnx` neural stem models; `main.py` defers `tkinter` and `app` imports into `main()` so spawned child processes never import GUI/PortAudio.
+  * EMA-smoothed worker `RTF` stabilizes Model 4 (`Dereverb`) auto-shedding (`> 0.80 RTF`).
+* **Self-Healing Clock Sync for `AB17X USB` & `Live PC` (`drift_sync.py`, `dual_output.py`):**
+  * Fixed the `+89.5 ms` phantom-error underrun death spiral and `+1996 ppm` lockup caused by DLL phase divergence after OS/CPU stalls: `ClockDLL` now re-anchors above `~50 ms`, `DriftEstimator` cross-checks `dt_dll` against wall-clock `dt_raw_pair`, adds conditional PI anti-windup, and re-anchors/decays on `notify_xrun()`.
+  * Added a preallocated 64-sample click-free linear fade-in ramp after any underrun/overrun ring re-center.
+* **AI Mode / Worker Synchronization & Watchdog (`audio_engine.py`, `tab_audio.py`, `tab_ai_live.py`, `tab_mixer.py`, `tab_layout.py`):**
+  * Clicking **Start AI Worker** in `Audio` now always activates `Hybrid 2-Stem` / `Hybrid 4-Stem` (even when already in `AI Conductor (0 ms)`), preventing Model 3 from sitting un-fed in `PRIMING`.
+  * Clicking **Stop** cleanly reverts to `AI Conductor (0 ms)`, and switching back to `Off` / `AI Conductor (0 ms)` in `AI Live`, `Mixer`, or `Layout` stops the unused Model 3 worker to save CPU.
+  * Added an 8-second AI worker watchdog and `Live PC` soft auto-reconnect in `AudioEngine.housekeeping()`.
+  * Model 4 card in `AI Live` now clearly displays `STANDBY (Needs Hybrid)` when Model 3 is idle.
+
+### Usability & UI Polish
+* **2nd USB Dropdown Safety (`tab_audio.py`):** Excludes VB-Audio / VoiceMeeter virtual cables from the 2nd USB output selector and keeps the actively attached USB dongle (`ID 20`) locked in place.
+* **Live PC Source Ranking & Rate Safety (`live_pc_input.py`, `tab_audio.py`):** Ranks direct 2ch `48 kHz` `CABLE Output (Windows WASAPI)` `#1` ahead of `CABLE In 16ch [Loopback]`, tags native sample rates (`48kHz` / `RATE 16kHz`), blocks mismatched-rate capture devices with a clear hint, and adds a `LOW LEVEL` indicator when `CABLE Input` volume is quiet.
+* **Top Status Bar & 6ch Mount (`app.py`, `audio_engine.py`):** Compacted top status bar tags so `SHARED 48000/256`, `USB`, and `LIVE-PC` no longer clip at `1366x768`, and auto-switches `output_mode` to `multi_speakers` when mounting 6ch with a `desk_hex` / `6.1.2` configuration.
+* **Regression Suite (`tests/test_v089_audit_fixes.py`):** Added automated tests reproducing a `120 ms` CPU stall, stopped-transport Live PC `Hybrid 2-Stem`/`4-Stem`, watchdog failover, source ranking, and deferred `main.py` imports.
+
+---
+
 # Changelog
 
 ## v088 Phase B Pro: All 16 Audit Fixes (B-F1–B-F16) + Zero-USB-Drop Hardening + `Setup` & `AI Live` Tabs (9-Tab Suite)

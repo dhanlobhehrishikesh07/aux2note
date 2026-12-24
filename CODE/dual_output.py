@@ -218,12 +218,14 @@ class DriftCompensatedRing:
         self._w2 = np.zeros((n, 1), dtype=np.float32); self._w3 = np.zeros((n, 1), dtype=np.float32)
         self._m1 = np.zeros(n, dtype=np.float32); self._m2 = np.zeros(n, dtype=np.float32); self._mp1 = np.zeros(n, dtype=np.float32)
         self._tmp2 = np.zeros((n, 2), dtype=np.float32); self._acc = np.zeros((n, 2), dtype=np.float32)
+        self._fade_ramp = np.linspace(0.0, 1.0, 64, dtype=np.float32)[:, None]
 
     def reset(self, initial_ratio=None):
         self._buf.fill(0.0); self._w = 0; self._r = 0.0; self._primed = False
         self._err_ema = self._integrator = self._last_fill = 0.0
         self._ratio = self._ratio_ema = float(initial_ratio) if initial_ratio is not None else 1.0
         self.underruns = self.overruns = self.pushed_frames = self.pulled_frames = 0
+        self._fade_in_rem = 0
         self._use_estimator = False; self.estimator.reset(initial_ratio=initial_ratio)
 
     def prime_silence(self):
@@ -252,12 +254,12 @@ class DriftCompensatedRing:
                 out.fill(0.0); self._last_fill = avail; return
         self._last_fill = avail; xrun_event = False
         if avail >= float(self.cap - 64):
-            self.overruns += 1; r = float(w) - self.target_frames; self._r = r; avail = self.target_frames; self._integrator *= 0.5; xrun_event = True
+            self.overruns += 1; r = float(w) - self.target_frames; self._r = r; avail = self.target_frames; self._integrator *= 0.5; xrun_event = True; self._fade_in_rem = 64
         need_min = (float(n) * (1.0 + self.max_delta)) + 4.0
         if avail < need_min:
             self.underruns += 1; out.fill(0.0)
-            self._r = max(0.0, float(w) - self.target_frames)
-            if perf_t is not None or self._use_estimator: self.estimator.notify_xrun()
+            self._r = max(0.0, float(w) - self.target_frames); self._fade_in_rem = 64
+            if perf_t is not None or self._use_estimator: self.estimator.notify_xrun(perf_t=perf_t)
             return
         if perf_t is not None:
             self._use_estimator = True
@@ -272,6 +274,11 @@ class DriftCompensatedRing:
             ratio = 1.0 + delta; self._ratio = ratio; self._ratio_ema = 0.99 * self._ratio_ema + 0.01 * ratio
         if n > self._max_block: self._alloc_scratch(n)
         self._lagrange3_into(out, n, r, ratio)
+        if self._fade_in_rem > 0:
+            k = min(n, self._fade_in_rem)
+            start_i = 64 - self._fade_in_rem
+            out[:k] *= self._fade_ramp[start_i:start_i + k]
+            self._fade_in_rem -= k
         self._r = r + float(n) * ratio; self.pulled_frames += n
 
     def _lagrange3_into(self, out, n, r, ratio):

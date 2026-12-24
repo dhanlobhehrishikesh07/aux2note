@@ -1,4 +1,4 @@
-"""ai_worker.py (Phase B Pro / v088: Process-Isolated Streaming Causal AI Worker)"""
+"""ai_worker.py (Phase B Pro / v089: Zero-Spike Threaded DSP + Process-Isolated ONNX AI Worker)"""
 import ctypes, math, multiprocessing as mp
 from multiprocessing import shared_memory
 import os, platform, threading, time
@@ -18,6 +18,15 @@ def _set_pid_below_normal_windows(pid: int):
         if h:
             try: k32.SetPriorityClass(h, 0x00004000)
             finally: k32.CloseHandle(h)
+    except Exception: pass
+
+
+def _set_current_thread_below_normal_windows():
+    if platform.system().lower() != "windows": return
+    try:
+        k32 = ctypes.windll.kernel32  # type: ignore[attr-defined]
+        h = k32.GetCurrentThread()
+        k32.SetThreadPriority(h, -1)  # THREAD_PRIORITY_BELOW_NORMAL
     except Exception: pass
 
 
@@ -192,45 +201,98 @@ def _onnx_or_dsp_factory(model_spec: Dict[str, Any], sample_rate: int, worker_th
     return CausalDspSeparator(sample_rate=sample_rate, stems=int(model_spec.get("stems", 2)))
 
 
+def _write_err(hdr: np.ndarray, err_arr: np.ndarray, msg_text: str):
+    try:
+        msg = str(msg_text).encode("utf-8", errors="replace")[:_ERR_BYTES - 1]
+        err_arr.fill(0)
+        if msg:
+            err_arr[:len(msg)] = np.frombuffer(msg, dtype=np.uint8)
+        hdr[14] = 1
+    except Exception:
+        pass
+
+
+def _run_worker_loop(hdr: np.ndarray, err_arr: np.ndarray, in_ring: np.ndarray, out_ring: np.ndarray,
+                     model_spec: Dict[str, Any], sample_rate: int, hop_samples: int, worker_threads: int,
+                     wake_event: Optional[threading.Event] = None):
+    sep = _onnx_or_dsp_factory(model_spec, sample_rate, worker_threads)
+    hop = max(128, int(hop_samples))
+    in_blk = np.zeros((hop, 2), dtype=np.float32)
+    out_blk = np.zeros((hop, 8), dtype=np.float32)
+    hop_us = (hop / float(sample_rate)) * 1e6
+    rtf_ema = 0.0
+    hdr[9] = int(os.getpid())
+    hdr[10] = int(getattr(sep, "stems", 2))
+    hdr[15] = int(sep.algo_latency_samples)
+    hdr[5] = 1
+    while int(hdr[4]) == 0:
+        if int(hdr[12]) != int(hdr[13]):
+            sep.reset(); hdr[1] = hdr[0]; hdr[3] = hdr[2]; hdr[13] = hdr[12]; rtf_ema = 0.0
+            continue
+        in_w = int(hdr[0]); in_r = int(hdr[1]); avail = in_w - in_r
+        if avail < hop:
+            if wake_event is not None:
+                wake_event.wait(timeout=0.002)
+                wake_event.clear()
+            else:
+                time.sleep(0.001)
+            continue
+        if avail > _RING_CAP - hop:
+            in_r = in_w - hop
+        pos = in_r % _RING_CAP; f1 = min(hop, _RING_CAP - pos)
+        np.copyto(in_blk[:f1], in_ring[pos:pos + f1])
+        if f1 < hop: np.copyto(in_blk[f1:hop], in_ring[:hop - f1])
+        hdr[1] = in_r + hop
+        t0 = time.perf_counter()
+        derev = 0.0 if rtf_ema > 0.80 else (float(hdr[11]) / 1000.0)
+        sep.process_block(in_blk, out_blk, hop, dereverb=derev)
+        dt_us = (time.perf_counter() - t0) * 1e6
+        rtf_now = dt_us / max(1.0, hop_us)
+        rtf_ema = rtf_now if int(hdr[6]) == 0 else (0.85 * rtf_ema + 0.15 * rtf_now)
+        out_w = int(hdr[2]); opos = out_w % _RING_CAP; of1 = min(hop, _RING_CAP - opos)
+        np.copyto(out_ring[opos:opos + of1], out_blk[:of1])
+        if of1 < hop: np.copyto(out_ring[:hop - of1], out_blk[of1:hop])
+        hdr[2] = out_w + hop
+        hdr[6] = int(hdr[6]) + 1
+        hdr[7] = int(dt_us)
+        hdr[8] = int(rtf_ema * 1000.0)
+        hdr[16] = int(min(1.0, float(np.max(np.abs(out_blk[:, 0:2])))) * 10000.0)
+        hdr[17] = int(min(1.0, float(np.max(np.abs(out_blk[:, 2:4])))) * 10000.0)
+        hdr[18] = int(min(1.0, float(np.max(np.abs(out_blk[:, 4:6])))) * 10000.0)
+        hdr[19] = int(min(1.0, float(np.max(np.abs(out_blk[:, 6:8])))) * 10000.0)
+
+
+def _worker_thread_main(hdr: np.ndarray, err_arr: np.ndarray, in_ring: np.ndarray, out_ring: np.ndarray,
+                        model_spec: Dict[str, Any], sample_rate: int, hop_samples: int, hw_cfg: Dict[str, Any],
+                        wake_event: threading.Event):
+    _set_current_thread_below_normal_windows()
+    try:
+        _run_worker_loop(
+            hdr, err_arr, in_ring, out_ring, model_spec, sample_rate, hop_samples,
+            int(hw_cfg.get("worker_threads", 2)), wake_event=wake_event,
+        )
+    except Exception as exc:
+        _write_err(hdr, err_arr, f"worker thread error: {exc}")
+
+
 def _worker_process_main(shm_name: str, model_spec: Dict[str, Any], sample_rate: int, hop_samples: int, hw_cfg: Dict[str, Any]):
     for env_k in ("OPENBLAS_NUM_THREADS", "OMP_NUM_THREADS", "MKL_NUM_THREADS", "NUMEXPR_NUM_THREADS"): os.environ[env_k] = "1"
     _apply_worker_os_limits(hw_cfg.get("affinity_cores"), low_priority=True); _win_timer_period(True)
     shm = shared_memory.SharedMemory(name=shm_name)
     try:
         hdr = np.ndarray((_HDR_LEN,), dtype=np.int64, buffer=shm.buf, offset=0)
+        err_arr = np.ndarray((_ERR_BYTES,), dtype=np.uint8, buffer=shm.buf, offset=_HDR_BYTES)
         in_ring = np.ndarray((_RING_CAP, 2), dtype=np.float32, buffer=shm.buf, offset=_DATA_OFFSET)
         out_ring = np.ndarray((_RING_CAP, 8), dtype=np.float32, buffer=shm.buf, offset=_DATA_OFFSET + _RING_CAP * 2 * 4)
-        sep = _onnx_or_dsp_factory(model_spec, sample_rate, int(hw_cfg.get("worker_threads", 2)))
-        hop = max(128, int(hop_samples)); in_blk = np.zeros((hop, 2), dtype=np.float32); out_blk = np.zeros((hop, 8), dtype=np.float32)
-        hop_us = (hop / float(sample_rate)) * 1e6
-        hdr[9] = int(os.getpid()); hdr[10] = int(getattr(sep, "stems", 2)); hdr[15] = int(sep.algo_latency_samples); hdr[5] = 1
-        while int(hdr[4]) == 0:
-            if int(hdr[12]) != int(hdr[13]): sep.reset(); hdr[1] = hdr[0]; hdr[3] = hdr[2]; hdr[13] = hdr[12]; continue
-            in_w = int(hdr[0]); in_r = int(hdr[1]); avail = in_w - in_r
-            if avail < hop: time.sleep(0.001); continue
-            if avail > _RING_CAP - hop: in_r = in_w - hop
-            pos = in_r % _RING_CAP; f1 = min(hop, _RING_CAP - pos)
-            np.copyto(in_blk[:f1], in_ring[pos:pos + f1])
-            if f1 < hop: np.copyto(in_blk[f1:hop], in_ring[:hop - f1])
-            hdr[1] = in_r + hop
-            t0 = time.perf_counter()
-            derev = 0.0 if (float(hdr[8]) / 1000.0) > 0.80 else (float(hdr[11]) / 1000.0)
-            sep.process_block(in_blk, out_blk, hop, dereverb=derev)
-            dt_us = (time.perf_counter() - t0) * 1e6
-            out_w = int(hdr[2]); opos = out_w % _RING_CAP; of1 = min(hop, _RING_CAP - opos)
-            np.copyto(out_ring[opos:opos + of1], out_blk[:of1])
-            if of1 < hop: np.copyto(out_ring[:hop - of1], out_blk[of1:hop])
-            hdr[2] = out_w + hop; hdr[6] = int(hdr[6]) + 1; hdr[7] = int(dt_us); hdr[8] = int((dt_us / max(1.0, hop_us)) * 1000.0)
-            hdr[16] = int(min(1.0, float(np.max(np.abs(out_blk[:, 0:2])))) * 10000.0)
-            hdr[17] = int(min(1.0, float(np.max(np.abs(out_blk[:, 2:4])))) * 10000.0)
-            hdr[18] = int(min(1.0, float(np.max(np.abs(out_blk[:, 4:6])))) * 10000.0)
-            hdr[19] = int(min(1.0, float(np.max(np.abs(out_blk[:, 6:8])))) * 10000.0)
+        _run_worker_loop(
+            hdr, err_arr, in_ring, out_ring, model_spec, sample_rate, hop_samples,
+            int(hw_cfg.get("worker_threads", 2)), wake_event=None,
+        )
     except Exception as exc:
         try:
             hdr = np.ndarray((_HDR_LEN,), dtype=np.int64, buffer=shm.buf, offset=0)
-            msg = str(exc).encode("utf-8", errors="replace")[:_ERR_BYTES - 1]
             err_arr = np.ndarray((_ERR_BYTES,), dtype=np.uint8, buffer=shm.buf, offset=_HDR_BYTES)
-            err_arr.fill(0); err_arr[:len(msg)] = np.frombuffer(msg, dtype=np.uint8); hdr[14] = 1
+            _write_err(hdr, err_arr, str(exc))
         except Exception: pass
     finally: _win_timer_period(False); shm.close()
 
@@ -241,13 +303,20 @@ class AIStemBridge:
         self.hw_cfg = reg.detect_hardware_profile()
         self.model_spec: Dict[str, Any] = reg.find_model("builtin_causal_2stem")
         self.hop_samples = int(self.hw_cfg["recommended_hop"])
-        self._shm = self._hdr = self._err_buf = self._in_ring = self._out_ring = self._proc = None
+        self._shm = self._hdr = self._err_buf = self._in_ring = self._out_ring = self._proc = self._thread = None
+        self._wake_event: Optional[threading.Event] = None
+        self._backend_mode = "idle"
         self._spawn_lock = threading.Lock(); self._start_gen = 0; self.is_running = False
+        self._started_at = 0.0; self._priming_since = 0.0
         self._xfade_samples = max(64, int(round(0.010 * self.sr)))
         self._wet_cur = 0.0; self._primed = False; self._clean_streak = 0
         self.fallback_count = 0; self.in_fallback = False
         self._bypass_ring = np.zeros((max(8192, self.max_block * 6), 2), dtype=np.float32); self._bypass_w = 0
         self._tmp_bypass = np.zeros((self.max_block, 2), dtype=np.float32); self._tmp_stems = np.zeros((self.max_block, 8), dtype=np.float32)
+
+    @property
+    def backend_mode(self) -> str:
+        return self._backend_mode
 
     @property
     def total_latency_samples(self) -> int:
@@ -268,19 +337,51 @@ class AIStemBridge:
                     try: proc.terminate(); proc.join(timeout=0.3)
                     except Exception: pass
                 else: self._proc = proc
+        except Exception as exc:
+            with self._spawn_lock:
+                if gen == self._start_gen and self._hdr is not None and self._err_buf is not None:
+                    _write_err(self._hdr, self._err_buf, f"spawn failed: {exc}")
         finally:
             for k, old_v in saved_env.items():
                 if old_v is None: os.environ.pop(k, None)
                 else: os.environ[k] = old_v
 
     def start(self, model_id: str = "builtin_causal_2stem", stems_hint: int = 2, worker_threads: Optional[int] = None,
-              models_dir: Optional[str] = None, async_spawn: bool = False):
+              models_dir: Optional[str] = None, async_spawn: bool = False, force_process: bool = False):
         self.stop()
         self.model_spec = reg.find_model(model_id, models_dir=models_dir, stems_hint=stems_hint)
+        is_causal_dsp = (self.model_spec.get("backend") == "causal_dsp")
         spec_hop = int(self.model_spec.get("hop_samples", self.hw_cfg["recommended_hop"]))
-        self.hop_samples = max(spec_hop, int(self.hw_cfg["recommended_hop"])) if self.model_spec.get("backend") == "causal_dsp" else spec_hop
+        self.hop_samples = max(spec_hop, int(self.hw_cfg["recommended_hop"])) if is_causal_dsp else spec_hop
         hw = dict(self.hw_cfg)
         if worker_threads is not None: hw["worker_threads"] = max(1, int(worker_threads))
+
+        use_thread = is_causal_dsp and (not force_process)
+        now = time.perf_counter()
+        if use_thread:
+            hdr = np.zeros((_HDR_LEN,), dtype=np.int64)
+            err_buf = np.zeros((_ERR_BYTES,), dtype=np.uint8)
+            in_ring = np.zeros((_RING_CAP, 2), dtype=np.float32)
+            out_ring = np.zeros((_RING_CAP, 8), dtype=np.float32)
+            wake_ev = threading.Event()
+            with self._spawn_lock:
+                self._start_gen += 1
+                self._shm = None; self._hdr = hdr; self._err_buf = err_buf; self._in_ring = in_ring; self._out_ring = out_ring
+                self._wake_event = wake_ev; self._backend_mode = "thread"
+                self._wet_cur = 0.0; self._primed = False; self._clean_streak = 0; self.in_fallback = False
+                self._bypass_ring.fill(0.0); self._bypass_w = 0; self.is_running = True
+                self._started_at = now; self._priming_since = now
+            th = threading.Thread(
+                target=_worker_thread_main,
+                args=(hdr, err_buf, in_ring, out_ring, dict(self.model_spec), self.sr, self.hop_samples, hw, wake_ev),
+                name="Aux2Note-AI-DSP-Worker",
+                daemon=True,
+            )
+            with self._spawn_lock:
+                self._thread = th
+            th.start()
+            return
+
         shm = shared_memory.SharedMemory(create=True, size=_DATA_OFFSET + _RING_CAP * 2 * 4 + _RING_CAP * 8 * 4)
         hdr = np.ndarray((_HDR_LEN,), dtype=np.int64, buffer=shm.buf, offset=0); hdr.fill(0)
         err_buf = np.ndarray((_ERR_BYTES,), dtype=np.uint8, buffer=shm.buf, offset=_HDR_BYTES); err_buf.fill(0)
@@ -289,8 +390,10 @@ class AIStemBridge:
         with self._spawn_lock:
             self._start_gen += 1; gen = self._start_gen
             self._shm = shm; self._hdr = hdr; self._err_buf = err_buf; self._in_ring = in_ring; self._out_ring = out_ring
+            self._wake_event = None; self._backend_mode = "process"
             self._wet_cur = 0.0; self._primed = False; self._clean_streak = 0; self.in_fallback = False
             self._bypass_ring.fill(0.0); self._bypass_w = 0; self.is_running = True
+            self._started_at = now; self._priming_since = now
         if async_spawn:
             threading.Thread(target=self._spawn_proc, args=(gen, shm.name, dict(self.model_spec), self.hop_samples, hw), name="AI-Worker-Launcher", daemon=True).start()
         else: self._spawn_proc(gen, shm.name, dict(self.model_spec), self.hop_samples, hw)
@@ -298,22 +401,37 @@ class AIStemBridge:
     def wait_ready(self, timeout_s: float = 5.0) -> bool:
         t0 = time.perf_counter()
         while (time.perf_counter() - t0) < timeout_s:
-            if self._hdr is not None and int(self._hdr[5]) == 1: return True
-            time.sleep(0.01)
+            if self._hdr is not None:
+                if int(self._hdr[14]) != 0:
+                    return False
+                if int(self._hdr[5]) == 1:
+                    return True
+            time.sleep(0.005)
         return False
 
     def reset(self):
         self._wet_cur = 0.0; self._primed = False; self._clean_streak = 0; self.in_fallback = False
         self._bypass_ring.fill(0.0); self._bypass_w = 0
-        if self._hdr is not None: self._hdr[12] = int(self._hdr[12]) + 1
+        self._priming_since = time.perf_counter()
+        if self._hdr is not None:
+            self._hdr[12] = int(self._hdr[12]) + 1
+            if self._wake_event is not None:
+                self._wake_event.set()
 
     def stop(self):
         with self._spawn_lock:
             self._start_gen += 1; self.is_running = False
-            hdr = self._hdr; proc = self._proc; shm = self._shm
-            self._proc = self._shm = self._hdr = self._err_buf = self._in_ring = self._out_ring = None
+            hdr = self._hdr; proc = self._proc; th = self._thread; shm = self._shm; wake_ev = self._wake_event
+            self._proc = self._thread = self._shm = self._hdr = self._err_buf = self._in_ring = self._out_ring = self._wake_event = None
+            self._backend_mode = "idle"
         if hdr is not None:
             try: hdr[4] = 1
+            except Exception: pass
+        if wake_ev is not None:
+            try: wake_ev.set()
+            except Exception: pass
+        if th is not None:
+            try: th.join(timeout=0.5)
             except Exception: pass
         if proc is not None:
             try:
@@ -349,6 +467,8 @@ class AIStemBridge:
         self._in_ring[ipos:ipos + if1] = stereo_in[:if1, :2]
         if if1 < n: self._in_ring[:n - if1] = stereo_in[if1:n, :2]
         hdr[0] = in_w + n
+        if self._wake_event is not None and (int(hdr[0]) - int(hdr[1])) >= self.hop_samples:
+            self._wake_event.set()
 
         out_w = int(hdr[2]); out_r = int(hdr[3]); avail = out_w - out_r; prebuf_need = max(n, self.hop_samples * 2)
         if not self._primed:
@@ -368,6 +488,7 @@ class AIStemBridge:
         else:
             if not self.in_fallback: self.fallback_count += 1
             self.in_fallback = True; self._primed = False; self._clean_streak = 0
+            self._priming_since = time.perf_counter()
             want_wet = 0.0; st = self._tmp_stems[:n]; st.fill(0.0); np.copyto(st[:, 2:4], bp)
 
         w0 = self._wet_cur
@@ -388,23 +509,40 @@ class AIStemBridge:
         try: return bytes(eb).split(b"\x00", 1)[0].decode("utf-8", errors="replace")
         except Exception: return ""
 
+    def _worker_alive(self) -> bool:
+        if self._backend_mode == "thread":
+            return bool(self._thread is not None and self._thread.is_alive())
+        if self._backend_mode == "process":
+            if self._proc is None:
+                return (time.perf_counter() - self._started_at) < 5.0
+            return bool(self._proc.is_alive())
+        return False
+
     def stats(self) -> Dict[str, Any]:
         hdr = self._hdr
         if not self.is_running or hdr is None:
             return {"running": False, "state": "IDLE", "model": self.model_spec.get("name", ""), "stems": int(self.model_spec.get("stems", 2)),
                     "infer_ms": 0.0, "rtf": 0.0, "latency_ms": 0.0, "fallbacks": int(self.fallback_count), "error": "",
                     "vocal_peak": 0.0, "music_peak": 0.0, "drum_peak": 0.0, "bass_peak": 0.0,
-                    "profile": self.hw_cfg.get("profile", "eco_4core"), "hop_samples": int(self.hop_samples), "dereverb_shed": False}
+                    "profile": self.hw_cfg.get("profile", "eco_4core"), "hop_samples": int(self.hop_samples), "dereverb_shed": False,
+                    "backend_mode": "idle", "priming_age_s": 0.0, "worker_alive": False}
         ready = int(hdr[5]) == 1; err = int(hdr[14]) != 0
+        alive = self._worker_alive()
+        err_msg = self._read_error() if err else ""
+        if (not err) and (not alive) and (time.perf_counter() - self._started_at) > 0.5:
+            err = True
+            err_msg = err_msg or "AI worker exited unexpectedly"
         st = "ERROR" if err else ("LOADING" if not ready else ("FALLBACK" if self.in_fallback else ("PRIMING" if not self._primed else "LOCKED")))
+        priming_age = 0.0 if st == "LOCKED" else max(0.0, time.perf_counter() - (self._priming_since or self._started_at))
         return {
             "running": True, "state": st, "model": self.model_spec.get("name", ""), "stems": int(hdr[10]) or int(self.model_spec.get("stems", 2)),
             "infer_ms": round(float(hdr[7]) / 1000.0, 2), "rtf": round(float(hdr[8]) / 1000.0, 3),
             "latency_ms": round(self.total_latency_samples * 1000.0 / float(self.sr), 1),
             "frames": int(hdr[6]), "fallbacks": int(self.fallback_count), "worker_pid": int(hdr[9]),
-            "error": self._read_error() if err else "",
+            "error": err_msg,
             "vocal_peak": round(float(hdr[16]) / 10000.0, 3), "music_peak": round(float(hdr[17]) / 10000.0, 3),
             "drum_peak": round(float(hdr[18]) / 10000.0, 3), "bass_peak": round(float(hdr[19]) / 10000.0, 3),
             "profile": self.hw_cfg.get("profile", "eco_4core"), "hop_samples": int(self.hop_samples),
             "dereverb_shed": bool((float(hdr[8]) / 1000.0) > 0.80),
+            "backend_mode": self._backend_mode, "priming_age_s": round(priming_age, 2), "worker_alive": bool(alive),
         }

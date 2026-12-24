@@ -1,8 +1,9 @@
 """
-drift_sync.py  (PLAN_612 Phase P03a)
+drift_sync.py  (PLAN_612 Phase P03a + v089 Self-Healing Anti-Windup DLL/PI)
 
 Two-clock drift estimator and synchronization controller (Realtek 6ch master +
-USB dongle 2ch slave). No audio I/O, zero heap allocation in callbacks, no locks.
+USB dongle 2ch slave, and 3rd-clock Live PC capture). No audio I/O, zero heap
+allocation in callbacks, no locks.
 """
 
 import math
@@ -35,6 +36,12 @@ class ClockDLL:
         self.dac_offset_valid = False
         self.rate_hz = self.nominal_sr
 
+    def reanchor(self, perf_t: float):
+        """Snap phase estimate to wall-clock without disturbing learned period/rate."""
+        if self.initialized and math.isfinite(perf_t) and perf_t > 0.0:
+            self.t_est = float(perf_t)
+            self.t_last_raw = float(perf_t)
+
     def update(self, perf_t: float, frames: int, dac_minus_cur: float = float("nan")) -> float:
         n = int(frames)
         if n <= 0 or not math.isfinite(perf_t):
@@ -50,12 +57,18 @@ class ClockDLL:
             self.rate_hz = self.nominal_sr; self.ppm = self._elapsed_s = 0.0
             return self.rate_hz
         dt_raw = float(perf_t) - self.t_last_raw; self.t_last_raw = float(perf_t); dt_nom = float(n) / self.nominal_sr
-        if dt_raw <= 0.0 or dt_raw > max(0.5, 10.0 * dt_nom):
+        stall_gap = max(0.050, 8.0 * dt_nom)
+        if dt_raw <= 0.0 or dt_raw > stall_gap:
             self.t_est = float(perf_t); self.sample_count += n; self.cb_count += 1; self.last_frames = n
             return self.rate_hz
         self._elapsed_s += dt_nom
         t_pred = self.t_est + float(self.last_frames) * self.period_est
-        err = float(perf_t) - t_pred; err_cap = max(0.015, 3.0 * dt_nom)
+        err = float(perf_t) - t_pred
+        reanchor_cap = max(0.035, 6.0 * dt_nom)
+        if abs(err) > reanchor_cap:
+            self.t_est = float(perf_t); self.sample_count += n; self.cb_count += 1; self.last_frames = n
+            return self.rate_hz
+        err_cap = max(0.015, 3.0 * dt_nom)
         if err > err_cap: err = err_cap
         elif err < -err_cap: err = -err_cap
         bw = self.bw_acquire_hz if self._elapsed_s < 4.0 else self.bw_track_hz
@@ -92,6 +105,20 @@ class DriftEstimator:
         self._lock_timer_s = self._hold_timer_s = self._last_master_perf = self._last_usb_perf = self._usb_r = 0.0
         self._master_w = self.xruns = 0; self.enabled = True
 
+    def _recover_after_xrun(self, usb_perf_t: Optional[float] = None):
+        """v089: Re-anchor DLLs & clear PI windup after ring recenter so +89 ms phantom error cannot stick."""
+        if self._last_master_perf > 0.0:
+            self.master_dll.reanchor(self._last_master_perf)
+        u_t = usb_perf_t if (usb_perf_t is not None and math.isfinite(usb_perf_t) and usb_perf_t > 0.0) else self._last_usb_perf
+        if u_t > 0.0:
+            self.usb_dll.reanchor(u_t)
+        self._err_filt_ms = 0.0
+        self.align_err_ms = 0.0
+        self._pi_int *= 0.25
+        ff = max(1.0 - MAX_RATIO_DELTA, min(1.0 + MAX_RATIO_DELTA, self.ratio_ff))
+        self.ratio = ff + self._pi_int
+        self.ratio_ema = 0.5 * self.ratio_ema + 0.5 * self.ratio
+
     def on_master_callback(self, perf_t, frames, write_index, dac_minus_cur=float("nan"), status_flag=0):
         self._last_master_perf = float(perf_t); self._master_w = int(write_index)
         if status_flag: self.xruns += 1
@@ -104,6 +131,8 @@ class DriftEstimator:
             self.ratio = self.ratio_ema = 1.0; return 1.0
         if status_flag or xrun_event:
             self.xruns += 1; self.state = STATE_ACQUIRE; self._lock_timer_s = self._hold_timer_s = 0.0
+            if xrun_event:
+                self._recover_after_xrun(usb_perf_t=t)
         self.usb_dll.update(t, n, dac_minus_cur=dac_minus_cur)
         if self._last_master_perf > 0.0 and (t - self._last_master_perf) > self.stall_timeout_s:
             self.state = STATE_LOST; self._lock_timer_s = 0.0; return self.ratio
@@ -113,7 +142,12 @@ class DriftEstimator:
             dt_raw_pair = t - self._last_master_perf
             if dt_raw_pair < -0.15 or dt_raw_pair > 0.30:
                 self.state = STATE_HOLD; self._hold_timer_s += dt; self._lock_timer_s = 0.0; return self.ratio
-            dt_est = max(-0.10, min(0.10, self.usb_dll.t_est - self.master_dll.t_est))
+            dt_dll = self.usb_dll.t_est - self.master_dll.t_est
+            if abs(dt_dll - dt_raw_pair) > 0.025:
+                self.usb_dll.reanchor(t)
+                self.master_dll.reanchor(self._last_master_perf)
+                dt_dll = dt_raw_pair
+            dt_est = max(-0.04, min(0.04, dt_dll))
             pred_fill = raw_fill + dt_est * self.master_dll.rate_hz
         else:
             pred_fill = raw_fill
@@ -125,6 +159,7 @@ class DriftEstimator:
 
         if self.master_dll.cb_count >= 12 and self.usb_dll.cb_count >= 12:
             ff = self.master_dll.rate_hz / max(1.0, self.usb_dll.rate_hz)
+            ff = max(1.0 - MAX_RATIO_DELTA, min(1.0 + MAX_RATIO_DELTA, ff))
             blend = 0.06 if self.state == STATE_ACQUIRE else 0.015
             old_ff = self.ratio_ff; new_ff = old_ff + blend * (ff - old_ff)
             self.ratio_ff = new_ff; self._pi_int -= (new_ff - old_ff)
@@ -132,8 +167,13 @@ class DriftEstimator:
         err_s = self._err_filt_ms * 1e-3
         omega = 0.90 if self.state == STATE_ACQUIRE else 0.30
         max_slew = (ACQUIRE_MAX_SLEW_PER_S if self.state == STATE_ACQUIRE else DEFAULT_MAX_SLEW_PER_S) * dt
-        self._pi_int = max(-MAX_RATIO_DELTA, min(MAX_RATIO_DELTA, self._pi_int + (omega * omega) * err_s * dt))
-        target_ratio = max(1.0 - MAX_RATIO_DELTA, min(1.0 + MAX_RATIO_DELTA, self.ratio_ff + 2.0 * omega * err_s + self._pi_int))
+        p_term = 2.0 * omega * err_s
+        unclamped = self.ratio_ff + p_term + self._pi_int
+        lo_r, hi_r = 1.0 - MAX_RATIO_DELTA, 1.0 + MAX_RATIO_DELTA
+        di = (omega * omega) * err_s * dt
+        if not ((unclamped >= hi_r and di > 0.0) or (unclamped <= lo_r and di < 0.0)):
+            self._pi_int = max(-MAX_RATIO_DELTA, min(MAX_RATIO_DELTA, self._pi_int + di))
+        target_ratio = max(lo_r, min(hi_r, self.ratio_ff + p_term + self._pi_int))
         dr = max(-max_slew, min(max_slew, target_ratio - self.ratio))
         self.ratio += dr; self.ratio_ema += 0.03 * (self.ratio - self.ratio_ema)
 
@@ -150,8 +190,9 @@ class DriftEstimator:
                 self._lock_timer_s = 0.0
         return self.ratio
 
-    def notify_xrun(self):
+    def notify_xrun(self, perf_t: Optional[float] = None):
         self.xruns += 1; self.state = STATE_ACQUIRE; self._lock_timer_s = 0.0
+        self._recover_after_xrun(usb_perf_t=perf_t)
 
     def notify_lost(self):
         self.state = STATE_LOST; self._lock_timer_s = 0.0
@@ -175,7 +216,7 @@ def simulate_two_clocks(
     duration_s=60.0, usb_ppm=150.0, master_ppm=0.0, sr=48000.0, block_master=256, block_usb=256,
     target_ms=20.0, jitter_ms=0.5, wander_ppm=0.0, wander_period_s=120.0, burst_at_s=None,
     burst_delay_ms=8.0, zero_dac_timestamps=False, drop_usb_blocks=(), initial_ratio=1.0,
-    enable_correction=True, seed=42,
+    enable_correction=True, seed=42, master_stall_at_s=None, master_stall_ms=0.0,
 ):
     import numpy as np
     rng = np.random.default_rng(seed)
@@ -186,8 +227,13 @@ def simulate_two_clocks(
     drop_set = set(drop_usb_blocks)
     lock_time_s = None; sq_err_sum = max_err_after_10s = 0.0; sq_err_cnt = underruns = overruns = 0
     cap_frames = max(target_frames * 6.0, 4096.0); f_m_true = sr * (1.0 + master_ppm * 1e-6)
+    stall_done = False
     while min(t_m, t_u) < duration_s:
         if t_m <= t_u:
+            if (not stall_done) and master_stall_at_s is not None and master_stall_ms > 0.0 and t_m >= master_stall_at_s:
+                stall_done = True
+                t_m += master_stall_ms * 1e-3
+                continue
             t_now = t_m; jit = float(rng.uniform(-jitter_ms, jitter_ms)) * 1e-3 if jitter_ms > 0 else 0.0
             w += block_master; t_m_last = t_now
             est.on_master_callback(max(0.0, t_now + jit), block_master, w, dac_minus_cur=0.0 if zero_dac_timestamps else 0.010)

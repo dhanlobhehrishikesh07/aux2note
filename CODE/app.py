@@ -364,13 +364,13 @@ class LiveLooperApp:
         row2 = tk.Frame(bar, bg=bg)
         row2.pack(fill="x", padx=8, pady=(2, 6))
         self.status_lbl = tk.Label(row2, text="ENGINE IDLE", bg=p["surface2"], fg=p["muted"],
-                                   font=theme.font("UI_BOLD"), padx=10, pady=2)
-        self.status_lbl.pack(side="left", padx=3)
+                                   font=theme.font("UI_BOLD"), padx=6, pady=2)
+        self.status_lbl.pack(side="left", padx=2)
         self.stats_lbl = tk.Label(row2, text="engine not mounted", bg=bg, fg="#666666",
                                   font=theme.font("MONO"))
-        self.stats_lbl.pack(side="left", padx=8)
+        self.stats_lbl.pack(side="left", padx=5)
         self.rtt_lbl = tk.Label(row2, text="", bg=bg, fg=p["muted"], font=theme.font("MONO"))
-        self.rtt_lbl.pack(side="left", padx=8)
+        self.rtt_lbl.pack(side="left", padx=4)
 
         self.track_count_lbl = tk.Label(row2, text="0 tracks", bg=bg, fg="#666666",
                                         font=theme.font("SMALL"))
@@ -1034,7 +1034,7 @@ class LiveLooperApp:
             ds = self.engine.dual_stats() if hasattr(self.engine, "dual_stats") else None
             lpc = self.engine.live_pc_stats() if hasattr(self.engine, "live_pc_stats") else None
             up_preset = str(self.engine.spatial_scene.params["upmix_preset"]) if (hasattr(self.engine, "spatial_scene") and "upmix_preset" in self.engine.spatial_scene.params) else "off"
-            lpc_tag = f" | LIVE-PC [{lpc.get('state', 'ACQUIRE')}]" if (lpc and lpc.get("active")) else (" | LIVE-PC [LOST]" if getattr(self.engine, "live_pc_reconnect_needed", False) else "")
+            lpc_tag = f" | LIVE-PC:{lpc.get('state', 'ACQ')[:4]}" if (lpc and lpc.get("active")) else (" | LIVE-PC:LOST" if getattr(self.engine, "live_pc_reconnect_needed", False) else "")
             up_tag = f" | UPMIX:{up_preset.upper()}" if (up_preset != "off" and ch_out >= 6) else ""
             ai_m = str(self.engine.spatial_scene.params["ai_mode"]) if (hasattr(self.engine, "spatial_scene") and "ai_mode" in self.engine.spatial_scene.params) else "off"
             ai_tag = ""
@@ -1048,15 +1048,15 @@ class LiveLooperApp:
             if ch_out >= 8 and ds and ds.get("active"):
                 sync_st = str(ds.get("state", "ACQUIRE"))
                 self.status_lbl.config(text=f"RUNNING [{transport}] | 6.1.2 8ch [{sync_st}]{lpc_tag}{up_tag}", fg=color)
-                usb_note = f"  |  USB {sync_st} {ds.get('ppm', 0.0):+.1f}ppm err {ds.get('align_err_ms', 0.0):+.2f}ms"
+                usb_note = f" | USB {ds.get('ppm', 0.0):+.0f}ppm ({ds.get('align_err_ms', 0.0):+.2f}ms)"
             elif getattr(self.engine, "usb_reconnect_needed", False):
                 self.status_lbl.config(text=f"RUNNING [{transport}] | 6.0 [USB LOST]{lpc_tag}{up_tag}", fg=theme.PALETTE["warn"])
-                usb_note = "  |  USB LOST (6.0 hex)"
+                usb_note = " | USB LOST (6.0)"
             else:
                 self.status_lbl.config(text=f"RUNNING [{transport}]{lpc_tag}{up_tag}", fg=color)
                 usb_note = ""
             if lpc and lpc.get("active"):
-                usb_note += f"  |  LIVE-PC {lpc.get('state', 'ACQUIRE')} {lpc.get('ppm', 0.0):+.1f}ppm"
+                usb_note += f" | PC {lpc.get('ppm', 0.0):+.0f}ppm"
                 if self.rec_btn.cget("state") == "disabled":
                     self.rec_btn.config(state="normal")
             self.stats_lbl.config(text=format_status(self.engine, with_rtt=False) + usb_note, fg=color)
