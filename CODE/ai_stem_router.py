@@ -1,19 +1,22 @@
-"""ai_stem_router.py (Phase B Pro / v088: Zero-Flam 6.1.2 Per-Stem Dome Router)"""
+"""ai_stem_router.py (Phase B Pro / v090: Unity-Gain Zero-Flam 6.1.2 Per-Stem Dome Router)"""
 import math, numpy as np
 
 
 def _vocal_612_gains(az_deg: float, elev_deg: float) -> np.ndarray:
+    """Stereo-unity 6.1.2 vocal panner: at (az=0, el=0) delivers exact 1.0 to FL and FR (0 dB hole)."""
     g = np.zeros(8, dtype=np.float32)
     az = ((float(az_deg) + 180.0) % 360.0) - 180.0; el = max(-10.0, min(45.0, float(elev_deg)))
-    ht_g = math.sin(0.5 * math.pi * max(0.0, min(1.0, el / 45.0))) * 0.75
+    ht_g = math.sin(0.5 * math.pi * max(0.0, min(1.0, el / 45.0))) * 0.62
     ear_g = math.sqrt(max(0.0, 1.0 - ht_g * ht_g))
     w = np.zeros(6, dtype=np.float64)
     for i, sa in enumerate((-30.0, 30.0, -90.0, 90.0, -150.0, 150.0)):
         diff = abs(((az - sa + 180.0) % 360.0) - 180.0)
         if diff < 60.0: w[i] = math.cos(0.5 * math.pi * (diff / 60.0))
-    g[:6] = (w / (math.sqrt(float(np.sum(w * w))) + 1e-12) * ear_g).astype(np.float32)
+    # Multiply by sqrt(2) so phantom center (FL+FR) matches bypassed stereo level (0.0 dB vs -3.2 dB hole)
+    g[:6] = (w / (math.sqrt(float(np.sum(w * w))) + 1e-12) * (math.sqrt(2.0) * ear_g)).astype(np.float32)
     lr_pan = max(-1.0, min(1.0, math.sin(math.radians(az))))
-    g[6] = np.float32(ht_g * math.sqrt(0.5 * (1.0 - lr_pan))); g[7] = np.float32(ht_g * math.sqrt(0.5 * (1.0 + lr_pan)))
+    g[6] = np.float32(ht_g * math.sqrt(0.5 * (1.0 - lr_pan)) * math.sqrt(2.0))
+    g[7] = np.float32(ht_g * math.sqrt(0.5 * (1.0 + lr_pan)) * math.sqrt(2.0))
     return g
 
 
@@ -64,9 +67,9 @@ class StemDomeRouter:
         self._ensure_cap(n)
         blend = max(0.0, min(1.0, float(params["ai_blend"]) if (params is not None and "ai_blend" in params) else 1.0))
         voc_db = float(params["ai_vocal_gain_db"]) if (params is not None and "ai_vocal_gain_db" in params) else 0.0
-        voc_el = float(params["ai_vocal_elev_deg"]) if (params is not None and "ai_vocal_elev_deg" in params) else 8.0
+        voc_el = float(params["ai_vocal_elev_deg"]) if (params is not None and "ai_vocal_elev_deg" in params) else 5.0
         voc_az = float(params["ai_vocal_az_deg"]) if (params is not None and "ai_vocal_az_deg" in params) else 0.0
-        wrap_boost = float(params["ai_music_wrap_boost"]) if (params is not None and "ai_music_wrap_boost" in params) else 0.20
+        wrap_boost = float(params["ai_music_wrap_boost"]) if (params is not None and "ai_music_wrap_boost" in params) else 0.14
         drum_punch = float(params["ai_drum_punch"]) if (params is not None and "ai_drum_punch" in params) else 0.65
         bass_db = float(params["ai_bass_sub_boost_db"]) if (params is not None and "ai_bass_sub_boost_db" in params) else 2.0
 
@@ -77,12 +80,15 @@ class StemDomeRouter:
             if is_4stem:
                 mus_in[:, 0] += (stems_8ch[:n, 4] + stems_8ch[:n, 6]) * dry
                 mus_in[:, 1] += (stems_8ch[:n, 5] + stems_8ch[:n, 7]) * dry
-        if not preserve_upmixer_params: upmixer.update_from_params(params)
+        if not preserve_upmixer_params:
+            upmixer.update_from_params(params)
         upmix_active = (upmixer.preset != "off")
         if upmix_active and blend > 1e-3:
-            upmixer.vocal_lock = max(0.0, upmixer.vocal_lock * (1.0 - 0.80 * blend))
-            upmixer.surround_wrap = min(1.0, upmixer.surround_wrap + wrap_boost * blend)
-            upmixer.height_lift = min(1.0, upmixer.height_lift + 0.75 * wrap_boost * blend)
+            # v090: Avoid double-mutating Upmixer612 when AI Conductor already adjusted it
+            scale_b = 0.45 if preserve_upmixer_params else 0.85
+            upmixer.vocal_lock = max(0.25, upmixer.vocal_lock * (1.0 - 0.40 * scale_b * blend))
+            upmixer.surround_wrap = min(1.0, upmixer.surround_wrap + scale_b * wrap_boost * blend)
+            upmixer.height_lift = min(0.92, upmixer.height_lift + 0.40 * scale_b * wrap_boost * blend)
 
         uout = self._mus_u8[:n]; upmixer.process_block(mus_in, uout, n); np.copyto(out_8ch[:n], uout)
         self.music_peak = float(np.max(np.abs(mus_in))) if n else 0.0
@@ -102,12 +108,16 @@ class StemDomeRouter:
                 if vg[ch] > 1e-5: out_8ch[:n, ch] += vm * vg[ch]
             if is_4stem:
                 dl = disc[:, 2]; dr = disc[:, 3]; self.drum_peak = float(max(np.max(np.abs(dl)), np.max(np.abs(dr)))) if n else 0.0
-                df = np.float32(blend * (0.75 + 0.25 * drum_punch)); ds = np.float32(blend * (0.45 * drum_punch))
-                out_8ch[:n, 0] += dl * df; out_8ch[:n, 1] += dr * df; out_8ch[:n, 2] += dl * ds; out_8ch[:n, 3] += dr * ds
+                df = np.float32(blend * (0.85 + 0.18 * drum_punch))
+                out_8ch[:n, 0] += dl * df; out_8ch[:n, 1] += dr * df
+                if upmix_active:
+                    # Subtle transient surround kick only when dome upmix is active (keeps off clean!)
+                    ds = np.float32(blend * (0.22 * drum_punch))
+                    out_8ch[:n, 2] += dl * ds; out_8ch[:n, 3] += dr * ds
                 bl = disc[:, 4]; br = disc[:, 5]; self.bass_peak = float(max(np.max(np.abs(bl)), np.max(np.abs(br)))) if n else 0.0
+                # Anchor bass cleanly on FL/FR (-> LR4SubTap sums it phase-coherently into .1 sub)
                 bg = np.float32(blend * (10.0 ** (bass_db / 20.0)))
-                out_8ch[:n, 0] += bl * (bg * np.float32(0.78)); out_8ch[:n, 1] += br * (bg * np.float32(0.78))
-                out_8ch[:n, 2] += bl * (bg * np.float32(0.32)); out_8ch[:n, 3] += br * (bg * np.float32(0.32))
+                out_8ch[:n, 0] += bl * (bg * np.float32(0.92)); out_8ch[:n, 1] += br * (bg * np.float32(0.92))
             else:
                 self.drum_peak = 0.0; self.bass_peak = 0.0
         else:

@@ -247,8 +247,32 @@ def limiter_release_envelope(g_raw, rel_coeff):
     return out
 
 
+REQUIRED_UPMIX_ACCEL_VERSION = 90
+ACCEL_VERSION = 0
+ACCEL_STALE_WARN = ""
+
+
+def _bind_upmix_kernels(lib):
+    global ACCEL_VERSION, ACCEL_STALE_WARN
+    ACCEL_VERSION = 0
+    ACCEL_STALE_WARN = ""
+    if lib is None or not hasattr(lib, "schroeder_ap_bank6_f32"):
+        return False
+    if not hasattr(lib, "spatial_accel_version"):
+        ACCEL_STALE_WARN = "Installed spatial_accel library is pre-v090; run build_native.bat to rebuild for v090 C99 acceleration."
+        return False
+    lib.spatial_accel_version.argtypes = []
+    lib.spatial_accel_version.restype = ctypes.c_int
+    ver = int(lib.spatial_accel_version())
+    ACCEL_VERSION = ver
+    if ver < REQUIRED_UPMIX_ACCEL_VERSION:
+        ACCEL_STALE_WARN = f"Installed spatial_accel v{ver} < required v{REQUIRED_UPMIX_ACCEL_VERSION}; run build_native.bat."
+        return False
+    return True
+
+
 HAS_UPMIX_NATIVE = False
-if HAS_NATIVE and _LIB is not None and hasattr(_LIB, "schroeder_ap_bank6_f32"):
+if HAS_NATIVE and _LIB is not None and _bind_upmix_kernels(_LIB):
     _LIB.schroeder_ap_bank6_f32.argtypes = [_c_float_p, ctypes.c_int, _c_float_p, ctypes.c_int, _c_int32_p, _c_float_p, _c_int32_p]
     _LIB.schroeder_ap_bank6_f32.restype = None
     _LIB.hilbert_quad4_f32.argtypes = [_c_float_p, ctypes.c_int, _c_double_p, _c_double_p]
@@ -286,7 +310,7 @@ def reload_native():
     _LIB, _LIB_PATH = lib, path
     HAS_NATIVE = lib is not None
     HAS_UPMIX_NATIVE = False
-    if HAS_NATIVE and _LIB is not None and hasattr(_LIB, "schroeder_ap_bank6_f32"):
+    if HAS_NATIVE and _LIB is not None and _bind_upmix_kernels(_LIB):
         _LIB.schroeder_ap_bank6_f32.argtypes = [_c_float_p, ctypes.c_int, _c_float_p, ctypes.c_int, _c_int32_p, _c_float_p, _c_int32_p]
         _LIB.schroeder_ap_bank6_f32.restype = None
         _LIB.hilbert_quad4_f32.argtypes = [_c_float_p, ctypes.c_int, _c_double_p, _c_double_p]

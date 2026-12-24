@@ -673,15 +673,30 @@ class Tab(BaseTab):
             labels.append(f"[{tag}{rec}] {s['name']} ({s.get('hostapi', s.get('backend', ''))}, {s.get('channels', 2)}ch, {sr_khz}kHz)")
         self._lpc_labels = labels
         self._lpc_combo["values"] = labels
+        active_lpc = getattr(eng, "live_pc_bridge", None)
+        act_name = str(getattr(active_lpc, "device_name", "")).strip().lower() if (active_lpc is not None and getattr(active_lpc, "is_active", False)) else ""
+        act_be = str(getattr(active_lpc, "backend", "")).strip().lower() if act_name else ""
         saved = str(getattr(eng, "_live_pc_cfg", {}).get("device_name", "") or self.app.settings.get("live_pc_device", "")).strip().lower()
         pick = 0
-        if saved:
+        if act_name:
             for i, s in enumerate(sources, 1):
-                if s["name"].strip().lower() == saved or saved in s["name"].strip().lower():
+                if s["name"].strip().lower() == act_name and (not act_be or s.get("backend", "").lower() == act_be):
                     pick = i; break
+            if pick == 0:
+                for i, s in enumerate(sources, 1):
+                    if s["name"].strip().lower() == act_name:
+                        pick = i; break
+        if pick == 0 and saved:
+            for i, s in enumerate(sources, 1):
+                if s["name"].strip().lower() == saved and "loopback" not in s["name"].lower():
+                    pick = i; break
+            if pick == 0:
+                for i, s in enumerate(sources, 1):
+                    if s["name"].strip().lower() == saved or saved in s["name"].strip().lower():
+                        pick = i; break
         if pick == 0:
             for i, s in enumerate(sources, 1):
-                if s.get("safe") and s.get("recommended"):
+                if s.get("safe") and s.get("recommended") and s.get("sr_match", True):
                     pick = i; break
         self._lpc_var.set(labels[pick])
 
@@ -775,12 +790,14 @@ class Tab(BaseTab):
             st = str(ls.get("state", "ACQUIRE"))
             err = float(ls.get("align_err_ms", 0.0))
             pk_l = float(ls.get("peak_l", 0.0)); pk_r = float(ls.get("peak_r", 0.0)); pk_m = max(pk_l, pk_r)
-            low_hint = " | LOW LEVEL (raise CABLE Input vol)" if (st == "LOCKED" and 0.0005 < pk_m < 0.04) else ""
+            dbfs = 20.0 * math.log10(max(pk_m, 1e-6))
+            dbfs_s = f"{dbfs:.0f} dBFS" if pk_m > 1e-5 else "silent"
+            low_hint = " | LOW LEVEL (raise CABLE Input vol)" if (st == "LOCKED" and 0.0005 < pk_m < 0.08) else ""
             self._lpc_status_lbl.config(
                 text=(
                     f"Live PC [{st}] ({ls.get('device_name') or ls.get('backend')}): "
                     f"{ls['ppm']:+7.1f} ppm | err {err:+.2f} ms | fill {ls['fill_ms']:4.1f} ms | "
-                    f"xruns {ls['underruns']}u/{ls['overruns']}o | pk {pk_l:.2f}/{pk_r:.2f}{low_hint}"
+                    f"xruns {ls['underruns']}u/{ls['overruns']}o | pk {pk_l:.2f}/{pk_r:.2f} ({dbfs_s}){low_hint}"
                 ),
                 fg="#00CFFF",
             )
@@ -834,7 +851,7 @@ class Tab(BaseTab):
 
         row1 = tk.Frame(box, bg=p["surface1"])
         row1.grid(row=1, column=0, columnspan=3, sticky="ew", pady=(6, 2))
-        c99_txt = "C99 NATIVE: ON (2.6x)" if getattr(sn, "HAS_UPMIX_NATIVE", False) else "C99 NATIVE: FALLBACK"
+        c99_txt = f"C99 NATIVE v{getattr(sn, 'ACCEL_VERSION', 90)}: ON (2.6x)" if getattr(sn, "HAS_UPMIX_NATIVE", False) else ("C99 STALE -> run build_native.bat" if getattr(sn, "ACCEL_STALE_WARN", "") else "C99 NATIVE: FALLBACK")
         tk.Label(row1, text=c99_txt, bg="#00AA55" if getattr(sn, "HAS_UPMIX_NATIVE", False) else p["surface2"], fg="white" if getattr(sn, "HAS_UPMIX_NATIVE", False) else p["muted"], font=theme.font("SMALL"), padx=6, pady=2).pack(side="left", padx=(0, 8))
         tk.Label(row1, text=f"Profile: {hw['profile']} ({hw['cpu_count']} cores, BELOW_NORMAL)", bg=p["surface1"], fg=p["muted"], font=theme.font("SMALL")).pack(side="left", padx=(0, 10))
         tk.Label(row1, text="Worker Threads:", bg=p["surface1"], fg=p["muted"], font=theme.font("SMALL")).pack(side="left", padx=(0, 4))

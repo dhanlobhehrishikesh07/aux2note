@@ -15,8 +15,8 @@ import numpy as np
 from drift_sync import STATE_LOST
 from dual_output import DriftCompensatedRing
 
-DEFAULT_IN_TARGET_MS = 20.0
-DEFAULT_IN_CAPACITY_MS = 260.0
+DEFAULT_IN_TARGET_MS = 36.0
+DEFAULT_IN_CAPACITY_MS = 320.0
 
 VIRTUAL_HINTS = (
     "cable output", "vb-audio", "voicemeeter", "virtual cable", "virtual audio",

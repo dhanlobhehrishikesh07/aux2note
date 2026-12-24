@@ -483,6 +483,11 @@ class AudioEngine:
             # NOTE: mounting only starts the audio *stream* (I/O and
             # monitoring). It deliberately does NOT start the transport,
             # otherwise the first press of PLAY would stop it instead.
+            try:
+                import spatial_native as _sn_chk
+                _sw = getattr(_sn_chk, "ACCEL_STALE_WARN", "")
+                if _sw: self._log(f"[C99] {_sw}", "WARN")
+            except Exception: pass
             self.is_playing = False
             self._lookahead.start()
             return step
@@ -1421,7 +1426,7 @@ class AudioEngine:
         self._ai_cfg["model_id"] = mid; self._ai_cfg["worker_threads"] = wt
         self._ai_router.reset()
         self._ai_bridge.start(model_id=mid, stems_hint=stems_hint, worker_threads=wt, async_spawn=bool(async_spawn))
-        mode_tag = "BELOW_NORMAL worker thread (zero-spawn)" if self._ai_bridge.backend_mode == "thread" else "BELOW_NORMAL child process"
+        mode_tag = "NORMAL DSP worker thread (zero-spawn, zero-click)" if self._ai_bridge.backend_mode == "thread" else "BELOW_NORMAL child process"
         if self._ai_bridge.backend_mode == "process":
             self._usb_grace_until = time.perf_counter() + 6.0
         self._log(f"[AI-WORKER] Starting {mode_tag}: {self._ai_bridge.model_spec.get('name', mid)}", "SUCCESS")
@@ -1443,7 +1448,13 @@ class AudioEngine:
         import spatial_native as sn
         ok = sn.reload_native()
         if getattr(self, "_upmixer", None) is not None: self._upmixer.use_native = bool(ok)
-        self._log(f"[C99] Native acceleration {'ACTIVE' if ok else 'FALLBACK (NumPy)'}", "SUCCESS" if ok else "WARN")
+        warn = getattr(sn, "ACCEL_STALE_WARN", "")
+        if ok:
+            self._log(f"[C99] Native acceleration v{getattr(sn, 'ACCEL_VERSION', 0)} ACTIVE", "SUCCESS")
+        elif warn:
+            self._log(f"[C99] {warn} Using exact v090 NumPy fallback.", "WARN")
+        else:
+            self._log("[C99] Native acceleration FALLBACK (NumPy)", "WARN")
         return bool(ok)
 
     def ai_worker_stats(self):

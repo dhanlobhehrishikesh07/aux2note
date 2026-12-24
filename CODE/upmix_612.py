@@ -48,11 +48,11 @@ UPMIX_SLIDER_SPECS: Tuple[Tuple[str, str], ...] = (
 
 PRESET_VALUES: Dict[str, Dict[str, float]] = {
     "off": {"upmix_vocal_lock": 0.75, "upmix_surround_wrap": 0.0, "upmix_height_lift": 0.0, "upmix_ambience": 0.0, "upmix_mono_width": 0.0, "upmix_haas_ms": 0.0, "upmix_room_er": 0.0},
-    "music_dome": {"upmix_vocal_lock": 0.70, "upmix_surround_wrap": 0.78, "upmix_height_lift": 0.68, "upmix_ambience": 0.72, "upmix_mono_width": 0.75, "upmix_haas_ms": 9.5, "upmix_room_er": 0.25},
-    "cinema": {"upmix_vocal_lock": 0.85, "upmix_surround_wrap": 0.88, "upmix_height_lift": 0.80, "upmix_ambience": 0.85, "upmix_mono_width": 0.78, "upmix_haas_ms": 12.0, "upmix_room_er": 0.40},
-    "wide_concert": {"upmix_vocal_lock": 0.55, "upmix_surround_wrap": 0.95, "upmix_height_lift": 0.90, "upmix_ambience": 0.92, "upmix_mono_width": 0.90, "upmix_haas_ms": 15.0, "upmix_room_er": 0.55},
-    "subtle": {"upmix_vocal_lock": 0.88, "upmix_surround_wrap": 0.45, "upmix_height_lift": 0.40, "upmix_ambience": 0.42, "upmix_mono_width": 0.45, "upmix_haas_ms": 6.0, "upmix_room_er": 0.0},
-    "mono_dome": {"upmix_vocal_lock": 0.72, "upmix_surround_wrap": 0.86, "upmix_height_lift": 0.78, "upmix_ambience": 0.85, "upmix_mono_width": 0.95, "upmix_haas_ms": 11.5, "upmix_room_er": 0.35},
+    "music_dome": {"upmix_vocal_lock": 0.72, "upmix_surround_wrap": 0.78, "upmix_height_lift": 0.62, "upmix_ambience": 0.70, "upmix_mono_width": 0.76, "upmix_haas_ms": 9.5, "upmix_room_er": 0.20},
+    "cinema": {"upmix_vocal_lock": 0.88, "upmix_surround_wrap": 0.86, "upmix_height_lift": 0.72, "upmix_ambience": 0.80, "upmix_mono_width": 0.78, "upmix_haas_ms": 12.0, "upmix_room_er": 0.32},
+    "wide_concert": {"upmix_vocal_lock": 0.60, "upmix_surround_wrap": 0.92, "upmix_height_lift": 0.82, "upmix_ambience": 0.88, "upmix_mono_width": 0.88, "upmix_haas_ms": 14.5, "upmix_room_er": 0.42},
+    "subtle": {"upmix_vocal_lock": 0.90, "upmix_surround_wrap": 0.46, "upmix_height_lift": 0.38, "upmix_ambience": 0.42, "upmix_mono_width": 0.45, "upmix_haas_ms": 6.0, "upmix_room_er": 0.0},
+    "mono_dome": {"upmix_vocal_lock": 0.75, "upmix_surround_wrap": 0.84, "upmix_height_lift": 0.70, "upmix_ambience": 0.82, "upmix_mono_width": 0.94, "upmix_haas_ms": 11.5, "upmix_room_er": 0.28},
 }
 
 _AP_STAGE1_48K = (131, 179, 227, 281, 193, 251)
@@ -284,8 +284,10 @@ class Upmixer612:
         self._w_height_hp = (0.5 * (1.0 - np.cos(np.pi * ht_t))).astype(np.float32)
         air_t = np.clip((freqs - 900.0) / 1800.0, 0.0, 1.0)
         self._w_air = (0.5 * (1.0 - np.cos(np.pi * air_t))).astype(np.float32)
-        mc_t = np.clip((freqs - 100.0) / 100.0, 0.0, 1.0)
+        mc_t = np.clip((freqs - 180.0) / 140.0, 0.0, 1.0)
         self._w_mono_hi = (0.5 * (1.0 - np.cos(np.pi * mc_t))).astype(np.float32)
+        hlp_t = np.clip((freqs - 6500.0) / 8500.0, 0.0, 1.0)
+        self._w_ht_lp = (1.0 - 0.62 * 0.5 * (1.0 - np.cos(np.pi * hlp_t))).astype(np.float32)
 
         erb = 21.4 * np.log10(1.0 + 0.00437 * np.maximum(freqs, 1.0))
         phase_s = np.pi * 0.45 * erb
@@ -321,7 +323,7 @@ class Upmixer612:
         self._p_out_ema = np.zeros(self.N_BINS, dtype=np.float32)
         self._norm_ema = np.ones(self.N_BINS, dtype=np.float32)
         self._c_state = np.zeros((8, self.N_BINS), dtype=np.float32); self._c_state[7].fill(1.0)
-        self._c_weights = np.ascontiguousarray(np.vstack((self._w_bass, self._w_vocal_band, self._w_height_hp, self._w_air, self._w_mono_hi, self._erb_l, self._erb_r, self._erb_rl, self._erb_rr)), dtype=np.float32)
+        self._c_weights = np.ascontiguousarray(np.vstack((self._w_bass, self._w_vocal_band, self._w_height_hp, self._w_air, self._w_mono_hi, self._erb_l, self._erb_r, self._erb_rl, self._erb_rr, self._w_ht_lp)), dtype=np.float32)
         self._c_params = np.zeros(7, dtype=np.float32)
         self._c_metrics = np.array([0.0, 1.0, 0.0, 0.0, 0.0], dtype=np.float32)
         self._c_y_re = np.zeros((8, self.N_BINS), dtype=np.float32); self._c_y_im = np.zeros((8, self.N_BINS), dtype=np.float32)
@@ -331,11 +333,11 @@ class Upmixer612:
         sr_scale = self.sr / 48000.0
         self._ap1 = _BatchedSchroederAllPassBank(
             [max(19, int(round(p * sr_scale))) for p in _AP_STAGE1_48K],
-            (1.0, -1.0, 1.0, -1.0, 1.0, -1.0), max_block=self.max_block,
+            (1.0, 1.0, 1.0, 1.0, 1.0, 1.0), max_block=self.max_block,
         )
         self._ap2 = _BatchedSchroederAllPassBank(
             [max(29, int(round(p * sr_scale))) for p in _AP_STAGE2_48K],
-            (-1.0, 1.0, -1.0, 1.0, -1.0, 1.0), max_block=self.max_block,
+            (-1.0, -1.0, -1.0, -1.0, -1.0, -1.0), max_block=self.max_block,
         )
         self._hilbert = _BatchedHilbertQuadrature(max_block=self.max_block)
         self._early_refl = _DirectionalEarlyReflections(self.sr, max_block=self.max_block)
@@ -436,7 +438,7 @@ class Upmixer612:
         mono_inst = 1.0 if (diff_p / sum_p) < 0.015 else max(0.0, 1.0 - (diff_p / sum_p) / 0.14)
         if self.preset == "mono_dome":
             mono_inst = max(mono_inst, 0.90)
-        self.mono_blend = 0.985 * self.mono_blend + 0.015 * mono_inst
+        self.mono_blend = 0.960 * self.mono_blend + 0.040 * mono_inst
         self.mean_coherence = 0.96 * self.mean_coherence + 0.04 * float(np.mean(gamma[4:120]))
 
         mag = np.sqrt(np.float32(0.5) * (p_ll + p_rr) + eps)
@@ -469,45 +471,45 @@ class Upmixer612:
         V_c = (c_mask * v_lock) * M
         D_l = (d_mask * L) - V_c; D_r = (d_mask * R) - V_c
         s_diff_unpanned = (np.float32(1.0) - abs_psi) * S_diff * nb
-        A_l = a_mask * L + (np.float32(0.65) + np.float32(0.35) * amb_g) * s_diff_unpanned
-        A_r = a_mask * R - (np.float32(0.65) + np.float32(0.35) * amb_g) * s_diff_unpanned
+        A_l = a_mask * L + (np.float32(0.58) + np.float32(0.30) * amb_g) * s_diff_unpanned
+        A_r = a_mask * R - (np.float32(0.58) + np.float32(0.30) * amb_g) * s_diff_unpanned
 
-        steer = np.clip(wrap * np.float32(0.84) * pan_wide, np.float32(0.0), np.float32(0.88))
-        keep_f = np.sqrt(np.maximum(np.float32(0.36), np.float32(1.0) - steer * steer))
-        front_amb_k = np.float32(0.28) * (np.float32(1.0) - np.float32(0.70) * amb_g)
+        steer = np.clip(wrap * np.float32(0.78) * pan_wide, np.float32(0.0), np.float32(0.82))
+        keep_f = np.sqrt(np.maximum(np.float32(0.42), np.float32(1.0) - steer * steer))
+        front_amb_k = np.float32(0.34) * (np.float32(1.0) - np.float32(0.55) * amb_g)
 
-        mono_front_keep = np.float32(0.78) + np.float32(0.25) * trans + np.float32(0.25) * v_lock * self._w_vocal_band
+        mono_front_keep = np.float32(0.86) + np.float32(0.22) * trans + np.float32(0.24) * v_lock * self._w_vocal_band
         mono_sustain = m_wid * self._w_mono_hi * (np.float32(0.38) + np.float32(0.62) * sust) * M
-        mono_v_duck = np.float32(1.0) - np.float32(0.58) * v_lock * self._w_vocal_band * (np.float32(1.0) - np.float32(0.65) * self._w_air)
-        mono_ht_sig = m_wid * self._w_height_hp * mono_v_duck * (np.float32(0.38) + np.float32(0.62) * sust) * (np.float32(0.75) + np.float32(0.65) * self._w_air) * M
+        mono_v_duck = np.float32(1.0) - np.float32(0.62) * v_lock * self._w_vocal_band * (np.float32(1.0) - np.float32(0.40) * self._w_air)
+        mono_ht_sig = m_wid * self._w_height_hp * self._w_ht_lp * mono_v_duck * (np.float32(0.38) + np.float32(0.62) * sust) * (np.float32(0.78) + np.float32(0.24) * self._w_air) * M
 
         Y = self._Y_spec
-        Y_fl_st = V_c + keep_f * D_l + front_amb_k * (a_mask * L) + self._w_bass * (np.float32(0.72) * L)
-        Y_fr_st = V_c + keep_f * D_r + front_amb_k * (a_mask * R) + self._w_bass * (np.float32(0.72) * R)
+        Y_fl_st = V_c + keep_f * D_l + front_amb_k * (a_mask * L) + self._w_bass * (np.float32(0.84) * L)
+        Y_fr_st = V_c + keep_f * D_r + front_amb_k * (a_mask * R) + self._w_bass * (np.float32(0.84) * R)
         Y_fl_mo = mono_front_keep * M + self._w_bass * (np.float32(0.68) * M)
         Y[0] = s_blend * Y_fl_st + m_blend * Y_fl_mo
         Y[1] = s_blend * Y_fr_st + m_blend * Y_fl_mo
 
-        sl_st = (wrap * np.float32(1.10)) * (pan_l * L + np.float32(0.40) * steer * D_l) + (np.float32(0.50) * wrap + np.float32(0.75) * amb_g) * A_l + (self._w_bass * wrap * np.float32(0.35)) * L
-        sr_st = (wrap * np.float32(1.10)) * (pan_r * R + np.float32(0.40) * steer * D_r) + (np.float32(0.50) * wrap + np.float32(0.75) * amb_g) * A_r + (self._w_bass * wrap * np.float32(0.35)) * R
-        sl_mo = (np.float32(0.55) + np.float32(0.58) * wrap) * self._erb_l * mono_sustain + (self._w_bass * wrap * np.float32(0.28)) * M
-        sr_mo = (np.float32(0.55) + np.float32(0.58) * wrap) * self._erb_r * mono_sustain + (self._w_bass * wrap * np.float32(0.28)) * M
+        sl_st = (wrap * np.float32(1.05)) * (pan_l * L + np.float32(0.38) * steer * D_l) + (np.float32(0.48) * wrap + np.float32(0.68) * amb_g) * A_l + (self._w_bass * wrap * np.float32(0.22)) * M
+        sr_st = (wrap * np.float32(1.05)) * (pan_r * R + np.float32(0.38) * steer * D_r) + (np.float32(0.48) * wrap + np.float32(0.68) * amb_g) * A_r + (self._w_bass * wrap * np.float32(0.22)) * M
+        sl_mo = (np.float32(0.52) + np.float32(0.54) * wrap) * self._erb_l * mono_sustain + (self._w_bass * wrap * np.float32(0.18)) * M
+        sr_mo = (np.float32(0.52) + np.float32(0.54) * wrap) * self._erb_r * mono_sustain + (self._w_bass * wrap * np.float32(0.18)) * M
         Y[2] = s_blend * sl_st + m_blend * sl_mo
         Y[3] = s_blend * sr_st + m_blend * sr_mo
 
-        rl_st = (wrap * wrap * np.float32(0.52)) * pan_l * L + (wrap * amb_g * np.float32(1.10)) * (a_mask * L + np.float32(0.55) * s_diff_unpanned) + (self._w_bass * wrap * np.float32(0.24)) * L
-        rr_st = (wrap * wrap * np.float32(0.52)) * pan_r * R + (wrap * amb_g * np.float32(1.10)) * (a_mask * R + np.float32(0.55) * s_diff_unpanned) + (self._w_bass * wrap * np.float32(0.24)) * R
-        rl_mo = (np.float32(0.48) + np.float32(0.58) * wrap * amb_g) * self._erb_rl * mono_sustain
-        rr_mo = (np.float32(0.48) + np.float32(0.58) * wrap * amb_g) * self._erb_rr * mono_sustain
+        rl_st = (wrap * wrap * np.float32(0.48)) * pan_l * L + (wrap * amb_g * np.float32(0.95)) * nb * (a_mask * L + np.float32(0.30) * s_diff_unpanned)
+        rr_st = (wrap * wrap * np.float32(0.48)) * pan_r * R + (wrap * amb_g * np.float32(0.95)) * nb * (a_mask * R - np.float32(0.30) * s_diff_unpanned)
+        rl_mo = (np.float32(0.46) + np.float32(0.54) * wrap * amb_g) * self._erb_rl * mono_sustain
+        rr_mo = (np.float32(0.46) + np.float32(0.54) * wrap * amb_g) * self._erb_rr * mono_sustain
         Y[4] = s_blend * rl_st + m_blend * rl_mo
         Y[5] = s_blend * rr_st + m_blend * rr_mo
 
-        vocal_duck = np.float32(1.0) - np.float32(0.75) * v_lock * c_mask * (np.float32(1.0) - np.float32(0.55) * self._w_air)
-        ht_shape = h_lift * self._w_height_hp * vocal_duck * (np.float32(0.75) + np.float32(0.70) * self._w_air)
-        tl_st = ht_shape * ((np.float32(0.58) + np.float32(0.85) * amb_g) * (a_mask * L + np.float32(0.50) * s_diff_unpanned) + np.float32(0.42) * wrap * pan_l * L + np.float32(0.35) * sust * D_l)
-        tr_st = ht_shape * ((np.float32(0.58) + np.float32(0.85) * amb_g) * (a_mask * R + np.float32(0.50) * s_diff_unpanned) + np.float32(0.42) * wrap * pan_r * R + np.float32(0.35) * sust * D_r)
-        tl_mo = (h_lift * np.float32(1.55)) * self._erb_l * mono_ht_sig
-        tr_mo = (h_lift * np.float32(1.55)) * self._erb_r * mono_ht_sig
+        vocal_duck = np.float32(1.0) - np.float32(0.78) * v_lock * c_mask * (np.float32(1.0) - np.float32(0.35) * self._w_air)
+        ht_shape = h_lift * self._w_height_hp * self._w_ht_lp * vocal_duck * (np.float32(0.76) + np.float32(0.26) * self._w_air)
+        tl_st = ht_shape * ((np.float32(0.54) + np.float32(0.68) * amb_g) * (a_mask * L + np.float32(0.34) * s_diff_unpanned) + np.float32(0.34) * wrap * pan_l * L + np.float32(0.28) * sust * D_l)
+        tr_st = ht_shape * ((np.float32(0.54) + np.float32(0.68) * amb_g) * (a_mask * R - np.float32(0.34) * s_diff_unpanned) + np.float32(0.34) * wrap * pan_r * R + np.float32(0.28) * sust * D_r)
+        tl_mo = (h_lift * np.float32(1.26)) * self._erb_l * mono_ht_sig
+        tr_mo = (h_lift * np.float32(1.26)) * self._erb_r * mono_ht_sig
         Y[6] = s_blend * tl_st + m_blend * tl_mo
         Y[7] = s_blend * tr_st + m_blend * tr_mo
 
@@ -516,7 +518,7 @@ class Upmixer612:
         p_out = np.sum(self._p_ch, axis=0)
         self._p_out_ema *= om_a; self._p_out_ema += a_t * p_out
         self._erb_smooth3(self._p_out_ema, self._norm_tmp)
-        dome_comp = np.float32(1.0 + 0.04 * max(float(wrap), float(h_lift)))
+        dome_comp = np.float32(1.0 + 0.05 * max(float(wrap), float(h_lift)))
         raw_norm = np.clip(dome_comp * np.sqrt((p_ll + p_rr + eps) / (self._norm_tmp + eps)), np.float32(0.15), np.float32(1.35))
         self._norm_ema *= om_a; self._norm_ema += a_t * raw_norm
         Y *= self._norm_ema[None, :]

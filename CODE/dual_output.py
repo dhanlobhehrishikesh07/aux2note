@@ -17,14 +17,14 @@ from scipy import signal as sps
 
 from drift_sync import DriftEstimator, STATE_ACQUIRE, STATE_HOLD, STATE_LOCKED, STATE_LOST
 
-DEFAULT_TARGET_MS = 28.0
+DEFAULT_TARGET_MS = 36.0
 
 
 def lr4_group_delay_ms(fc_hz: float) -> float:
     """Exact crossover group delay (ms) of a 4th-order Linkwitz-Riley LPF at fc_hz (~5.69 ms @ 80 Hz)."""
     fc = max(30.0, min(200.0, float(fc_hz)))
     return (0.455 / fc) * 1000.0
-DEFAULT_CAPACITY_MS = 280.0
+DEFAULT_CAPACITY_MS = 320.0
 
 
 class _BiquadMono:

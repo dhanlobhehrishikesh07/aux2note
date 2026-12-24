@@ -524,6 +524,8 @@ SPATIAL_API void haas_delay8_f32(float *block_8ch, int n, float *ring_8ch, int c
     *w_ptr = w;
 }
 
+SPATIAL_API int spatial_accel_version(void) { return 90; }
+
 SPATIAL_API void upmix_pae_synth_f32(
     const float *L_re, const float *L_im, const float *R_re, const float *R_im,
     int n_bins, float *state_f32, const float *weights_f32, const float *params_f32,
@@ -538,6 +540,7 @@ SPATIAL_API void upmix_pae_synth_f32(
     const float *w_ht = weights_f32 + 2*n_bins, *w_air = weights_f32 + 3*n_bins, *w_mhi = weights_f32 + 4*n_bins;
     const float *erb_l = weights_f32 + 5*n_bins, *erb_r = weights_f32 + 6*n_bins;
     const float *erb_rl = weights_f32 + 7*n_bins, *erb_rr = weights_f32 + 8*n_bins;
+    const float *w_ht_lp = weights_f32 + 9*n_bins;
     const float v_lock = params_f32[0], wrap = params_f32[1], h_lift = params_f32[2];
     const float amb_g = params_f32[3], m_wid = params_f32[4];
     const int is_mono_preset = (params_f32[5] > 0.5f) ? 1 : 0;
@@ -570,14 +573,14 @@ SPATIAL_API void upmix_pae_synth_f32(
     float mono_inst = (ratio_m < 0.015f) ? 1.0f : (1.0f - ratio_m / 0.14f);
     if (mono_inst < 0.0f) mono_inst = 0.0f;
     if (is_mono_preset && mono_inst < 0.90f) mono_inst = 0.90f;
-    float m_blend = 0.985f*metrics_io[0] + 0.015f*mono_inst, s_blend = 1.0f - m_blend;
+    float m_blend = 0.960f*metrics_io[0] + 0.040f*mono_inst, s_blend = 1.0f - m_blend;
     float mean_coh = 0.96f*metrics_io[1] + 0.04f*(coh_cnt > 0 ? (coh_sum / (float)coh_cnt) : 1.0f);
 
     float trans_sum = 0.0f, e_tot = 1e-12f, e_sur = 0.0f, e_ht = 0.0f;
-    float dome_comp = 1.0f + 0.04f*((wrap > h_lift) ? wrap : h_lift);
-    float front_amb_k = 0.28f*(1.0f - 0.70f*amb_g), side_amb_k = 0.50f*wrap + 0.75f*amb_g;
-    float sdiff_k = 0.65f + 0.35f*amb_g, rear_pan_k = wrap*wrap*0.52f;
-    float rear_amb_k = wrap*amb_g*1.10f, ht_amb_k = 0.58f + 0.85f*amb_g;
+    float dome_comp = 1.0f + 0.05f*((wrap > h_lift) ? wrap : h_lift);
+    float front_amb_k = 0.34f*(1.0f - 0.55f*amb_g), side_amb_k = 0.48f*wrap + 0.68f*amb_g;
+    float sdiff_k = 0.58f + 0.30f*amb_g, rear_pan_k = wrap*wrap*0.48f;
+    float rear_amb_k = wrap*amb_g*0.95f, ht_amb_k = 0.54f + 0.68f*amb_g;
 
     for (int k = 0; k < nb_cap; ++k) {
         float pll = pll_b[k], prr = prr_b[k], plrr = plrr_b[k];
@@ -610,35 +613,35 @@ SPATIAL_API void upmix_pae_synth_f32(
         float sdur = (1.0f - abs_psi)*nb*sdr, sdui = (1.0f - abs_psi)*nb*sdi;
         float alr = a_mask*lr + sdiff_k*sdur, ali = a_mask*li + sdiff_k*sdui;
         float arr = a_mask*rr - sdiff_k*sdur, ari = a_mask*ri - sdiff_k*sdui;
-        float steer = wrap*0.84f*pan_w; if (steer > 0.88f) steer = 0.88f;
-        float keep_f = sqrtf((1.0f - steer*steer > 0.36f) ? (1.0f - steer*steer) : 0.36f);
+        float steer = wrap*0.78f*pan_w; if (steer > 0.82f) steer = 0.82f;
+        float keep_f = sqrtf((1.0f - steer*steer > 0.42f) ? (1.0f - steer*steer) : 0.42f);
 
-        float mf_keep = 0.78f + 0.25f*trans + 0.25f*v_lock*w_vocal[k] + wb*0.68f;
+        float mf_keep = 0.86f + 0.22f*trans + 0.24f*v_lock*w_vocal[k] + wb*0.68f;
         float ms_k = m_wid*w_mhi[k]*(0.38f + 0.62f*sust);
-        float mv_duck = 1.0f - 0.58f*v_lock*w_vocal[k]*(1.0f - 0.65f*w_air[k]);
-        float mht_k = h_lift*1.55f*m_wid*w_ht[k]*mv_duck*(0.38f + 0.62f*sust)*(0.75f + 0.65f*w_air[k]);
+        float mv_duck = 1.0f - 0.62f*v_lock*w_vocal[k]*(1.0f - 0.40f*w_air[k]);
+        float mht_k = h_lift*1.26f*m_wid*w_ht[k]*w_ht_lp[k]*mv_duck*(0.38f + 0.62f*sust)*(0.78f + 0.24f*w_air[k]);
 
         float y_r[8], y_i[8];
-        y_r[0] = s_blend*(vcr + keep_f*dlr + front_amb_k*a_mask*lr + wb*0.72f*lr) + m_blend*(mf_keep*mr);
-        y_i[0] = s_blend*(vci + keep_f*dli + front_amb_k*a_mask*li + wb*0.72f*li) + m_blend*(mf_keep*mi);
-        y_r[1] = s_blend*(vcr + keep_f*drr + front_amb_k*a_mask*rr + wb*0.72f*rr) + m_blend*(mf_keep*mr);
-        y_i[1] = s_blend*(vci + keep_f*dri + front_amb_k*a_mask*ri + wb*0.72f*ri) + m_blend*(mf_keep*mi);
-        float sl_mk = (0.55f + 0.58f*wrap)*ms_k;
-        y_r[2] = s_blend*(wrap*1.10f*(pan_l*lr + 0.40f*steer*dlr) + side_amb_k*alr + wb*wrap*0.35f*lr) + m_blend*((sl_mk*erb_l[k] + wb*wrap*0.28f)*mr);
-        y_i[2] = s_blend*(wrap*1.10f*(pan_l*li + 0.40f*steer*dli) + side_amb_k*ali + wb*wrap*0.35f*li) + m_blend*((sl_mk*erb_l[k] + wb*wrap*0.28f)*mi);
-        y_r[3] = s_blend*(wrap*1.10f*(pan_r*rr + 0.40f*steer*drr) + side_amb_k*arr + wb*wrap*0.35f*rr) + m_blend*((sl_mk*erb_r[k] + wb*wrap*0.28f)*mr);
-        y_i[3] = s_blend*(wrap*1.10f*(pan_r*ri + 0.40f*steer*dri) + side_amb_k*ari + wb*wrap*0.35f*ri) + m_blend*((sl_mk*erb_r[k] + wb*wrap*0.28f)*mi);
-        float rl_mk = (0.48f + 0.58f*wrap*amb_g)*ms_k;
-        y_r[4] = s_blend*(rear_pan_k*pan_l*lr + rear_amb_k*(a_mask*lr + 0.55f*sdur) + wb*wrap*0.24f*lr) + m_blend*(rl_mk*erb_rl[k]*mr);
-        y_i[4] = s_blend*(rear_pan_k*pan_l*li + rear_amb_k*(a_mask*li + 0.55f*sdui) + wb*wrap*0.24f*li) + m_blend*(rl_mk*erb_rl[k]*mi);
-        y_r[5] = s_blend*(rear_pan_k*pan_r*rr + rear_amb_k*(a_mask*rr + 0.55f*sdur) + wb*wrap*0.24f*rr) + m_blend*(rl_mk*erb_rr[k]*mr);
-        y_i[5] = s_blend*(rear_pan_k*pan_r*ri + rear_amb_k*(a_mask*ri + 0.55f*sdui) + wb*wrap*0.24f*ri) + m_blend*(rl_mk*erb_rr[k]*mi);
-        float vduck = 1.0f - 0.75f*v_lock*c_mask*(1.0f - 0.55f*w_air[k]);
-        float ht_sh = h_lift*w_ht[k]*vduck*(0.75f + 0.70f*w_air[k]);
-        y_r[6] = s_blend*(ht_sh*(ht_amb_k*(a_mask*lr + 0.50f*sdur) + 0.42f*wrap*pan_l*lr + 0.35f*sust*dlr)) + m_blend*(mht_k*erb_l[k]*mr);
-        y_i[6] = s_blend*(ht_sh*(ht_amb_k*(a_mask*li + 0.50f*sdui) + 0.42f*wrap*pan_l*li + 0.35f*sust*dli)) + m_blend*(mht_k*erb_l[k]*mi);
-        y_r[7] = s_blend*(ht_sh*(ht_amb_k*(a_mask*rr + 0.50f*sdur) + 0.42f*wrap*pan_r*rr + 0.35f*sust*drr)) + m_blend*(mht_k*erb_r[k]*mr);
-        y_i[7] = s_blend*(ht_sh*(ht_amb_k*(a_mask*ri + 0.50f*sdui) + 0.42f*wrap*pan_r*ri + 0.35f*sust*dri)) + m_blend*(mht_k*erb_r[k]*mi);
+        y_r[0] = s_blend*(vcr + keep_f*dlr + front_amb_k*a_mask*lr + wb*0.84f*lr) + m_blend*(mf_keep*mr);
+        y_i[0] = s_blend*(vci + keep_f*dli + front_amb_k*a_mask*li + wb*0.84f*li) + m_blend*(mf_keep*mi);
+        y_r[1] = s_blend*(vcr + keep_f*drr + front_amb_k*a_mask*rr + wb*0.84f*rr) + m_blend*(mf_keep*mr);
+        y_i[1] = s_blend*(vci + keep_f*dri + front_amb_k*a_mask*ri + wb*0.84f*ri) + m_blend*(mf_keep*mi);
+        float sl_mk = (0.52f + 0.54f*wrap)*ms_k;
+        y_r[2] = s_blend*(wrap*1.05f*(pan_l*lr + 0.38f*steer*dlr) + side_amb_k*alr + wb*wrap*0.22f*mr) + m_blend*((sl_mk*erb_l[k] + wb*wrap*0.18f)*mr);
+        y_i[2] = s_blend*(wrap*1.05f*(pan_l*li + 0.38f*steer*dli) + side_amb_k*ali + wb*wrap*0.22f*mi) + m_blend*((sl_mk*erb_l[k] + wb*wrap*0.18f)*mi);
+        y_r[3] = s_blend*(wrap*1.05f*(pan_r*rr + 0.38f*steer*drr) + side_amb_k*arr + wb*wrap*0.22f*mr) + m_blend*((sl_mk*erb_r[k] + wb*wrap*0.18f)*mr);
+        y_i[3] = s_blend*(wrap*1.05f*(pan_r*ri + 0.38f*steer*dri) + side_amb_k*ari + wb*wrap*0.22f*mi) + m_blend*((sl_mk*erb_r[k] + wb*wrap*0.18f)*mi);
+        float rl_mk = (0.46f + 0.54f*wrap*amb_g)*ms_k;
+        y_r[4] = s_blend*(rear_pan_k*pan_l*lr + rear_amb_k*nb*(a_mask*lr + 0.30f*sdur)) + m_blend*(rl_mk*erb_rl[k]*mr);
+        y_i[4] = s_blend*(rear_pan_k*pan_l*li + rear_amb_k*nb*(a_mask*li + 0.30f*sdui)) + m_blend*(rl_mk*erb_rl[k]*mi);
+        y_r[5] = s_blend*(rear_pan_k*pan_r*rr + rear_amb_k*nb*(a_mask*rr - 0.30f*sdur)) + m_blend*(rl_mk*erb_rr[k]*mr);
+        y_i[5] = s_blend*(rear_pan_k*pan_r*ri + rear_amb_k*nb*(a_mask*ri - 0.30f*sdui)) + m_blend*(rl_mk*erb_rr[k]*mi);
+        float vduck = 1.0f - 0.78f*v_lock*c_mask*(1.0f - 0.35f*w_air[k]);
+        float ht_sh = h_lift*w_ht[k]*w_ht_lp[k]*vduck*(0.76f + 0.26f*w_air[k]);
+        y_r[6] = s_blend*(ht_sh*(ht_amb_k*(a_mask*lr + 0.34f*sdur) + 0.34f*wrap*pan_l*lr + 0.28f*sust*dlr)) + m_blend*(mht_k*erb_l[k]*mr);
+        y_i[6] = s_blend*(ht_sh*(ht_amb_k*(a_mask*li + 0.34f*sdui) + 0.34f*wrap*pan_l*li + 0.28f*sust*dli)) + m_blend*(mht_k*erb_l[k]*mi);
+        y_r[7] = s_blend*(ht_sh*(ht_amb_k*(a_mask*rr - 0.34f*sdur) + 0.34f*wrap*pan_r*rr + 0.28f*sust*drr)) + m_blend*(mht_k*erb_r[k]*mr);
+        y_i[7] = s_blend*(ht_sh*(ht_amb_k*(a_mask*ri - 0.34f*sdui) + 0.34f*wrap*pan_r*ri + 0.28f*sust*dri)) + m_blend*(mht_k*erb_r[k]*mi);
 
         float pout = 0.0f;
         for (int ch = 0; ch < 8; ++ch) {

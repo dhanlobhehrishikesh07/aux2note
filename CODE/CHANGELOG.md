@@ -1,3 +1,29 @@
+## v090 — Master Reference 6.1.2 Dome, Zero-Click AI Worker & True Per-Bin Dereverb (2026-12-24)
+
+### Audio Quality, Phase & Calibration Upgrades
+* **Silky Overhead Canopy & Warm Coherent Hex Ring (`upmix_612.py`, `native/spatial_accel.c`):**
+  * Added 10th STFT spectral weight `w_ht_lp` (smooth cosine roll-off `6.5 -> 15 kHz`) to remove metallic treble sizzle from `TL/TR` height speakers and keep `FL/FR` dominant and warm across all 6 presets.
+  * Matched Schroeder all-pass polarities across stereo pairs, raised mono widening crossover to `180-320 Hz`, removed `< 160 Hz` bass bleed from `RL/RR`, trimmed `SL/SR` bass bleed, and sped `mono_blend` settling (`0.960 / 0.040`) to eliminate prolonged `±2 Hz` skirts.
+  * Re-voiced all 6 presets (`off`, `music_dome`, `cinema`, `wide_concert`, `subtle`, `mono_dome`) for natural cinema ratios with `max |NumPy - C99| <= 3.6e-7`.
+* **C99 ABI Version Guard (`native/spatial_accel.c`, `spatial_native.py`, `audio_engine.py`, `tab_audio.py`):**
+  * Exported `spatial_accel_version() == 90`; if an older `v088`/`v089` DLL is left behind on Windows, `v090` cleanly logs a warning and falls back to exact v090 NumPy math instead of running mismatched DSP.
+* **Zero-Click AI Worker (`ai_worker.py`):**
+  * Fixed the incomplete crossfade hard-snap pop on fallback transitions using a **sticky equal-power cosine/sine crossfade state machine** (never snaps `_wet_cur` mid-ramp when `_primed == False`).
+  * Increased worker output cushion from `2` hops to **`3` hops (`32 ms`)** and switched the lightweight DSP thread to `NORMAL` priority so Tkinter `AI Live` redraws don't starve it (`fb = 0`).
+* **True Per-Bin Causal Late-Reverb Dereverb — Model 4 (`ai_worker.py`):**
+  * Removed the dry-vocal-dimming `m_voc ** (1 + 0.8 * dereverb)` power curve; replaced with a per-bin decaying peak-envelope + coherence-gated late-reverb tail suppressor that preserves dry vocals at `0 dB` while actively increasing dry-to-tail SNR.
+* **Unity Vocal Preservation & Single-Source Steering (`ai_stem_router.py`, `ai_conductor.py`, `spatial_params.py`):**
+  * Fixed the `-3.2 dB` midrange hole (`500 Hz - 2 kHz`) in `Hybrid 2S/4S` by normalizing phantom-center vocal panning by `sqrt(2)`.
+  * Prevented `StemDomeRouter` from double-mutating `Upmixer612` parameters already steered by `AISceneConductor`.
+  * Anchored `4-Stem` bass cleanly to `FL/FR` (-> `LR4SubTap` subwoofer) and kept `off` + `4S` free of stray `SL/SR` bleed.
+  * Tamed Model 2 sky lift (`0.28 -> 0.20`) and sub boost (`3.0 -> 2.5 dB`); refined defaults `ai_vocal_elev_deg = 4.0`, `ai_music_wrap_boost = 0.14`.
+
+### Sync Resilience & UI Fixes
+* **36 ms Ring Cushion (`dual_output.py`, `live_pc_input.py`):** Raised default `USB` and `Live PC` targets to **`36.0 ms`** (`320 ms` capacity) so `10-20 ms` Windows WASAPI Shared bursts lock cleanly with `0` xruns.
+* **Live PC Dropdown Lock & dBFS Readout (`tab_audio.py`):** Locked the `Isolated PC Source` selector to the actively running device (preventing reversion to `CABLE Input [Loopback]`) and added live `(dBFS)` peak display.
+
+---
+
 ## v089 — Phase B Pro Stability, Model 3 Zero-Spike Worker & Self-Healing 6.1.2 Sync (2026-12-24)
 
 ### Critical Fixes

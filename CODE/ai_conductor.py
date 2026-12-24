@@ -171,7 +171,7 @@ class AISceneConductor:
                 sp_raw = float(np.clip((e_voc - 0.35) * 1.9 * (1.0 - 0.75 * flatness) * (1.0 - 0.9 * e_sub), 0.0, 1.0))
         else: sp_raw = float(np.clip((e_voc - 0.35) * 1.9 * (1.0 - 0.75 * flatness) * (1.0 - 0.9 * e_sub), 0.0, 1.0))
 
-        sky_raw = float(np.clip(e_air * 2.2 + flatness * 0.85 * (1.0 - sp_raw), 0.0, 1.0))
+        sky_raw = float(np.clip(e_air * 1.65 + flatness * 0.65 * (1.0 - sp_raw), 0.0, 1.0))
         sub_raw = float(np.clip((e_sub - 0.22) * 2.4 * min(1.0, rms * 6.0), 0.0, 1.0))
         ring_raw = float(np.clip((1.0 - sp_raw) * (0.45 + 0.55 * min(1.0, rms * 5.0)) * (1.0 - 0.5 * e_sub), 0.0, 1.0))
         if sem_m is not None:
@@ -202,11 +202,11 @@ class AISceneConductor:
         self.frames_processed += 1; self.last_infer_ms = (time.perf_counter() - t0) * 1000.0
 
     def _update_deltas(self):
-        self.vocal_lock_delta = 0.18 * self.speech_prob - 0.08 * self.ring_prob
-        self.wrap_delta = 0.16 * self.ring_prob - 0.10 * self.speech_prob
-        self.height_delta = 0.28 * self.sky_prob - 0.18 * self.speech_prob
-        self.room_er_delta = 0.24 * max(self.sky_prob, self.ring_prob) - 0.22 * self.speech_prob
-        self.sub_boost_db = 3.0 * self.sub_impact_prob
+        self.vocal_lock_delta = 0.18 * self.speech_prob - 0.06 * self.ring_prob
+        self.wrap_delta = 0.14 * self.ring_prob - 0.10 * self.speech_prob
+        self.height_delta = 0.20 * self.sky_prob - 0.16 * self.speech_prob
+        self.room_er_delta = 0.18 * max(self.sky_prob, self.ring_prob) - 0.20 * self.speech_prob
+        self.sub_boost_db = 2.5 * self.sub_impact_prob
 
     def _worker_loop(self):
         while self._running:

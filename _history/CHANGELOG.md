@@ -1,5 +1,11 @@
 # Change log (reconstructed from saved folders)
 
+## M53
+
+v090: overhead and surround tone, dereverb, calibration and sync upgrades.
+
+[Details](versions/M53.md)
+
 ## M52
 
 v089: AI worker no longer causes spikes; 6.1.2 sync repairs itself.

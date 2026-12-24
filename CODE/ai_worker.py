@@ -1,4 +1,4 @@
-"""ai_worker.py (Phase B Pro / v089: Zero-Spike Threaded DSP + Process-Isolated ONNX AI Worker)"""
+"""ai_worker.py (Phase B Pro / v090: Zero-Click Threaded DSP + True Per-Bin Dereverb + ONNX Worker)"""
 import ctypes, math, multiprocessing as mp
 from multiprocessing import shared_memory
 import os, platform, threading, time
@@ -21,12 +21,12 @@ def _set_pid_below_normal_windows(pid: int):
     except Exception: pass
 
 
-def _set_current_thread_below_normal_windows():
+def _set_current_thread_normal_windows():
     if platform.system().lower() != "windows": return
     try:
         k32 = ctypes.windll.kernel32  # type: ignore[attr-defined]
         h = k32.GetCurrentThread()
-        k32.SetThreadPriority(h, -1)  # THREAD_PRIORITY_BELOW_NORMAL
+        k32.SetThreadPriority(h, 0)  # THREAD_PRIORITY_NORMAL (prevents UI redraw starvation -> fb=0)
     except Exception: pass
 
 
@@ -65,24 +65,31 @@ def _win_timer_period(enable: bool):
 
 
 class _SpectralVocalDereverb:
+    """v090 fallback broadband tail gate for external ONNX separators (gentle, preserves dry onset)."""
     def __init__(self, sample_rate: int = 48000):
-        self.sr = int(sample_rate); self._env_fast = 0.0; self._env_slow = 0.0; self._gain_s = 1.0
+        self.sr = int(sample_rate); self._env_fast = 0.0; self._env_peak = 0.0; self._gain_s = 1.0
 
-    def reset(self): self._env_fast = 0.0; self._env_slow = 0.0; self._gain_s = 1.0
+    def reset(self): self._env_fast = 0.0; self._env_peak = 0.0; self._gain_s = 1.0
 
     def process_inplace(self, voc_2ch: np.ndarray, n: int, amount: float):
         amt = max(0.0, min(1.0, float(amount)))
         if n <= 0 or amt < 1e-3: return
         rms = float(np.sqrt(np.mean(voc_2ch[:n] * voc_2ch[:n])))
-        self._env_fast = 0.65 * self._env_fast + 0.35 * rms; self._env_slow = 0.96 * self._env_slow + 0.04 * rms
-        ratio = self._env_fast / (self._env_slow + 1e-6)
-        tgt_g = 1.0 if ratio >= 0.85 else max(1.0 - 0.72 * amt, ratio / 0.85)
-        g0 = self._gain_s; g1 = g0 + 0.25 * (tgt_g - g0); self._gain_s = g1
+        self._env_fast = 0.55 * self._env_fast + 0.45 * rms
+        self._env_peak = max(self._env_fast, 0.985 * self._env_peak)
+        ratio = self._env_fast / (self._env_peak + 1e-6)
+        # Only attenuate decaying tails well below peak envelope (never dims dry vocal)
+        if ratio >= 0.72:
+            tgt_g = 1.0
+        else:
+            tgt_g = max(1.0 - 0.75 * amt, (ratio / 0.72) ** (1.0 + amt))
+        g0 = self._gain_s; g1 = g0 + (0.45 if tgt_g > g0 else 0.22) * (tgt_g - g0); self._gain_s = g1
         if abs(g1 - 1.0) > 1e-4 or abs(g0 - 1.0) > 1e-4:
             voc_2ch[:n] *= np.linspace(g0, g1, n, dtype=np.float32)[:, None]
 
 
 class CausalDspSeparator:
+    """v090 Zero-Coloration Causal STFT 2-Stem/4-Stem Separator + Per-Bin Late-Reverb Dereverb (Model 4)."""
     N_FFT = 512; HOP = 128; N_BINS = N_FFT // 2 + 1
 
     def __init__(self, sample_rate: int = 48000, stems: int = 2):
@@ -97,9 +104,13 @@ class CausalDspSeparator:
         self._ola = np.zeros((self.N_FFT, 8), dtype=np.float32)
         self._p_ll = np.zeros(self.N_BINS, dtype=np.float32); self._p_rr = np.zeros(self.N_BINS, dtype=np.float32); self._p_lr = np.zeros(self.N_BINS, dtype=np.float32)
         self._e_fast = np.zeros(self.N_BINS, dtype=np.float32); self._e_slow = np.zeros(self.N_BINS, dtype=np.float32)
+        # v090 Model 4 per-bin causal late-reverb suppressor state (tau ~ 160 ms @ 48k/128)
+        self._v_env_decay = np.zeros(self.N_BINS, dtype=np.float32)
+        self._v_derev_g = np.ones(self.N_BINS, dtype=np.float32)
+        self._v_decay_coeff = np.float32(math.exp(-float(self.HOP) / (0.160 * float(self.sr))))
         self._Y = np.zeros((8, self.N_BINS), dtype=np.complex64)
         self._in_fifo = np.zeros((4096, 2), dtype=np.float32); self._out_fifo = np.zeros((4096, 8), dtype=np.float32)
-        self._in_len = 0; self._out_len = self.HOP; self._derev = _SpectralVocalDereverb(sample_rate=self.sr)
+        self._in_len = 0; self._out_len = self.HOP
 
     @property
     def algo_latency_samples(self) -> int: return self.N_FFT
@@ -107,7 +118,8 @@ class CausalDspSeparator:
     def reset(self):
         self._frame_in.fill(0.0); self._ola.fill(0.0); self._p_ll.fill(0.0); self._p_rr.fill(0.0); self._p_lr.fill(0.0)
         self._e_fast.fill(0.0); self._e_slow.fill(0.0); self._in_fifo.fill(0.0); self._out_fifo.fill(0.0)
-        self._in_len = 0; self._out_len = self.HOP; self._derev.reset()
+        self._v_env_decay.fill(0.0); self._v_derev_g.fill(1.0)
+        self._in_len = 0; self._out_len = self.HOP
 
     def _process_hop(self, dereverb: float = 0.0):
         np.multiply(self._frame_in[:, 0], self._win, out=self._win_in[0]); np.multiply(self._frame_in[:, 1], self._win, out=self._win_in[1])
@@ -124,8 +136,26 @@ class CausalDspSeparator:
         self._e_fast = np.float32(0.60) * self._e_fast + np.float32(0.40) * mag; self._e_slow = np.float32(0.95) * self._e_slow + np.float32(0.05) * mag
         trans = np.clip(((self._e_fast - self._e_slow) / (self._e_fast + np.float32(1e-7))) * np.float32(2.2), np.float32(0.0), np.float32(1.0))
         m_voc = np.clip(phi_pos * phi_pos * np.power(np.maximum(np.float32(0.0), np.float32(1.0) - abs_psi), np.float32(1.8)) * self._w_voc * (np.float32(1.0) - np.float32(0.65) * trans), np.float32(0.0), np.float32(1.0))
-        if dereverb > 1e-3: m_voc = np.power(m_voc, np.float32(1.0) + np.float32(0.8) * np.float32(max(0.0, min(1.0, dereverb))))
         M = np.float32(0.5) * (L + R); V = m_voc * M; rem_l = L - V; rem_r = R - V
+
+        # v090 Model 4: Per-bin causal late-reverb suppressor (protects dry direct-path vocals at 0 dB!)
+        amt = float(max(0.0, min(1.0, dereverb)))
+        v_mag = np.sqrt((V.real * V.real + V.imag * V.imag) + eps).astype(np.float32, copy=False)
+        self._v_env_decay = np.maximum(v_mag, self._v_env_decay * self._v_decay_coeff)
+        if amt > 1e-3:
+            # Estimate late-tail ratio: when v_mag drops below 0.72 * decaying peak envelope AND/OR coherence falls
+            env_ratio = v_mag / (self._v_env_decay + np.float32(1e-6))
+            # Direct-path gate: 1.0 when env_ratio >= 0.72 (active dry voice), drops smoothly on decaying diffuse tail
+            tail_w = np.clip((np.float32(0.72) - env_ratio) / np.float32(0.45), np.float32(0.0), np.float32(1.0))
+            diff_boost = np.float32(0.55) + np.float32(0.45) * (np.float32(1.0) - phi_pos)
+            g_floor = np.float32(1.0 - 0.80 * amt)
+            tgt = np.clip(np.float32(1.0) - np.float32(amt) * np.float32(0.95) * tail_w * diff_boost, g_floor, np.float32(1.0))
+            alpha_g = np.where(tgt > self._v_derev_g, np.float32(0.60), np.float32(0.24)).astype(np.float32, copy=False)
+            self._v_derev_g = self._v_derev_g + alpha_g * (tgt - self._v_derev_g)
+            V = V * self._v_derev_g
+        else:
+            self._v_derev_g.fill(1.0)
+
         Y = self._Y; Y[0] = V; Y[1] = V
         if self.stems == 2:
             Y[2] = rem_l; Y[3] = rem_r; Y[4].fill(0.0); Y[5].fill(0.0); Y[6].fill(0.0); Y[7].fill(0.0)
@@ -157,7 +187,6 @@ class CausalDspSeparator:
         else:
             if out_len > 0: np.copyto(out_8ch[:out_len], self._out_fifo[:out_len])
             out_8ch[out_len:n] = 0.0; self._out_len = 0
-        if dereverb > 1e-3: self._derev.process_inplace(out_8ch[:, 0:2], n, dereverb)
 
 
 class _OnnxCausalSeparator:
@@ -232,7 +261,7 @@ def _run_worker_loop(hdr: np.ndarray, err_arr: np.ndarray, in_ring: np.ndarray, 
         in_w = int(hdr[0]); in_r = int(hdr[1]); avail = in_w - in_r
         if avail < hop:
             if wake_event is not None:
-                wake_event.wait(timeout=0.002)
+                wake_event.wait(timeout=0.0015)
                 wake_event.clear()
             else:
                 time.sleep(0.001)
@@ -265,7 +294,7 @@ def _run_worker_loop(hdr: np.ndarray, err_arr: np.ndarray, in_ring: np.ndarray, 
 def _worker_thread_main(hdr: np.ndarray, err_arr: np.ndarray, in_ring: np.ndarray, out_ring: np.ndarray,
                         model_spec: Dict[str, Any], sample_rate: int, hop_samples: int, hw_cfg: Dict[str, Any],
                         wake_event: threading.Event):
-    _set_current_thread_below_normal_windows()
+    _set_current_thread_normal_windows()
     try:
         _run_worker_loop(
             hdr, err_arr, in_ring, out_ring, model_spec, sample_rate, hop_samples,
@@ -298,6 +327,8 @@ def _worker_process_main(shm_name: str, model_spec: Dict[str, Any], sample_rate:
 
 
 class AIStemBridge:
+    PREBUF_HOPS = 3  # v090: 3-hop cushion (32 ms @ hop=512) stops jitter fallbacks
+
     def __init__(self, sample_rate: int = 48000, max_block: int = 2048):
         self.sr = int(sample_rate); self.max_block = max(1024, int(max_block))
         self.hw_cfg = reg.detect_hardware_profile()
@@ -308,10 +339,10 @@ class AIStemBridge:
         self._backend_mode = "idle"
         self._spawn_lock = threading.Lock(); self._start_gen = 0; self.is_running = False
         self._started_at = 0.0; self._priming_since = 0.0
-        self._xfade_samples = max(64, int(round(0.010 * self.sr)))
+        self._xfade_samples = max(128, int(round(0.012 * self.sr)))
         self._wet_cur = 0.0; self._primed = False; self._clean_streak = 0
         self.fallback_count = 0; self.in_fallback = False
-        self._bypass_ring = np.zeros((max(8192, self.max_block * 6), 2), dtype=np.float32); self._bypass_w = 0
+        self._bypass_ring = np.zeros((max(12288, self.max_block * 8), 2), dtype=np.float32); self._bypass_w = 0
         self._tmp_bypass = np.zeros((self.max_block, 2), dtype=np.float32); self._tmp_stems = np.zeros((self.max_block, 8), dtype=np.float32)
 
     @property
@@ -322,7 +353,7 @@ class AIStemBridge:
     def total_latency_samples(self) -> int:
         if not self.is_running or self._hdr is None: return 0
         algo = int(self._hdr[15]) if int(self._hdr[5]) == 1 else int(self.model_spec.get("algo_latency_samples", 512))
-        return algo + self.hop_samples * 2
+        return algo + self.hop_samples * self.PREBUF_HOPS
 
     def _spawn_proc(self, gen: int, shm_name: str, model_spec: Dict[str, Any], hop: int, hw: Dict[str, Any]):
         saved_env = {}
@@ -442,6 +473,25 @@ class AIStemBridge:
             try: shm.close(); shm.unlink()
             except Exception: pass
 
+    def _apply_sticky_xfade(self, out_8ch: np.ndarray, st: np.ndarray, bp: np.ndarray, n: int, want_wet: float):
+        """v090: Sticky equal-power cosine/sine crossfade — NEVER hard-snaps _wet_cur mid-ramp!"""
+        w0 = self._wet_cur
+        if w0 == want_wet:
+            if want_wet >= 1.0:
+                np.copyto(out_8ch[:n], st)
+            else:
+                out_8ch[:n].fill(0.0)
+                np.copyto(out_8ch[:n, 2:4], bp)
+            return
+        step = n / float(self._xfade_samples)
+        w1 = min(1.0, w0 + step) if want_wet > w0 else max(0.0, w0 - step)
+        ramp = np.linspace(w0, w1, n, dtype=np.float32)
+        g_wet = np.sin(ramp * np.float32(0.5 * math.pi))[:, None]
+        g_dry = np.cos(ramp * np.float32(0.5 * math.pi))[:, None]
+        np.multiply(st, g_wet, out=out_8ch[:n])
+        out_8ch[:n, 2:4] += bp * g_dry
+        self._wet_cur = w1
+
     def process_block(self, stereo_in: np.ndarray, out_8ch: np.ndarray, frames: int, dereverb: float = 0.0) -> bool:
         n = int(frames)
         if n <= 0: return False
@@ -458,7 +508,9 @@ class AIStemBridge:
 
         hdr = self._hdr
         if not self.is_running or hdr is None or int(hdr[5]) == 0 or int(hdr[14]) != 0:
-            out_8ch[:n].fill(0.0); np.copyto(out_8ch[:n, 2:4], bp); self._primed = False
+            st_dry = self._tmp_stems[:n]; st_dry.fill(0.0); np.copyto(st_dry[:, 2:4], bp)
+            self._apply_sticky_xfade(out_8ch, st_dry, bp, n, 0.0)
+            self._primed = False
             if not self.is_running or (hdr is not None and int(hdr[14]) != 0): self.in_fallback = True
             return False
 
@@ -470,15 +522,20 @@ class AIStemBridge:
         if self._wake_event is not None and (int(hdr[0]) - int(hdr[1])) >= self.hop_samples:
             self._wake_event.set()
 
-        out_w = int(hdr[2]); out_r = int(hdr[3]); avail = out_w - out_r; prebuf_need = max(n, self.hop_samples * 2)
+        out_w = int(hdr[2]); out_r = int(hdr[3]); avail = out_w - out_r
+        prebuf_need = max(n, self.hop_samples * self.PREBUF_HOPS)
         if not self._primed:
             if avail >= prebuf_need:
                 out_r = out_w - prebuf_need; hdr[3] = out_r; avail = prebuf_need; self._primed = True
             else:
-                out_8ch[:n].fill(0.0); np.copyto(out_8ch[:n, 2:4], bp); return False
+                # v090: Finish any downward crossfade smoothly without popping back to wet!
+                st_dry = self._tmp_stems[:n]; st_dry.fill(0.0); np.copyto(st_dry[:, 2:4], bp)
+                self._apply_sticky_xfade(out_8ch, st_dry, bp, n, 0.0)
+                return False
 
         if avail >= n:
-            if avail > self.hop_samples * 4 + n: out_r = out_w - prebuf_need
+            if avail > self.hop_samples * (self.PREBUF_HOPS + 2) + n:
+                out_r = out_w - prebuf_need
             opos = out_r % _RING_CAP; of1 = min(n, _RING_CAP - opos); st = self._tmp_stems[:n]
             np.copyto(st[:of1], self._out_ring[opos:opos + of1])
             if of1 < n: np.copyto(st[of1:n], self._out_ring[:n - of1])
@@ -491,16 +548,7 @@ class AIStemBridge:
             self._priming_since = time.perf_counter()
             want_wet = 0.0; st = self._tmp_stems[:n]; st.fill(0.0); np.copyto(st[:, 2:4], bp)
 
-        w0 = self._wet_cur
-        if w0 == want_wet:
-            if want_wet >= 1.0: np.copyto(out_8ch[:n], st)
-            else: out_8ch[:n].fill(0.0); np.copyto(out_8ch[:n, 2:4], bp)
-        else:
-            step = n / float(self._xfade_samples)
-            w1 = min(1.0, w0 + step) if want_wet > w0 else max(0.0, w0 - step)
-            ramp = np.linspace(w0, w1, n, dtype=np.float32)[:, None]
-            np.multiply(st, ramp, out=out_8ch[:n]); out_8ch[:n, 2:4] += bp * (np.float32(1.0) - ramp)
-            self._wet_cur = w1
+        self._apply_sticky_xfade(out_8ch, st, bp, n, want_wet)
         return self._primed and (not self.in_fallback)
 
     def _read_error(self) -> str:
