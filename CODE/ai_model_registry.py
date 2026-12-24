@@ -106,8 +106,9 @@ def discover_models(models_dir: Optional[str] = None) -> List[Dict[str, Any]]:
     for fn in sorted(os.listdir(mdir)):
         if not fn.lower().endswith(".onnx"):
             continue
-        if "silero_vad" in fn.lower():
-            continue  # Model 1 VAD is managed by AISceneConductor
+        fn_lo = fn.lower()
+        if "silero_vad" in fn_lo or "yamnet" in fn_lo or "semantic_scene" in fn_lo:
+            continue  # Model 1 VAD & Model 2 YAMNet/Semantic are managed by AISceneConductor
         onnx_path = os.path.join(mdir, fn)
         base = os.path.splitext(fn)[0]
         meta_path = os.path.join(mdir, base + ".json")

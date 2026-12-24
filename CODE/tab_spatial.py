@@ -1044,6 +1044,25 @@ class Tab(BaseTab):
                     c.create_oval(vp[0] - rad_v, vp[1] - rad_v, vp[0] + rad_v, vp[1] + rad_v, fill="#7B2CBF", outline="#FFFFFF", width=2)
                     c.create_text(vp[0], vp[1] - rad_v - 10, text=f"AI VOCAL ({float(scene.params['ai_vocal_az_deg']):+.0f}°/{float(scene.params['ai_vocal_elev_deg']):+.0f}°)", fill="#E0AAFF", font=theme.font("SMALL"))
                     self._ai_vocal_hit = (vp[0], vp[1], rad_v)
+            # v091 Phase C1: Render live moving 360° AI Object orb & motion trail
+            if hasattr(self.engine, "spatial_doa_stats") and "ai_immersive_360" in scene.params and float(scene.params["ai_immersive_360"]) > 0.02:
+                doa = self.engine.spatial_doa_stats()
+                if float(doa.get("obj_conf", 0.0)) > 0.08:
+                    o_az = float(doa.get("az_deg", 0.0)); o_el = float(doa.get("elev_deg", 0.0))
+                    o_az_r = math.radians(o_az); o_el_r = math.radians(o_el)
+                    orr = 2.8
+                    ox3 = orr * math.cos(o_el_r) * math.sin(o_az_r)
+                    oy3 = orr * math.cos(o_el_r) * math.cos(o_az_r)
+                    oz3 = orr * math.sin(o_el_r)
+                    op = proj(ox3, oy3, oz3); obase = proj(ox3, oy3, 0.0)
+                    if op is not None:
+                        if obase is not None: c.create_line(obase[0], obase[1], op[0], op[1], fill="#FFD60A", dash=(2, 2), width=1)
+                        ro = 9
+                        c.create_oval(op[0] - ro - 3, op[1] - ro - 3, op[0] + ro + 3, op[1] + ro + 3, outline="#FFD60A", width=2)
+                        c.create_oval(op[0] - ro, op[1] - ro, op[0] + ro, op[1] + ro, fill="#DD6B20", outline="#FFFFFF", width=2)
+                        ev_t = cs.get("top_event_str", "")
+                        o_lbl = f"360° OBJ ({o_az:+.0f}°/{o_el:+.0f}°)" + (f" · {ev_t}" if ev_t else "")
+                        c.create_text(op[0], op[1] - ro - 10, text=o_lbl, fill="#FFD60A", font=theme.font("SMALL"))
         hud_lines = [
             f"3D Stage: {n_3d_active}/{n_tracks} active 3D  |  Mode: {scene.listening_mode.upper()}{bed_note}  |  t = {t_sec:.2f} s" + (f"  |  CB {self.engine.cpu_load() * 100:.0f}% / MT {self.engine.lookahead_cpu_load() * 100:.0f}%" if self.engine.lookahead_active else f"  |  CPU {self.engine.cpu_load() * 100:.0f}%")
         ]

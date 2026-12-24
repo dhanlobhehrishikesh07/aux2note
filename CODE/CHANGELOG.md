@@ -1,3 +1,26 @@
+## v091 — Phase C1 + C2: True 360° Object Immersive Engine & YAMNet 521-Class ONNX (2026-12-24)
+
+### Phase C1: 360° Active Matrix, Binaural HRTF-Pinna DOA & Moving 3D Objects
+* **New `spatial_doa_decoder.py` (`SpatialDOA360` + `compute_612_object_gains`):**
+  * Sub-band **ITD** (Woodworth cross-spectral phase delay, `250-1400 Hz`) + **ILD** (`800-6000 Hz`) localization.
+  * **Active Matrix 360° Surround Decoding** (Dolby Pro Logic II / Logic-7 style `M/S/Quadrature` steering) with active front-channel anti-phase ducking so rear-encoded effects cleanly move behind you to `RL/RR`.
+  * **Binaural 3D Decode Mode (`ai_binaural_decode`):** HRTF pinna front-vs-back (`2-5 kHz` presence vs `6.5-10 kHz` notch) and elevation classifier tailored for headphone-binaural 3D YouTube demos (e.g., 360° voice walks, circling storms, overhead fly-bys).
+  * **Causal Circular Kalman 3D Trajectory Tracker:** Smoothly tracks `(az_deg, elev_deg, obj_conf)` across `±180°` without wrap glitches, projecting moving objects onto all 8 speakers (`FL/FR/SL/SR/RL/RR/TL/TR`) via equal-power 6.1.2 VBAP with zero clicks.
+* **Live 3D Object Visualization (`tab_ai_live.py`, `tab_spatial.py`):**
+  * Added **`Binaural 3D Decode`** toggle and 12th rack slider **`360° Object`** (`ai_immersive_360`) in `AI Live`.
+  * Live moving **`360° OBJ`** orb + motion trail rendered inside both the `AI Live` 6.1.2 Dome Radar and the `3D Stage` room.
+
+### Phase C2: Google YAMNet 521-Class ONNX Semantic Brain & Causal HPSS
+* **Real Semantic AI (`ai_conductor.py`, `tools/fetch_ai_models.py`, `ai_model_registry.py`, `tab_setup.py`):**
+  * Upgraded 1-click `download_ai_models.bat` / `Setup -> 2. Download AI Models` to fetch **Google YAMNet ONNX (~15 MB, Apache 2.0)** + **`yamnet_class_map.csv`** alongside `Silero VAD v5`.
+  * Built-in **AudioSet 521-Class → 6.1.2 Spatial Zone Ontology** automatically routes Rain, Thunder, Aircraft, Helicopters, Birds, and Wind overhead (`TL/TR` Sky Canopy), Crowds/Ocean/Whoosh/Tornado to the `360° Ring`, Explosions/Booms to `.1 Sub`, and Speech to the screen anchor (`FL/FR`).
+  * Live detected sound event readout displayed on Model 2 card in `AI Live` and `3D Stage` HUD.
+* **Causal HPSS Stem Refinement & Mount Auto-Start (`ai_worker.py`, `audio_engine.py`):**
+  * Added spectral-continuity HPSS masking inside 4-Stem `CausalDspSeparator` for cleaner percussive drum vs harmonic music separation.
+  * `AudioEngine.open_stream()` now automatically starts the Model 3 worker if `ai_mode` is already set to `hybrid_2stem` or `hybrid_4stem`, preventing `AI:4S[IDLE]` on relaunch.
+
+---
+
 ## v090 — Master Reference 6.1.2 Dome, Zero-Click AI Worker & True Per-Bin Dereverb (2026-12-24)
 
 ### Audio Quality, Phase & Calibration Upgrades

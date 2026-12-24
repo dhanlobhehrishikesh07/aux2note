@@ -1,8 +1,135 @@
-"""ai_conductor.py (Phase B Pro / v088: 0 ms Multi-Model AI Scene Conductor)"""
+"""ai_conductor.py (Phase C2 / v091: 0 ms Multi-Model AI Scene Conductor + YAMNet 521-Class ONNX)"""
 from collections import deque
-import math, os, threading, time
-from typing import Dict, List, Optional, Tuple
+import csv, math, os, threading, time
+from typing import Any, Dict, List, Optional, Tuple
 import numpy as np
+
+
+# Keyword-based AudioSet 521-class -> 6.1.2 physical spatial zone ontology
+_SKY_KEYWORDS = (
+    "rain", "raindrop", "thunderstorm", "thunder", "aircraft", "airplane", "propeller",
+    "helicopter", "jet engine", "bird", "chirp", "tweet", "crow", "owl", "wind",
+    "fireworks", "choir", "bell", "chime", "wind chime", "singing bowl",
+)
+_SUB_KEYWORDS = (
+    "explosion", "boom", "gunshot", "gunfire", "thunder", "rumble", "bass drum",
+    "drum", "kick", "timpani", "engine", "earthquake", "artillery", "cannon",
+    "sub-bass", "bass guitar", "double bass",
+)
+_RING_KEYWORDS = (
+    "crowd", "applause", "cheering", "chatter", "babble", "traffic", "ocean", "waves",
+    "surf", "stream", "waterfall", "water", "forest", "rustling leaves", "whoosh",
+    "swoosh", "swish", "tornado", "wind noise", "reverb", "echo", "ambient", "outside",
+    "wilderness", "concert", "stadium", "orchestra", "music",
+)
+_MOVING_KEYWORDS = (
+    "aircraft", "airplane", "propeller", "helicopter", "jet", "vehicle", "car passing",
+    "race car", "motorcycle", "train", "siren", "ambulance", "police car", "fire engine",
+    "whoosh", "swoosh", "fly", "buzz", "insect", "bee", "mosquito", "bird flight", "wings",
+)
+_SPEECH_KEYWORDS = (
+    "speech", "narration", "monologue", "conversation", "singing", "whispering",
+    "laughter", "chuckle", "shout", "yell", "screaming",
+)
+
+
+def classify_yamnet_scores_612(
+    scores_521: np.ndarray,
+    class_names: List[str],
+    zone_masks: Optional[Dict[str, np.ndarray]] = None,
+) -> Dict[str, Any]:
+    """Map a 521-class YAMNet probability vector into 6.1.2 spatial zone probabilities & top events."""
+    sc = np.asarray(scores_521, dtype=np.float32).ravel()
+    n = min(len(sc), len(class_names)) if class_names else len(sc)
+    if n == 0:
+        return {"sky": 0.0, "sub": 0.0, "ring": 0.0, "moving": 0.0, "speech": 0.0, "top_events": []}
+
+    if zone_masks is not None:
+        def _zone(k: str) -> float:
+            m = zone_masks.get(k)
+            if m is None or len(m) == 0:
+                return 0.0
+            vals = sc[m]
+            if vals.size == 0:
+                return 0.0
+            # Combine strongest class + top-3 sum boost for confident scene detection
+            mx = float(np.max(vals))
+            s3 = float(np.sum(np.sort(vals)[-3:]))
+            return float(np.clip(max(mx, 0.55 * s3), 0.0, 1.0))
+
+        sky_p = _zone("sky")
+        sub_p = _zone("sub")
+        ring_p = _zone("ring")
+        mov_p = _zone("moving")
+        sp_p = _zone("speech")
+    else:
+        sky_p = sub_p = ring_p = mov_p = sp_p = 0.0
+
+    # Top 3 meaningful events (skip generic "Silence" if something active exists)
+    top_idx = np.argsort(sc[:n])[::-1][:6]
+    top_events: List[Tuple[str, float]] = []
+    for idx in top_idx:
+        p = float(sc[idx])
+        if p < 0.08:
+            break
+        nm = class_names[int(idx)] if int(idx) < len(class_names) else f"Class {int(idx)}"
+        if nm.lower() == "silence" and len(top_events) > 0:
+            continue
+        top_events.append((nm, round(p, 3)))
+        if len(top_events) >= 3:
+            break
+    return {
+        "sky": sky_p, "sub": sub_p, "ring": ring_p, "moving": mov_p, "speech": sp_p,
+        "top_events": top_events,
+    }
+
+
+def build_yamnet_zone_masks(class_names: List[str]) -> Dict[str, np.ndarray]:
+    """Precompute fast integer index arrays for each 6.1.2 spatial zone."""
+    zones = {"sky": [], "sub": [], "ring": [], "moving": [], "speech": []}
+    for i, raw in enumerate(class_names):
+        lo = raw.strip().lower()
+        if any(k in lo for k in _SKY_KEYWORDS):
+            zones["sky"].append(i)
+        if any(k in lo for k in _SUB_KEYWORDS):
+            zones["sub"].append(i)
+        if any(k in lo for k in _RING_KEYWORDS):
+            zones["ring"].append(i)
+        if any(k in lo for k in _MOVING_KEYWORDS):
+            zones["moving"].append(i)
+        if any(k in lo for k in _SPEECH_KEYWORDS):
+            zones["speech"].append(i)
+    return {k: np.array(v, dtype=np.int32) for k, v in zones.items()}
+
+
+def load_yamnet_class_map(csv_path: str) -> List[str]:
+    names: List[str] = []
+    if os.path.isfile(csv_path):
+        try:
+            with open(csv_path, "r", encoding="utf-8", errors="replace") as fh:
+                reader = csv.reader(fh)
+                header = next(reader, None)
+                for row in reader:
+                    if len(row) >= 3:
+                        names.append(row[2].strip())
+        except Exception:
+            names = []
+    if not names:
+        # Canonical fallback indices if CSV was not copied (covers Speech, Music, Bird, Rain, Thunder, Aircraft, Explosion)
+        names = [f"AudioSet_{i}" for i in range(521)]
+        for idx, nm in (
+            (0, "Speech"), (24, "Singing"), (106, "Bird"), (107, "Bird vocalization"),
+            (132, "Music"), (156, "Drum"), (160, "Bass drum"), (277, "Wind"),
+            (279, "Thunderstorm"), (280, "Thunder"), (282, "Rain"), (283, "Raindrop"),
+            (288, "Ocean"), (300, "Vehicle"), (316, "Siren"), (328, "Aircraft"),
+            (329, "Aircraft engine"), (330, "Jet engine"), (331, "Propeller"),
+            (332, "Helicopter"), (333, "Fixed-wing aircraft"), (420, "Explosion"),
+            (421, "Gunshot"), (425, "Fireworks"), (426, "Boom"), (480, "Whoosh"),
+            (63, "Applause"), (64, "Cheering"), (65, "Crowd"),
+        ):
+            if idx < len(names):
+                names[idx] = nm
+    return names
 
 
 class _LockFreeMono16kRing:
@@ -70,6 +197,42 @@ class _SileroVadWrapper:
         self._h, self._c = h, c; return float(np.clip(out.ravel()[0], 0.0, 1.0))
 
 
+class _YamnetOnnxWrapper:
+    """Google YAMNet 521-Class AudioSet ONNX wrapper (supports fixed [15600] & dynamic [N] waveform graphs)."""
+
+    WIN_SAMPLES = 15600  # 0.975 s @ 16 kHz
+
+    def __init__(self, model_path: str, class_map_path: str = ""):
+        import onnxruntime as ort  # type: ignore
+        opts = ort.SessionOptions()
+        opts.intra_op_num_threads = 1; opts.inter_op_num_threads = 1
+        opts.enable_mem_pattern = True; opts.log_severity_level = 3
+        self.sess = ort.InferenceSession(model_path, sess_options=opts, providers=["CPUExecutionProvider"])
+        inp0 = self.sess.get_inputs()[0]
+        self._in_name = inp0.name
+        self._in_shape = list(inp0.shape)
+        self._needs_batch_dim = (len(self._in_shape) == 2)
+        self.class_names = load_yamnet_class_map(class_map_path)
+        self.zone_masks = build_yamnet_zone_masks(self.class_names)
+        # Warm-up inference
+        _ = self.infer(np.zeros(self.WIN_SAMPLES, dtype=np.float32))
+
+    def infer(self, win_16k: np.ndarray) -> Dict[str, Any]:
+        w = np.asarray(win_16k, dtype=np.float32).ravel()
+        if w.size < self.WIN_SAMPLES:
+            buf = np.zeros(self.WIN_SAMPLES, dtype=np.float32)
+            buf[-w.size:] = w
+            w = buf
+        elif w.size > self.WIN_SAMPLES:
+            w = w[-self.WIN_SAMPLES:]
+        feed = w.reshape(1, -1) if self._needs_batch_dim else w
+        outs = self.sess.run(None, {self._in_name: feed})
+        scores = np.asarray(outs[0], dtype=np.float32)
+        if scores.ndim >= 2:
+            scores = np.mean(scores, axis=0)
+        return classify_yamnet_scores_612(scores, self.class_names, self.zone_masks)
+
+
 class _SemanticOnnxWrapper:
     def __init__(self, model_path: str):
         import onnxruntime as ort  # type: ignore
@@ -84,12 +247,12 @@ class _SemanticOnnxWrapper:
 
 
 class AISceneConductor:
-    FRAME_16K = 512; N_VIZ_BANDS = 32
+    FRAME_16K = 512; N_VIZ_BANDS = 32; YAMNET_WIN = 15600
 
     def __init__(self, sample_rate: int = 48000, models_dir: Optional[str] = None):
         self.sr = int(sample_rate); self.models_dir = models_dir or os.path.join(os.path.dirname(os.path.abspath(__file__)), "models")
         self.ring = _LockFreeMono16kRing(sample_rate=self.sr); self._lock = threading.Lock()
-        self._vad_onnx = self._sem_onnx = None
+        self._vad_onnx = self._sem_onnx = self._yamnet_onnx = None
         self.vad_backend = "formant_dsp"; self.vad_error = ""; self.semantic_backend = "multiband_dsp"; self.semantic_error = ""
         self.reload_models()
 
@@ -97,6 +260,9 @@ class AISceneConductor:
         self._freqs = np.fft.rfftfreq(self.FRAME_16K, d=1.0 / 16000.0).astype(np.float32); self._prev_mag = np.zeros(self.FRAME_16K // 2 + 1, dtype=np.float32)
         self._b_sub = (self._freqs >= 30.0) & (self._freqs < 120.0); self._b_voc = (self._freqs >= 250.0) & (self._freqs < 3200.0); self._b_air = (self._freqs >= 3800.0) & (self._freqs < 7800.0)
         self._sem_buf = np.zeros(4096, dtype=np.float32); self._sem_hop_cnt = 0
+        self._yam_buf = np.zeros(self.YAMNET_WIN, dtype=np.float32); self._yam_hop_cnt = 0
+        self._yam_last: Dict[str, Any] = {"sky": 0.0, "sub": 0.0, "ring": 0.0, "moving": 0.0, "speech": 0.0, "top_events": []}
+        self.yamnet_infer_ms = 0.0
 
         edges = np.geomspace(30.0, 7800.0, self.N_VIZ_BANDS + 1); self.band_centers_hz = np.sqrt(edges[:-1] * edges[1:]).astype(np.float32)
         self._band_slices: List[Tuple[int, int]] = []; n_bins = len(self._freqs)
@@ -108,6 +274,8 @@ class AISceneConductor:
         self.viz_enabled = False; self.band_levels = np.zeros(self.N_VIZ_BANDS, dtype=np.float32)
         self.band_zones = ["ring"] * self.N_VIZ_BANDS; self.history = deque(maxlen=120)
         self.speech_prob = self.sky_prob = self.sub_impact_prob = self.ring_prob = self.onset_density = 0.0
+        self.moving_obj_prob = 0.0
+        self.top_events: List[Tuple[str, float]] = []
         self.vocal_lock_delta = self.wrap_delta = self.height_delta = self.room_er_delta = self.sub_boost_db = 0.0
         self.last_infer_ms = 0.0; self.frames_processed = 0; self._running = False; self._thread = None
 
@@ -120,12 +288,24 @@ class AISceneConductor:
                 except ImportError: self.vad_error = "onnxruntime not installed (click 'Install onnxruntime' in Setup tab)"
                 except Exception as exc: self.vad_error = f"Silero VAD load error: {exc}"
             else: self.vad_error = "silero_vad_v5.onnx not found (click 'Download Models' in Setup tab)"
+
+            self._yamnet_onnx = None; self._sem_onnx = None
+            self.semantic_backend = "multiband_dsp"; self.semantic_error = ""
+            yam_p = os.path.join(self.models_dir, "yamnet.onnx")
+            yam_csv = os.path.join(self.models_dir, "yamnet_class_map.csv")
             sem_p = os.path.join(self.models_dir, "semantic_scene.onnx")
-            self._sem_onnx = None; self.semantic_backend = "multiband_dsp"; self.semantic_error = ""
-            if os.path.isfile(sem_p):
+            if os.path.isfile(yam_p):
+                try:
+                    self._yamnet_onnx = _YamnetOnnxWrapper(yam_p, yam_csv)
+                    self.semantic_backend = "yamnet_521_onnx"
+                except ImportError:
+                    self.semantic_error = "onnxruntime not installed (click 'Install onnxruntime' in Setup tab)"
+                except Exception as exc:
+                    self.semantic_error = f"YAMNet ONNX load error: {exc}"
+            elif os.path.isfile(sem_p):
                 try: self._sem_onnx = _SemanticOnnxWrapper(sem_p); self.semantic_backend = "semantic_scene_onnx"
                 except Exception as exc: self.semantic_error = f"Semantic ONNX load error: {exc}"
-        return {"vad_backend": self.vad_backend, "vad_error": self.vad_error, "semantic_backend": self.semantic_backend}
+        return {"vad_backend": self.vad_backend, "vad_error": self.vad_error, "semantic_backend": self.semantic_backend, "semantic_error": self.semantic_error}
 
     def start(self):
         if self._running: return
@@ -138,9 +318,12 @@ class AISceneConductor:
 
     def reset(self):
         self.ring.reset(); self._prev_mag.fill(0.0); self._sem_buf.fill(0.0); self._sem_hop_cnt = 0
+        self._yam_buf.fill(0.0); self._yam_hop_cnt = 0
+        self._yam_last = {"sky": 0.0, "sub": 0.0, "ring": 0.0, "moving": 0.0, "speech": 0.0, "top_events": []}
         with self._lock:
             if self._vad_onnx is not None: self._vad_onnx.reset()
         self.speech_prob = self.sky_prob = self.sub_impact_prob = self.ring_prob = self.onset_density = 0.0
+        self.moving_obj_prob = 0.0; self.top_events = []
         self.vocal_lock_delta = self.wrap_delta = self.height_delta = self.room_er_delta = self.sub_boost_db = 0.0
         self.band_levels.fill(0.0); self.history.clear()
 
@@ -154,7 +337,8 @@ class AISceneConductor:
         if rms < 1e-4:
             self.speech_prob = self._smooth_asym(self.speech_prob, 0.0); self.sky_prob = self._smooth_asym(self.sky_prob, 0.0)
             self.sub_impact_prob = self._smooth_asym(self.sub_impact_prob, 0.0); self.ring_prob = self._smooth_asym(self.ring_prob, 0.0)
-            self.onset_density = self._smooth_asym(self.onset_density, 0.0); self._update_deltas()
+            self.onset_density = self._smooth_asym(self.onset_density, 0.0); self.moving_obj_prob = self._smooth_asym(self.moving_obj_prob, 0.0)
+            self._update_deltas()
             if self.viz_enabled: self.band_levels *= np.float32(0.80); self.history.append((self.speech_prob, self.sky_prob, self.sub_impact_prob, self.ring_prob))
             self.frames_processed += 1; self.last_infer_ms = (time.perf_counter() - t0) * 1000.0; return
 
@@ -163,18 +347,41 @@ class AISceneConductor:
         flatness = float(np.clip(math.exp(float(np.mean(np.log(pwr[2:] + 1e-12)))) / (float(np.mean(pwr[2:])) + 1e-12), 0.0, 1.0))
         flux = float(np.mean(np.maximum(0.0, spec - self._prev_mag))) / (float(np.mean(spec)) + 1e-6); np.copyto(self._prev_mag, spec)
 
-        with self._lock: vad_m = self._vad_onnx; sem_m = self._sem_onnx
+        with self._lock:
+            vad_m = self._vad_onnx; sem_m = self._sem_onnx; yam_m = self._yamnet_onnx
         if vad_m is not None:
             try: sp_raw = vad_m.infer(frame_512)
             except Exception as exc:
                 self.vad_error = f"VAD runtime error: {exc}"
                 sp_raw = float(np.clip((e_voc - 0.35) * 1.9 * (1.0 - 0.75 * flatness) * (1.0 - 0.9 * e_sub), 0.0, 1.0))
-        else: sp_raw = float(np.clip((e_voc - 0.35) * 1.9 * (1.0 - 0.75 * flatness) * (1.0 - 0.9 * e_sub), 0.0, 1.0))
+        else:
+            sp_raw = float(np.clip((e_voc - 0.35) * 1.9 * (1.0 - 0.75 * flatness) * (1.0 - 0.9 * e_sub), 0.0, 1.0))
 
         sky_raw = float(np.clip(e_air * 1.65 + flatness * 0.65 * (1.0 - sp_raw), 0.0, 1.0))
         sub_raw = float(np.clip((e_sub - 0.22) * 2.4 * min(1.0, rms * 6.0), 0.0, 1.0))
         ring_raw = float(np.clip((1.0 - sp_raw) * (0.45 + 0.55 * min(1.0, rms * 5.0)) * (1.0 - 0.5 * e_sub), 0.0, 1.0))
-        if sem_m is not None:
+        mov_raw = float(np.clip(flux * 0.45 * (1.0 - 0.5 * sp_raw) + 0.35 * flatness, 0.0, 1.0))
+
+        if yam_m is not None:
+            self._yam_buf[:-512] = self._yam_buf[512:]
+            self._yam_buf[-512:] = frame_512
+            self._yam_hop_cnt += 1
+            # Run YAMNet every 15 hops (~0.48 s) -> < 1.5% of 1 core!
+            if self._yam_hop_cnt >= 15:
+                self._yam_hop_cnt = 0
+                try:
+                    ty0 = time.perf_counter()
+                    self._yam_last = yam_m.infer(self._yam_buf)
+                    self.yamnet_infer_ms = (time.perf_counter() - ty0) * 1000.0
+                    self.top_events = list(self._yam_last.get("top_events", []))
+                except Exception as exc:
+                    self.semantic_error = f"YAMNet runtime error: {exc}"
+            yl = self._yam_last
+            sky_raw = float(np.clip(0.75 * float(yl.get("sky", 0.0)) + 0.25 * sky_raw, 0.0, 1.0))
+            sub_raw = float(np.clip(0.65 * float(yl.get("sub", 0.0)) + 0.35 * sub_raw, 0.0, 1.0))
+            ring_raw = float(np.clip(0.65 * float(yl.get("ring", 0.0)) + 0.35 * ring_raw, 0.0, 1.0))
+            mov_raw = float(np.clip(0.75 * float(yl.get("moving", 0.0)) + 0.25 * mov_raw, 0.0, 1.0))
+        elif sem_m is not None:
             self._sem_buf[:-512] = self._sem_buf[512:]; self._sem_buf[-512:] = frame_512; self._sem_hop_cnt += 1
             if self._sem_hop_cnt >= 8:
                 self._sem_hop_cnt = 0
@@ -182,10 +389,21 @@ class AISceneConductor:
                     sky_o, sub_o, ring_o = sem_m.infer(self._sem_buf)
                     sky_raw = 0.65 * sky_o + 0.35 * sky_raw; sub_raw = 0.65 * sub_o + 0.35 * sub_raw; ring_raw = 0.65 * ring_o + 0.35 * ring_raw
                 except Exception as exc: self.semantic_error = f"Semantic runtime error: {exc}"
+        else:
+            # Friendly DSP acoustic scene label when YAMNet isn't downloaded yet
+            dsp_ev = []
+            if sky_raw > 0.35: dsp_ev.append(("Sky/Air", round(sky_raw, 2)))
+            if sub_raw > 0.35: dsp_ev.append(("Sub Impact", round(sub_raw, 2)))
+            if sp_raw > 0.45: dsp_ev.append(("Dialogue", round(sp_raw, 2)))
+            if ring_raw > 0.35: dsp_ev.append(("360° Ring", round(ring_raw, 2)))
+            dsp_ev.sort(key=lambda x: -x[1])
+            self.top_events = dsp_ev[:2]
 
         self.speech_prob = self._smooth_asym(self.speech_prob, sp_raw); self.sky_prob = self._smooth_asym(self.sky_prob, sky_raw)
         self.sub_impact_prob = self._smooth_asym(self.sub_impact_prob, sub_raw); self.ring_prob = self._smooth_asym(self.ring_prob, ring_raw)
-        self.onset_density = self._smooth_asym(self.onset_density, min(1.0, flux * 0.5)); self._update_deltas()
+        self.onset_density = self._smooth_asym(self.onset_density, min(1.0, flux * 0.5))
+        self.moving_obj_prob = self._smooth_asym(self.moving_obj_prob, mov_raw)
+        self._update_deltas()
 
         if self.viz_enabled:
             zones = []
@@ -229,11 +447,16 @@ class AISceneConductor:
         return {"band_levels": self.band_levels.copy(), "band_zones": list(self.band_zones), "band_centers_hz": self.band_centers_hz, "history": list(self.history)}
 
     def status_dict(self) -> Dict[str, object]:
+        ev_str = " · ".join(f"{nm} {int(round(p * 100))}%" for nm, p in self.top_events[:2]) if self.top_events else ""
         return {
-            "vad_backend": self.vad_backend, "vad_error": self.vad_error, "semantic_backend": self.semantic_backend, "semantic_error": self.semantic_error,
+            "vad_backend": self.vad_backend, "vad_error": self.vad_error,
+            "semantic_backend": self.semantic_backend, "semantic_error": self.semantic_error,
             "speech_prob": round(float(self.speech_prob), 3), "sky_prob": round(float(self.sky_prob), 3),
             "sub_impact_prob": round(float(self.sub_impact_prob), 3), "ring_prob": round(float(self.ring_prob), 3),
+            "moving_obj_prob": round(float(self.moving_obj_prob), 3),
             "onset_density": round(float(self.onset_density), 3),
+            "top_events": list(self.top_events), "top_event_str": ev_str,
+            "yamnet_infer_ms": round(float(self.yamnet_infer_ms), 2),
             "vocal_lock_delta": round(float(self.vocal_lock_delta), 3), "wrap_delta": round(float(self.wrap_delta), 3),
             "height_delta": round(float(self.height_delta), 3), "room_er_delta": round(float(self.room_er_delta), 3),
             "sub_boost_db": round(float(self.sub_boost_db), 2), "infer_ms": round(float(self.last_infer_ms), 3),

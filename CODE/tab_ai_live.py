@@ -10,7 +10,7 @@ ALL_AI_SLIDERS = (
     ("ai_conductor_strength", "Conductor"), ("ai_semantic_height", "Sky Lift"), ("ai_semantic_sub", "Sub Impact"),
     ("ai_blend", "AI Blend"), ("ai_vocal_gain_db", "Vocal dB"), ("ai_vocal_elev_deg", "Vocal Elev°"),
     ("ai_vocal_az_deg", "Vocal Az°"), ("ai_dialogue_dereverb", "Dereverb M4"), ("ai_music_wrap_boost", "Music Boost"),
-    ("ai_bass_sub_boost_db", "Bass Sub dB"), ("ai_drum_punch", "Drum Punch"),
+    ("ai_bass_sub_boost_db", "Bass Sub dB"), ("ai_drum_punch", "Drum Punch"), ("ai_immersive_360", "360° Object"),
 )
 AI_MODES = (
     ("off", "Off (Layer 1 Math)"), ("conductor_0ms", "AI Conductor (0 ms)"),
@@ -38,6 +38,13 @@ class Tab(BaseTab):
         self.mode_var = tk.StringVar(value=AI_MODES[0][1])
         self.mode_combo = ttk.Combobox(bar, textvariable=self.mode_var, state="readonly", width=23, values=[v for _, v in AI_MODES])
         self.mode_combo.pack(side="left", padx=(12, 8)); self.mode_combo.bind("<<ComboboxSelected>>", self._on_mode_change)
+        self.binaural_var = tk.BooleanVar(value=False)
+        self.binaural_chk = tk.Checkbutton(
+            bar, text="Binaural 3D Decode", variable=self.binaural_var, command=self._on_binaural_toggle,
+            bg=p["surface1"], fg="#00E5FF", selectcolor=p["surface2"], activebackground=p["surface1"],
+            activeforeground="#00E5FF", font=theme.font("SMALL"),
+        )
+        self.binaural_chk.pack(side="left", padx=(4, 8))
         self.guard_badge = tk.Label(bar, text="AUDIO PRIORITY: ACTIVE", bg="#00AA55", fg="white", font=theme.font("SMALL"), padx=8, pady=2)
         self.guard_badge.pack(side="right", padx=(6, 0))
         self.pause_btn = tk.Button(bar, text="Pause Visuals", command=self._toggle_pause, bg=p["surface2"], fg=p["text"], relief="flat", font=theme.font("SMALL"), padx=8, pady=2)
@@ -115,6 +122,11 @@ class Tab(BaseTab):
                 self.engine.stop_ai_worker()
         self._mirror_other_tabs()
 
+    def _on_binaural_toggle(self):
+        if self._syncing: return
+        self._params().set("ai_binaural_decode", bool(self.binaural_var.get()), strict=False)
+        self._mirror_other_tabs()
+
     def _on_slider(self, key):
         if self._syncing: return
         self._params().set(key, float(self.vars[key].get()), strict=False); self._mirror_other_tabs()
@@ -129,6 +141,8 @@ class Tab(BaseTab):
         try:
             ps = self._params(); mk = str(ps["ai_mode"]) if "ai_mode" in ps else "off"
             self.mode_var.set(dict(AI_MODES).get(mk, AI_MODES[0][1]))
+            if "ai_binaural_decode" in ps:
+                self.binaural_var.set(bool(ps["ai_binaural_decode"]))
             for k, v in self.vars.items():
                 if k in ps: v.set(float(ps[k]))
         finally: self._syncing = False
@@ -143,8 +157,11 @@ class Tab(BaseTab):
         cs = self.engine.ai_conductor_stats(); ws = self.engine.ai_worker_stats(); ps = self._params()
         self._m_cards["m1"][0].set(f"{cs.get('vad_backend', 'formant_dsp')} | Speech {cs.get('speech_prob',0)*100:.0f}%")
         self._m_cards["m1"][1].set(f"0 ms lag | {cs.get('infer_ms',0):.2f} ms/frame")
-        self._m_cards["m2"][0].set(f"{cs.get('semantic_backend', 'multiband_dsp')}")
-        self._m_cards["m2"][1].set(f"Sky {cs.get('sky_prob',0)*100:.0f}% | Sub {cs.get('sub_impact_prob',0)*100:.0f}% | Ring {cs.get('ring_prob',0)*100:.0f}%")
+        ev_s = cs.get("top_event_str", "")
+        sem_be = cs.get("semantic_backend", "multiband_dsp")
+        self._m_cards["m2"][0].set(f"{sem_be} | {ev_s}" if ev_s else str(sem_be))
+        doa = self.engine.spatial_doa_stats() if hasattr(self.engine, "spatial_doa_stats") else {}
+        self._m_cards["m2"][1].set(f"Sky {cs.get('sky_prob',0)*100:.0f}% | Sub {cs.get('sub_impact_prob',0)*100:.0f}% | 360° Az {doa.get('az_deg',0):+.0f}° El {doa.get('elev_deg',0):+.0f}°")
         self._m_cards["m3"][0].set(f"[{ws.get('state', 'IDLE')}] {ws.get('stems', 2)}-Stem (hop {ws.get('hop_samples', 512)})")
         self._m_cards["m3"][1].set(f"{ws.get('infer_ms',0):.2f}ms | RTF={ws.get('rtf',0):.2f} | PDC={ws.get('latency_ms',0):.0f}ms | fb={ws.get('fallbacks',0)}")
         dv = float(ps["ai_dialogue_dereverb"]) if "ai_dialogue_dereverb" in ps else 0.0
@@ -210,6 +227,25 @@ class Tab(BaseTab):
             ar = math.radians(az); x = cx + rad * rf * math.sin(ar); y = cy - rad * rf * math.cos(ar); r_dot = 7 + int(min(1.0, pk) * 9)
             c.create_oval(x - r_dot, y - r_dot, x + r_dot, y + r_dot, fill=col if pk > 0.02 else "#1A202C", outline=col, width=2)
             c.create_text(x, y, text=nm, fill="#000000" if pk > 0.15 else "#E2E8F0", font=theme.font("SMALL"))
+        # v091 Phase C1: Live Moving 360° AI Object marker + motion trail inside radar!
+        doa = self.engine.spatial_doa_stats() if hasattr(self.engine, "spatial_doa_stats") else None
+        ps = self._params()
+        if doa and str(ps["ai_mode"]) != "off" and float(ps["ai_immersive_360"]) > 0.02 and float(doa.get("obj_conf", 0.0)) > 0.08:
+            trail = doa.get("trail") or []
+            if len(trail) >= 2:
+                pts = []
+                for t_az, t_el, _tc in trail[-12:]:
+                    trf = max(0.30, 0.92 - 0.50 * (max(0.0, float(t_el)) / 45.0))
+                    tar = math.radians(float(t_az))
+                    pts.extend((cx + rad * trf * math.sin(tar), cy - rad * trf * math.cos(tar)))
+                if len(pts) >= 4:
+                    c.create_line(*pts, fill="#FFD60A", width=1, dash=(2, 2))
+            o_az = float(doa.get("az_deg", 0.0)); o_el = float(doa.get("elev_deg", 0.0))
+            orf = max(0.28, 0.92 - 0.50 * (max(0.0, o_el) / 45.0))
+            oar = math.radians(o_az)
+            ox = cx + rad * orf * math.sin(oar); oy = cy - rad * orf * math.cos(oar)
+            c.create_oval(ox - 6, oy - 6, ox + 6, oy + 6, fill="#FFD60A", outline="#FFFFFF", width=2)
+            c.create_text(cx, h - 9, text=f"360° OBJ: {o_az:+.0f}° / El {o_el:+.0f}°", fill="#FFD60A", font=theme.font("SMALL"))
 
     def on_show(self): self.sync_ai(); self._sync_viz_flag(); self.redraw_all()
     def on_hide(self):

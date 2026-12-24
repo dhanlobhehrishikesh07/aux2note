@@ -108,7 +108,12 @@ class Tab(BaseTab):
         if cs.get("vad_backend") == "silero_vad_v5_onnx": self._set_row("model1_vad", "PASS", f"Silero VAD v5 ONNX ACTIVE (64-sample context) | infer={cs.get('infer_ms', 0.0):.2f} ms"); pass_cnt += 1
         else: self._set_row("model1_vad", "WARN", f"Fallback: formant_dsp ({cs.get('vad_error') or 'built-in formant DSP'})")
 
-        self._set_row("model2_sem", "PASS", f"ACTIVE ({cs.get('semantic_backend', 'multiband_dsp')}) | Sky={cs.get('sky_prob',0)*100:.0f}% Sub={cs.get('sub_impact_prob',0)*100:.0f}% Ring={cs.get('ring_prob',0)*100:.0f}%"); pass_cnt += 1
+        sem_be = cs.get("semantic_backend", "multiband_dsp")
+        if sem_be == "yamnet_521_onnx":
+            self._set_row("model2_sem", "PASS", f"YAMNet 521-Class ONNX ACTIVE ({cs.get('yamnet_infer_ms', 0.0):.1f} ms) | {cs.get('top_event_str') or 'Listening...'}")
+        else:
+            self._set_row("model2_sem", "PASS", f"ACTIVE ({sem_be}) | Click '2. Download AI Models' to upgrade to YAMNet 521-Class ONNX")
+        pass_cnt += 1
 
         models = reg.discover_models()
         ws = self.engine.ai_worker_stats() if hasattr(self.engine, "ai_worker_stats") else {"state": "IDLE"}

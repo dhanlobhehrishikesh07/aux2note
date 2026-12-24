@@ -160,8 +160,14 @@ class CausalDspSeparator:
         if self.stems == 2:
             Y[2] = rem_l; Y[3] = rem_r; Y[4].fill(0.0); Y[5].fill(0.0); Y[6].fill(0.0); Y[7].fill(0.0)
         else:
+            # v091 Causal HPSS: combine temporal onset (trans) with spectral broadband continuity
+            # (harmonic notes are narrowband peaks; percussive hits span neighboring bins simultaneously)
+            mag_smooth = np.empty_like(mag)
+            mag_smooth[0] = mag[0]; mag_smooth[-1] = mag[-1]
+            mag_smooth[1:-1] = np.float32(0.25) * mag[:-2] + np.float32(0.50) * mag[1:-1] + np.float32(0.25) * mag[2:]
+            perc_hpss = np.clip(trans * np.clip(mag_smooth / (mag + np.float32(1e-7)), np.float32(0.45), np.float32(1.25)), np.float32(0.0), np.float32(1.0))
             b_l = self._w_bass * rem_l; b_r = self._w_bass * rem_r; rem2_l = rem_l - b_l; rem2_r = rem_r - b_r
-            d_l = trans * self._w_drum * rem2_l; d_r = trans * self._w_drum * rem2_r
+            d_l = perc_hpss * self._w_drum * rem2_l; d_r = perc_hpss * self._w_drum * rem2_r
             Y[2] = rem2_l - d_l; Y[3] = rem2_r - d_r; Y[4] = d_l; Y[5] = d_r; Y[6] = b_l; Y[7] = b_r
         yt = sp_fft.irfft(Y, n=self.N_FFT, axis=1); yt *= self._win[None, :]; self._ola += yt.T
 

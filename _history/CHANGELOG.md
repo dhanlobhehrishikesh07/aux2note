@@ -1,5 +1,11 @@
 # Change log (reconstructed from saved folders)
 
+## M54
+
+v091: 360 degree object engine and a 521-class sound classification model.
+
+[Details](versions/M54.md)
+
 ## M53
 
 v090: overhead and surround tone, dereverb, calibration and sync upgrades.
