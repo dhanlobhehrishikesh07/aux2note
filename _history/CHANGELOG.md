@@ -1,5 +1,11 @@
 # Change log (reconstructed from saved folders)
 
+## M58
+
+v095: removes audio overruns by moving more work to C99 without holding the Python lock.
+
+[Details](versions/M58.md)
+
 ## M57
 
 v094: ten models; exact delay alignment keeps vocals out of the rear speakers.

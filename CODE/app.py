@@ -461,7 +461,7 @@ class LiveLooperApp:
         usb_keys = (
             "usb_enabled", "usb_device", "usb_hostapi", "dh612_latency_mode", "dh612_align_delay_ms", "usb_ratio_cache",
             "live_pc_enabled", "live_pc_device", "live_pc_backend", "live_pc_gain_db", "live_pc_ratio_cache",
-            "ai_model_id", "ai_threads",
+            "ai_model_id", "ai_threads", "ai_worker_process",
             "dh_column_map", "upmix_preset", "ai_mode", "ai_binaural_decode",
             "ai_rear_focus", "ai_height_focus", "ai_lfe_subharm", "ai_room_fdn", "ai_auto_lufs", "ai_immersive_360",
         )
@@ -1297,11 +1297,12 @@ class LiveLooperApp:
         self.settings = dict(cur)
         settings_store.save_settings(cur)
 
-    def save_ai_settings(self, model_id=None, threads=None):
+    def save_ai_settings(self, model_id=None, threads=None, worker_process=None):
         cur = settings_store.load_settings()
         if hasattr(self, "audio_panel"): cur.update(self.audio_panel.get_settings())
         if model_id is not None: cur["ai_model_id"] = str(model_id)
         if threads is not None: cur["ai_threads"] = int(threads)
+        if worker_process is not None: cur["ai_worker_process"] = bool(worker_process); self.settings["ai_worker_process"] = bool(worker_process)
         self.settings = dict(cur)
         settings_store.save_settings(cur)
 

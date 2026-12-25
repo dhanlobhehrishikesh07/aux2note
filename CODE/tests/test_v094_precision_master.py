@@ -289,7 +289,7 @@ class V094PrecisionGuiTests(unittest.TestCase):
 
         self.app.select_tab("setup")
         st_tab = self.app.tab_widgets["setup"]; st_tab.refresh_checks()
-        self.assertIn("v94", st_tab._rows["c99_native"][1].cget("text"))
+        self.assertTrue(any(v in st_tab._rows["c99_native"][1].cget("text") for v in ("v94", "v95")))
 
 
 if __name__ == "__main__":

@@ -274,18 +274,21 @@ def _bind_upmix_kernels(lib):
 REQUIRED_DOA_ACCEL_VERSION = 92
 REQUIRED_PHASED_ACCEL_VERSION = 93
 REQUIRED_PRECISION_ACCEL_VERSION = 94
+REQUIRED_V95_ACCEL_VERSION = 95
 HAS_UPMIX_NATIVE = False
 HAS_DOA_NATIVE = False
 HAS_PHASED_NATIVE = False
 HAS_PRECISION_NATIVE = False
+HAS_V95_NATIVE = False
 
 
 def _setup_v9x_bindings(lib):
-    global HAS_UPMIX_NATIVE, HAS_DOA_NATIVE, HAS_PHASED_NATIVE, HAS_PRECISION_NATIVE
+    global HAS_UPMIX_NATIVE, HAS_DOA_NATIVE, HAS_PHASED_NATIVE, HAS_PRECISION_NATIVE, HAS_V95_NATIVE
     HAS_UPMIX_NATIVE = False
     HAS_DOA_NATIVE = False
     HAS_PHASED_NATIVE = False
     HAS_PRECISION_NATIVE = False
+    HAS_V95_NATIVE = False
     if lib is not None and _bind_upmix_kernels(lib):
         lib.schroeder_ap_bank6_f32.argtypes = [_c_float_p, ctypes.c_int, _c_float_p, ctypes.c_int, _c_int32_p, _c_float_p, _c_int32_p]
         lib.schroeder_ap_bank6_f32.restype = None
@@ -326,6 +329,23 @@ def _setup_v9x_bindings(lib):
             ]
             lib.spatial_multiband4_steer_8ch_f32.restype = None
             HAS_PRECISION_NATIVE = True
+        if ACCEL_VERSION >= REQUIRED_V95_ACCEL_VERSION and hasattr(lib, "causal_sep_mask_f32") and hasattr(lib, "gcc_phat_erb16_f32"):
+            lib.causal_sep_mask_f32.argtypes = [
+                _c_float_p, ctypes.c_int, ctypes.c_int, ctypes.c_float, ctypes.c_float,
+                _c_float_p, _c_float_p, _c_float_p,
+                _c_float_p, _c_float_p, _c_float_p, _c_float_p, _c_float_p,
+                _c_float_p, _c_float_p, _c_float_p, _c_int32_p, _c_float_p,
+            ]
+            lib.causal_sep_mask_f32.restype = None
+            lib.gcc_phat_erb16_f32.argtypes = [
+                _c_float_p, _c_float_p, _c_float_p, _c_float_p,
+                _c_int32_p, _c_int32_p, _c_float_p, ctypes.c_int,
+                ctypes.c_float, ctypes.c_float,
+                _c_float_p, _c_float_p, _c_float_p, _c_float_p,
+                _c_float_p, _c_float_p, _c_float_p, _c_float_p,
+            ]
+            lib.gcc_phat_erb16_f32.restype = None
+            HAS_V95_NATIVE = True
 
 
 if HAS_NATIVE and _LIB is not None:
@@ -397,6 +417,46 @@ def cinema_lfe_subharm(mono_in, sub_out, n, params_7, state_8):
         int(n),
         params_7.ctypes.data_as(_c_float_p),
         state_8.ctypes.data_as(_c_float_p),
+    )
+    return True
+
+
+def causal_sep_mask(
+    X_2ch_c64, n_bins, stems, dereverb_amt, v_decay_coeff,
+    w_voc, w_bass, w_drum, p_ll, p_rr, p_lr, e_fast, e_slow,
+    v_env_decay, v_derev_g, hpr_ring_7xN, hpr_idx_i32, Y_8ch_c64,
+):
+    if not HAS_V95_NATIVE:
+        return False
+    _LIB.causal_sep_mask_f32(
+        X_2ch_c64.ctypes.data_as(_c_float_p), int(n_bins), int(stems),
+        float(dereverb_amt), float(v_decay_coeff),
+        w_voc.ctypes.data_as(_c_float_p), w_bass.ctypes.data_as(_c_float_p), w_drum.ctypes.data_as(_c_float_p),
+        p_ll.ctypes.data_as(_c_float_p), p_rr.ctypes.data_as(_c_float_p), p_lr.ctypes.data_as(_c_float_p),
+        e_fast.ctypes.data_as(_c_float_p), e_slow.ctypes.data_as(_c_float_p),
+        v_env_decay.ctypes.data_as(_c_float_p), v_derev_g.ctypes.data_as(_c_float_p),
+        hpr_ring_7xN.ctypes.data_as(_c_float_p), hpr_idx_i32.ctypes.data_as(_c_int32_p),
+        Y_8ch_c64.ctypes.data_as(_c_float_p),
+    )
+    return True
+
+
+def gcc_phat_erb16(
+    p_l, p_r, c_re, c_im, erb_lo_i32, erb_hi_i32, erb_centers, n_erb,
+    phat_sin, phat_conf, pl_b, pr_b, cr_b, ci_b, erb_lat, erb_rear, erb_coh, erb_eng,
+):
+    if not HAS_V95_NATIVE:
+        return False
+    _LIB.gcc_phat_erb16_f32(
+        p_l.ctypes.data_as(_c_float_p), p_r.ctypes.data_as(_c_float_p),
+        c_re.ctypes.data_as(_c_float_p), c_im.ctypes.data_as(_c_float_p),
+        erb_lo_i32.ctypes.data_as(_c_int32_p), erb_hi_i32.ctypes.data_as(_c_int32_p),
+        erb_centers.ctypes.data_as(_c_float_p), int(n_erb),
+        float(phat_sin), float(phat_conf),
+        pl_b.ctypes.data_as(_c_float_p), pr_b.ctypes.data_as(_c_float_p),
+        cr_b.ctypes.data_as(_c_float_p), ci_b.ctypes.data_as(_c_float_p),
+        erb_lat.ctypes.data_as(_c_float_p), erb_rear.ctypes.data_as(_c_float_p),
+        erb_coh.ctypes.data_as(_c_float_p), erb_eng.ctypes.data_as(_c_float_p),
     )
     return True
 

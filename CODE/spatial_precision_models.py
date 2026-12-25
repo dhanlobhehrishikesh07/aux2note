@@ -26,6 +26,7 @@ import math
 from typing import Any, Dict, List, Tuple
 import numpy as np
 from scipy import fft as sp_fft
+import spatial_native as _sn
 
 
 def _wrap_deg(a: float) -> float:
@@ -56,12 +57,20 @@ class GccPhat16BandEstimator:
         hz_edges = (10.0 ** (erb_edges / 21.4) - 1.0) / 0.00437
 
         self._erb_slices: List[Tuple[int, int]] = []
+        self._erb_lo = np.zeros(self.N_ERB, dtype=np.int32)
+        self._erb_hi = np.zeros(self.N_ERB, dtype=np.int32)
         self._erb_centers = np.zeros(self.N_ERB, dtype=np.float32)
         for i in range(self.N_ERB):
             lo = max(1, min(self.n_bins - 1, int(np.searchsorted(self._freqs, hz_edges[i]))))
             hi = max(lo + 1, min(self.n_bins, int(np.searchsorted(self._freqs, hz_edges[i + 1]))))
             self._erb_slices.append((lo, hi))
+            self._erb_lo[i] = lo; self._erb_hi[i] = hi
             self._erb_centers[i] = float(0.5 * (hz_edges[i] + hz_edges[i + 1]))
+        self._erb_lat_buf = np.zeros(self.N_ERB, dtype=np.float32)
+        self._erb_rear_buf = np.zeros(self.N_ERB, dtype=np.float32)
+        self._erb_coh_buf = np.zeros(self.N_ERB, dtype=np.float32)
+        self._erb_eng_buf = np.zeros(self.N_ERB, dtype=np.float32)
+        self.use_native = bool(getattr(_sn, "HAS_V95_NATIVE", False))
 
         # Map 16 ERB bands into 4 macro spatial bands matching Model 9 C99 crossover
         macro_bounds = ((140.0, 650.0), (650.0, 2400.0), (2400.0, 6500.0), (6500.0, 15000.0))
@@ -149,43 +158,45 @@ class GccPhat16BandEstimator:
         self.phat_conf = float(np.clip((prom - 1.8) / 3.2, 0.0, 1.0))
         self.phat_sin_az = float(np.clip(tau_s / 0.00065, -1.0, 1.0))
 
-        # 2) 16-ERB Sub-Band ILD, Coherence (DRR), and Anti-Phase Rear Ratio
-        a = np.float32(0.26); oma = np.float32(1.0) - a
-        erb_lat = np.zeros(self.N_ERB, dtype=np.float32)
-        erb_rear = np.zeros(self.N_ERB, dtype=np.float32)
-        erb_coh = np.zeros(self.N_ERB, dtype=np.float32)
-        erb_eng = np.zeros(self.N_ERB, dtype=np.float32)
+        # 2) 16-ERB Sub-Band ILD, Coherence (DRR), and Anti-Phase Rear Ratio (C99 ABI v95 GIL-free!)
+        erb_lat = self._erb_lat_buf; erb_rear = self._erb_rear_buf
+        erb_coh = self._erb_coh_buf; erb_eng = self._erb_eng_buf
+        if self.use_native and getattr(_sn, "HAS_V95_NATIVE", False):
+            _sn.gcc_phat_erb16(
+                p_l, p_r, c_re, c_im, self._erb_lo, self._erb_hi, self._erb_centers, self.N_ERB,
+                self.phat_sin_az, self.phat_conf,
+                self._pl_b, self._pr_b, self._cr_b, self._ci_b,
+                erb_lat, erb_rear, erb_coh, erb_eng,
+            )
+        else:
+            a = np.float32(0.26); oma = np.float32(1.0) - a
+            for i, (lo, hi) in enumerate(self._erb_slices):
+                pl_i = float(np.sum(p_l[lo:hi]))
+                pr_i = float(np.sum(p_r[lo:hi]))
+                cr_i = float(np.sum(c_re[lo:hi]))
+                ci_i = float(np.sum(c_im[lo:hi]))
+                self._pl_b[i] = oma * self._pl_b[i] + a * pl_i
+                self._pr_b[i] = oma * self._pr_b[i] + a * pr_i
+                self._cr_b[i] = oma * self._cr_b[i] + a * cr_i
+                self._ci_b[i] = oma * self._ci_b[i] + a * ci_i
 
-        for i, (lo, hi) in enumerate(self._erb_slices):
-            pl_i = float(np.sum(p_l[lo:hi]))
-            pr_i = float(np.sum(p_r[lo:hi]))
-            cr_i = float(np.sum(c_re[lo:hi]))
-            ci_i = float(np.sum(c_im[lo:hi]))
-            self._pl_b[i] = oma * self._pl_b[i] + a * pl_i
-            self._pr_b[i] = oma * self._pr_b[i] + a * pr_i
-            self._cr_b[i] = oma * self._cr_b[i] + a * cr_i
-            self._ci_b[i] = oma * self._ci_b[i] + a * ci_i
+                pl_s = float(self._pl_b[i]); pr_s = float(self._pr_b[i])
+                cr_s = float(self._cr_b[i]); ci_s = float(self._ci_b[i])
+                tot_e = pl_s + pr_s + eps
+                erb_eng[i] = tot_e
+                ild_i = (pr_s - pl_s) / tot_e
+                coh_i = math.hypot(cr_s, ci_s) / (math.sqrt(max(0.0, pl_s * pr_s)) + eps)
+                p_m_i = max(0.0, pl_s + pr_s + 2.0 * cr_s)
+                p_s_i = max(0.0, pl_s + pr_s - 2.0 * cr_s)
+                rear_i = float(np.clip((p_s_i / (p_m_i + p_s_i + eps) - 0.32) / 0.48, 0.0, 1.0))
 
-            pl_s = float(self._pl_b[i]); pr_s = float(self._pr_b[i])
-            cr_s = float(self._cr_b[i]); ci_s = float(self._ci_b[i])
-            tot_e = pl_s + pr_s + eps
-            erb_eng[i] = tot_e
-            ild_i = (pr_s - pl_s) / tot_e
-            coh_i = math.hypot(cr_s, ci_s) / (math.sqrt(max(0.0, pl_s * pr_s)) + eps)
-            p_m_i = max(0.0, pl_s + pr_s + 2.0 * cr_s)
-            p_s_i = max(0.0, pl_s + pr_s - 2.0 * cr_s)
-            rear_i = float(np.clip((p_s_i / (p_m_i + p_s_i + eps) - 0.32) / 0.48, 0.0, 1.0))
+                if self._erb_centers[i] <= 1600.0 and self.phat_conf > 0.25:
+                    w_p = 0.45 * self.phat_conf
+                    lat_i = float(np.clip((1.0 - w_p) * (ild_i * 1.15) + w_p * self.phat_sin_az, -1.0, 1.0))
+                else:
+                    lat_i = float(np.clip(ild_i * 1.15, -1.0, 1.0))
 
-            # Low ERB bands fuse GCC-PHAT ITD + ILD; high ERB bands rely primarily on ILD
-            if self._erb_centers[i] <= 1600.0 and self.phat_conf > 0.25:
-                w_p = 0.45 * self.phat_conf
-                lat_i = float(np.clip((1.0 - w_p) * (ild_i * 1.15) + w_p * self.phat_sin_az, -1.0, 1.0))
-            else:
-                lat_i = float(np.clip(ild_i * 1.15, -1.0, 1.0))
-
-            erb_lat[i] = lat_i
-            erb_rear[i] = rear_i
-            erb_coh[i] = min(1.0, coh_i)
+                erb_lat[i] = lat_i; erb_rear[i] = rear_i; erb_coh[i] = min(1.0, coh_i)
 
         # Broadband DRR proxy (high coherence = direct sound, low coherence = diffuse room)
         e_sum = float(np.sum(erb_eng)) + eps

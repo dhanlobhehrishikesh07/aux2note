@@ -1453,12 +1453,12 @@ class AudioEngine:
         c = getattr(self, "_ai_conductor", None)
         return c.status_dict() if c is not None else {"running": False}
 
-    def start_ai_worker(self, model_id=None, stems_hint=2, worker_threads=None, async_spawn=True):
+    def start_ai_worker(self, model_id=None, stems_hint=2, worker_threads=None, async_spawn=True, force_process=False):
         mid = str(model_id or self._ai_cfg.get("model_id", "builtin_causal_2stem"))
         wt = worker_threads if worker_threads is not None else self._ai_cfg.get("worker_threads")
         self._ai_cfg["model_id"] = mid; self._ai_cfg["worker_threads"] = wt
         self._ai_router.reset()
-        self._ai_bridge.start(model_id=mid, stems_hint=stems_hint, worker_threads=wt, async_spawn=bool(async_spawn))
+        self._ai_bridge.start(model_id=mid, stems_hint=stems_hint, worker_threads=wt, async_spawn=bool(async_spawn), force_process=bool(force_process))
         mode_tag = "NORMAL DSP worker thread (zero-spawn, zero-click)" if self._ai_bridge.backend_mode == "thread" else "BELOW_NORMAL child process"
         if self._ai_bridge.backend_mode == "process":
             self._usb_grace_until = time.perf_counter() + 6.0
@@ -1481,7 +1481,10 @@ class AudioEngine:
         import spatial_native as sn
         ok = sn.reload_native()
         if getattr(self, "_upmixer", None) is not None: self._upmixer.use_native = bool(ok)
-        if getattr(self, "_doa_360", None) is not None: self._doa_360.use_native = bool(getattr(sn, "HAS_PRECISION_NATIVE", False))
+        if getattr(self, "_doa_360", None) is not None:
+            self._doa_360.use_native = bool(getattr(sn, "HAS_PRECISION_NATIVE", False))
+            if hasattr(self._doa_360, "gcc_phat"):
+                self._doa_360.gcc_phat.use_native = bool(getattr(sn, "HAS_V95_NATIVE", False))
         if getattr(self, "_cinema_lfe", None) is not None: self._cinema_lfe.use_native = bool(getattr(sn, "HAS_PHASED_NATIVE", False))
         if getattr(self, "_room_fdn", None) is not None: self._room_fdn.use_native = bool(getattr(sn, "HAS_PHASED_NATIVE", False))
         warn = getattr(sn, "ACCEL_STALE_WARN", "")

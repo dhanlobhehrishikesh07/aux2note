@@ -1,3 +1,21 @@
+## v095 — Phase F Zero-Overrun Master: GIL-Free C99 ABI v95, Overrun-Immune Sync & Pooled Low-GIL UI (2026-12-25)
+
+### Zero-Overrun GIL Elimination & C99 ABI v95
+* **2 New GIL-Releasing C99 ABI v95 Kernels (`native/spatial_accel.c`, `spatial_native.py`):**
+  * `causal_sep_mask_f32` (**Model 3 + Model 4**): Moves STFT vocal/music/drum/bass spectral masking, 7-hop sorting-network median HPR, Wiener soft-masking, and per-bin dereverb directly into C99 (`max_diff = 0.00e+00`, **`2.22x` faster**, releasing the Python GIL via `ctypes.CDLL`).
+  * `gcc_phat_erb16_f32` (**Model 8**): Moves the 16-ERB cross-spectral EMA, ILD, coherence (DRR), and anti-phase rear loop into C99 (`3.81e-6` deg parity, releasing the GIL on Core 2).
+* **Optional OS Process Isolation (`ai_worker_process` in `tab_audio.py`, `audio_engine.py`, `settings_store.py`, `app.py`):**
+  * Added 1-click **`Isolate OS Process (0-GIL)`** toggle next to `Worker Threads` (persisted in `settings.json`) to run Model 3 in a dedicated OS process (`4S/PROC`) with zero shared GIL on multi-core systems.
+
+### Overrun-Immune Sync & Low-GIL UI
+* **Overrun-Immune `ClockDLL` + Saturation Auto-Recovery (`drift_sync.py`):**
+  * Rejects anomalous callback overrun spikes (`> max(11 ms, 1.9× block_ms)`) from corrupting `period_est` / `rate_hz` (holds exact `48,000.0 Hz / 0.0 ppm` across repeated 22 ms OS stalls instead of collapsing to `47,857 Hz`).
+  * Added a `2.5 s` saturation auto-recovery watchdog in `DriftEstimator` so neither `AB17X USB` nor `LIVE-PC` can stay permanently pinned at `±2000 ppm`.
+* **Pooled Low-GIL `AI Live` Canvas Renderer (`tab_ai_live.py`):**
+  * Replaced per-frame `canvas.delete("all")` destruction across all 4 canvases (`spec_canvas`, `stems_canvas`, `brain_canvas`, `dome_canvas`) with persistent pre-created canvas item pools updated in-place via `coords()` / `itemconfigure()`, plus a `12.5 Hz` (`80 ms`) `on_tick()` throttle to eliminate `46 ms` Tkinter GIL stalls.
+
+---
+
 ## v094 — Phase E Precision Master: 10-Model Multi-Core Engine, Zero-Rear-Vocal PDC Fix & 4-Band C99 v94 (2026-12-25)
 
 ### Critical Wiring & Vocal-Localization Fixes

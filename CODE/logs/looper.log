@@ -4865,3 +4865,85 @@
 10:18:32 INFO  [SYS] [CAPTURE] Raw capture started (2 s max).
 10:18:32 INFO  [SYS] [CAPTURE] Raw capture stopped: 0.0 s, 1 blocks.
 10:18:35 INFO  [SYS] [6.1.2] Secondary USB output stopped.
+10:53:35 INFO  [SUCCESS] [LIVE-PC] Active: CABLE Output (VB-Audio Virtual Cable) [synthetic] @ 48000 Hz (3rd-clock DLL+PI sync ON, init_ratio=1.000000).
+10:53:35 INFO  [SYS] [LIVE-PC] Live PC audio capture stopped.
+10:53:43 INFO  [SUCCESS] [6.1.2] Secondary USB output active: [2] Headphones (AB17X USB Audio) @ 48000 Hz, latency=12.0 ms (DLL+PI drift sync ON, init_ratio=1.000000).
+10:53:43 INFO  [SUCCESS] [6.1.2] 8-speaker dome mode on: FL FR SL SR RL RR (Realtek 6ch, unfiltered) + TL TR + LR4 Sub (AB17X USB Altec VS4121). PI drift sync active.
+10:53:43 INFO  [SUCCESS] [6.1.2] Attached 'Headphones (AB17X USB Audio)' [Windows WASAPI] + desk_hex_612 (kept map 2,3,0,1,5,4).
+10:53:43 INFO  [SUCCESS] [AI-WORKER] Starting NORMAL DSP worker thread (zero-spawn, zero-click): Built-in Causal 4-Stem (Vocals / Drums / Bass / Other DSP)
+10:53:43 INFO  [SYS] [AI-WORKER] Stopped isolated AI worker.
+10:53:43 INFO  [SUCCESS] [AI-WORKER] Starting NORMAL DSP worker thread (zero-spawn, zero-click): Built-in Causal 2-Stem (Vocal / Music DSP)
+10:53:43 INFO  [SYS] [AI-WORKER] Stopped isolated AI worker.
+10:53:43 INFO  [SYS] [6.1.2] Secondary USB output stopped.
+10:53:46 INFO  [SUCCESS] [AI] Exported Phase B AI telemetry CSV: /tmp/proj_v095/aux2note/CODE/logs/ai_telemetry_612_20261225_105346.csv
+10:54:22 INFO  [SUCCESS] [6.1.2] Secondary USB output active: [1] Headphones (AB17X USB Audio) @ 48000 Hz, latency=12.0 ms (DLL+PI drift sync ON, init_ratio=1.000000).
+10:54:22 INFO  [SUCCESS] [6.1.2] 8-speaker dome mode on: FL FR SL SR RL RR (Realtek 6ch, unfiltered) + TL TR + LR4 Sub (AB17X USB Altec VS4121). PI drift sync active.
+10:54:22 INFO  [SUCCESS] [6.1.2] Attached 'Headphones (AB17X USB Audio)' [Windows WASAPI] + desk_hex_612 (kept map 2,3,0,1,5,4).
+10:54:22 INFO  [SUCCESS] [AI-WORKER] Starting NORMAL DSP worker thread (zero-spawn, zero-click): Built-in Causal 2-Stem (Vocal / Music DSP)
+10:54:22 INFO  [SYS] [AI-WORKER] Stopped isolated AI worker.
+10:54:25 INFO  [SYS] [AI-WORKER] Stopped isolated AI worker.
+10:54:25 INFO  [SYS] [6.1.2] Secondary USB output stopped.
+10:54:26 INFO  [SUCCESS] [6.1.2] Secondary USB output active: [1] Headphones (AB17X USB Audio) @ 48000 Hz, latency=12.0 ms (DLL+PI drift sync ON, init_ratio=1.000000).
+10:54:26 INFO  [SUCCESS] [6.1.2] 8-speaker dome mode on: FL FR SL SR RL RR (Realtek 6ch, unfiltered) + TL TR + LR4 Sub (AB17X USB Altec VS4121). PI drift sync active.
+10:54:26 INFO  [SUCCESS] [6.1.2] Attached 'Headphones (AB17X USB Audio)' [Windows WASAPI] + desk_hex_612 (kept map 2,3,0,1,5,4).
+10:54:26 INFO  [SUCCESS] [LIVE-PC] Active: CABLE Output (VB-Audio Virtual Cable) [sounddevice] @ 48000 Hz (3rd-clock DLL+PI sync ON, init_ratio=1.000000).
+10:54:26 INFO  [SYS] [6.1.2] Auto-selected Upmix preset: Music Dome (editable in Mixer / Layout).
+10:54:26 INFO  [SUCCESS] [LIVE-PC] Exported 3rd-clock sync CSV (2 rows): /tmp/tmp76uiw2ua/lpc.csv
+10:54:29 INFO  [SYS] [LIVE-PC] Live PC audio input stopped.
+10:54:29 INFO  [SYS] [6.1.2] Secondary USB output stopped.
+10:54:30 INFO  [SUCCESS] [6.1.2] Secondary USB output active: [1] Headphones (AB17X USB Audio) @ 48000 Hz, latency=14.0 ms (DLL+PI drift sync ON, init_ratio=1.000000).
+10:54:30 INFO  [SUCCESS] [6.1.2] 8-speaker dome mode on: FL FR SL SR RL RR (Realtek 6ch, unfiltered) + TL TR + LR4 Sub (AB17X USB Altec VS4121). PI drift sync active.
+10:54:30 INFO  [SUCCESS] [6.1.2] Attached 'Headphones (AB17X USB Audio)' [Windows WASAPI] + desk_hex_612 (kept map 2,3,0,1,5,4).
+10:54:30 INFO  [SYS] [6.1.2] Estimated Ear Delay D = 50.0 ms (USB 14.0 + ring 36.0 - Realtek 0.0). For acoustic calibration, run run_probe_612.bat.
+10:54:30 INFO  [SYS] [SPKTEST] Playing single-speaker tone: SUB
+10:54:30 INFO  [SYS] [SPKTEST] Speaker test off.
+10:54:30 INFO  [SUCCESS] [6.1.2] Exported sync CSV (2 rows): /tmp/tmpwwoi_7nx/sync.csv
+10:54:31 INFO  [SYS] [CAPTURE] Raw capture started (2 s max).
+10:54:31 INFO  [SYS] [CAPTURE] Raw capture stopped: 0.0 s, 1 blocks.
+10:54:33 INFO  [SYS] [6.1.2] Secondary USB output stopped.
+10:55:20 INFO  [SUCCESS] [6.1.2] Secondary USB output active: [2] Headphones (AB17X USB Audio) @ 48000 Hz, latency=12.0 ms (DLL+PI drift sync ON, init_ratio=1.000000).
+10:55:20 INFO  [SUCCESS] [6.1.2] 8-speaker dome mode on: FL FR SL SR RL RR (Realtek 6ch, unfiltered) + TL TR + LR4 Sub (AB17X USB Altec VS4121). PI drift sync active.
+10:55:20 INFO  [SUCCESS] [6.1.2] Attached 'Headphones (AB17X USB Audio)' [Windows WASAPI] + desk_hex_612 (kept map 2,3,0,1,5,4).
+10:55:20 INFO  [SUCCESS] [AI-WORKER] Starting NORMAL DSP worker thread (zero-spawn, zero-click): Built-in Causal 4-Stem (Vocals / Drums / Bass / Other DSP)
+10:55:20 INFO  [SYS] [AI-WORKER] Stopped isolated AI worker.
+10:55:20 INFO  [SUCCESS] [AI-WORKER] Starting NORMAL DSP worker thread (zero-spawn, zero-click): Built-in Causal 2-Stem (Vocal / Music DSP)
+10:55:20 INFO  [SYS] [AI-WORKER] Stopped isolated AI worker.
+10:55:20 INFO  [SYS] [6.1.2] Secondary USB output stopped.
+10:55:22 INFO  [SUCCESS] [LIVE-PC] Active: CABLE Output (VB-Audio Virtual Cable) [synthetic] @ 48000 Hz (3rd-clock DLL+PI sync ON, init_ratio=1.000000).
+10:55:22 INFO  [SYS] [LIVE-PC] Live PC audio capture stopped.
+10:56:09 INFO  [SUCCESS] [LIVE-PC] Active: CABLE Output (VB-Audio Virtual Cable) [synthetic] @ 48000 Hz (3rd-clock DLL+PI sync ON, init_ratio=1.000000).
+10:56:09 INFO  [SYS] [LIVE-PC] Live PC audio capture stopped.
+10:56:18 INFO  [SUCCESS] [6.1.2] Secondary USB output active: [2] Headphones (AB17X USB Audio) @ 48000 Hz, latency=12.0 ms (DLL+PI drift sync ON, init_ratio=1.000000).
+10:56:18 INFO  [SUCCESS] [6.1.2] 8-speaker dome mode on: FL FR SL SR RL RR (Realtek 6ch, unfiltered) + TL TR + LR4 Sub (AB17X USB Altec VS4121). PI drift sync active.
+10:56:18 INFO  [SUCCESS] [6.1.2] Attached 'Headphones (AB17X USB Audio)' [Windows WASAPI] + desk_hex_612 (kept map 2,3,0,1,5,4).
+10:56:18 INFO  [SUCCESS] [AI-WORKER] Starting NORMAL DSP worker thread (zero-spawn, zero-click): Built-in Causal 4-Stem (Vocals / Drums / Bass / Other DSP)
+10:56:19 INFO  [SYS] [AI-WORKER] Stopped isolated AI worker.
+10:56:19 INFO  [SUCCESS] [AI-WORKER] Starting NORMAL DSP worker thread (zero-spawn, zero-click): Built-in Causal 2-Stem (Vocal / Music DSP)
+10:56:19 INFO  [SYS] [AI-WORKER] Stopped isolated AI worker.
+10:56:19 INFO  [SYS] [6.1.2] Secondary USB output stopped.
+10:56:21 INFO  [SUCCESS] [AI] Exported Phase B AI telemetry CSV: /tmp/proj_v095/aux2note/CODE/logs/ai_telemetry_612_20261225_105621.csv
+10:56:58 INFO  [SUCCESS] [6.1.2] Secondary USB output active: [1] Headphones (AB17X USB Audio) @ 48000 Hz, latency=12.0 ms (DLL+PI drift sync ON, init_ratio=1.000000).
+10:56:58 INFO  [SUCCESS] [6.1.2] 8-speaker dome mode on: FL FR SL SR RL RR (Realtek 6ch, unfiltered) + TL TR + LR4 Sub (AB17X USB Altec VS4121). PI drift sync active.
+10:56:58 INFO  [SUCCESS] [6.1.2] Attached 'Headphones (AB17X USB Audio)' [Windows WASAPI] + desk_hex_612 (kept map 2,3,0,1,5,4).
+10:56:58 INFO  [SUCCESS] [AI-WORKER] Starting NORMAL DSP worker thread (zero-spawn, zero-click): Built-in Causal 2-Stem (Vocal / Music DSP)
+10:56:58 INFO  [SYS] [AI-WORKER] Stopped isolated AI worker.
+10:57:01 INFO  [SYS] [AI-WORKER] Stopped isolated AI worker.
+10:57:01 INFO  [SYS] [6.1.2] Secondary USB output stopped.
+10:57:02 INFO  [SUCCESS] [6.1.2] Secondary USB output active: [1] Headphones (AB17X USB Audio) @ 48000 Hz, latency=12.0 ms (DLL+PI drift sync ON, init_ratio=1.000000).
+10:57:02 INFO  [SUCCESS] [6.1.2] 8-speaker dome mode on: FL FR SL SR RL RR (Realtek 6ch, unfiltered) + TL TR + LR4 Sub (AB17X USB Altec VS4121). PI drift sync active.
+10:57:02 INFO  [SUCCESS] [6.1.2] Attached 'Headphones (AB17X USB Audio)' [Windows WASAPI] + desk_hex_612 (kept map 2,3,0,1,5,4).
+10:57:02 INFO  [SUCCESS] [LIVE-PC] Active: CABLE Output (VB-Audio Virtual Cable) [sounddevice] @ 48000 Hz (3rd-clock DLL+PI sync ON, init_ratio=1.000000).
+10:57:02 INFO  [SYS] [6.1.2] Auto-selected Upmix preset: Music Dome (editable in Mixer / Layout).
+10:57:03 INFO  [SUCCESS] [LIVE-PC] Exported 3rd-clock sync CSV (2 rows): /tmp/tmpb223i_4c/lpc.csv
+10:57:06 INFO  [SYS] [LIVE-PC] Live PC audio input stopped.
+10:57:06 INFO  [SYS] [6.1.2] Secondary USB output stopped.
+10:57:07 INFO  [SUCCESS] [6.1.2] Secondary USB output active: [1] Headphones (AB17X USB Audio) @ 48000 Hz, latency=14.0 ms (DLL+PI drift sync ON, init_ratio=1.000000).
+10:57:07 INFO  [SUCCESS] [6.1.2] 8-speaker dome mode on: FL FR SL SR RL RR (Realtek 6ch, unfiltered) + TL TR + LR4 Sub (AB17X USB Altec VS4121). PI drift sync active.
+10:57:07 INFO  [SUCCESS] [6.1.2] Attached 'Headphones (AB17X USB Audio)' [Windows WASAPI] + desk_hex_612 (kept map 2,3,0,1,5,4).
+10:57:07 INFO  [SYS] [6.1.2] Estimated Ear Delay D = 50.0 ms (USB 14.0 + ring 36.0 - Realtek 0.0). For acoustic calibration, run run_probe_612.bat.
+10:57:07 INFO  [SYS] [SPKTEST] Playing single-speaker tone: SUB
+10:57:07 INFO  [SYS] [SPKTEST] Speaker test off.
+10:57:07 INFO  [SUCCESS] [6.1.2] Exported sync CSV (2 rows): /tmp/tmpetzh3ugb/sync.csv
+10:57:08 INFO  [SYS] [CAPTURE] Raw capture started (2 s max).
+10:57:08 INFO  [SYS] [CAPTURE] Raw capture stopped: 0.0 s, 1 blocks.
+10:57:11 INFO  [SYS] [6.1.2] Secondary USB output stopped.

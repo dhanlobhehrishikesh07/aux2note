@@ -874,6 +874,12 @@ class Tab(BaseTab):
         tk.Label(row1, text="Worker Threads:", bg=p["surface1"], fg=p["muted"], font=theme.font("SMALL")).pack(side="left", padx=(0, 4))
         self._ai_threads_var = tk.IntVar(value=int(self.app.settings.get("ai_threads", hw["worker_threads"])))
         ttk.Spinbox(row1, from_=1, to=max(2, hw["cpu_count"]), textvariable=self._ai_threads_var, width=4).pack(side="left", padx=(0, 10))
+        self._ai_proc_var = tk.BooleanVar(value=bool(self.app.settings.get("ai_worker_process", False)))
+        tk.Checkbutton(
+            row1, text="Isolate OS Process (0-GIL)", variable=self._ai_proc_var,
+            command=self._on_ai_proc_toggle, bg=p["surface1"], fg="#00E5FF",
+            selectcolor=p["surface2"], activebackground=p["surface1"], font=theme.font("SMALL"),
+        ).pack(side="left", padx=(0, 8))
         self._ai_state_light = tk.Label(row1, text="AI: IDLE", bg=p["surface2"], fg=p["muted"], font=theme.font("UI_BOLD"), padx=8, pady=2)
         self._ai_state_light.pack(side="right")
 
@@ -931,6 +937,12 @@ class Tab(BaseTab):
                     break
         self._update_ai_ui()
 
+    def _on_ai_proc_toggle(self):
+        val = bool(self._ai_proc_var.get())
+        self.app.settings["ai_worker_process"] = val
+        if hasattr(self.app, "save_ai_settings"):
+            self.app.save_ai_settings(worker_process=val)
+
     def start_ai_worker_ui(self):
         eng = getattr(self.app, "engine", None)
         if eng is None:
@@ -940,9 +952,9 @@ class Tab(BaseTab):
             return
         try:
             th = max(1, int(self._ai_threads_var.get()))
-            eng.start_ai_worker(model_id=m["id"], stems_hint=m["stems"], worker_threads=th, async_spawn=True)
+            eng.start_ai_worker(model_id=m["id"], stems_hint=m["stems"], worker_threads=th, async_spawn=True, force_process=bool(getattr(self, "_ai_proc_var", None) and self._ai_proc_var.get()))
             if hasattr(self.app, "save_ai_settings"):
-                self.app.save_ai_settings(model_id=m["id"], threads=th)
+                self.app.save_ai_settings(model_id=m["id"], threads=th, worker_process=bool(getattr(self, "_ai_proc_var", None) and self._ai_proc_var.get()))
             sc = getattr(eng, "spatial_scene", None)
             if sc is not None and "ai_mode" in sc.params:
                 target_mode = "hybrid_4stem" if m["stems"] >= 4 else "hybrid_2stem"

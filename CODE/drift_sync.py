@@ -35,6 +35,7 @@ class ClockDLL:
         self.sample_count = self.cb_count = self.last_frames = 0
         self.dac_offset_valid = False
         self.rate_hz = self.nominal_sr
+        self.overrun_skips = 0
 
     def reanchor(self, perf_t: float):
         """Snap phase estimate to wall-clock without disturbing learned period/rate."""
@@ -57,25 +58,31 @@ class ClockDLL:
             self.rate_hz = self.nominal_sr; self.ppm = self._elapsed_s = 0.0
             return self.rate_hz
         dt_raw = float(perf_t) - self.t_last_raw; self.t_last_raw = float(perf_t); dt_nom = float(n) / self.nominal_sr
+        # v095 Overrun-Immune Gate: reject callback overrun spikes (> max(11 ms, 1.9x dt_nom))
+        # from corrupting `period_est` / `rate_hz`
         stall_gap = max(0.050, 8.0 * dt_nom)
-        if dt_raw <= 0.0 or dt_raw > stall_gap:
+        overrun_gap = max(0.011, 1.90 * dt_nom)
+        if dt_raw <= 0.0 or dt_raw > stall_gap or (self.cb_count >= 12 and (dt_raw > overrun_gap or dt_raw < 0.25 * dt_nom)):
             self.t_est = float(perf_t); self.sample_count += n; self.cb_count += 1; self.last_frames = n
+            self.overrun_skips = getattr(self, "overrun_skips", 0) + 1
             return self.rate_hz
         self._elapsed_s += dt_nom
         t_pred = self.t_est + float(self.last_frames) * self.period_est
         err = float(perf_t) - t_pred
-        reanchor_cap = max(0.035, 6.0 * dt_nom)
+        reanchor_cap = max(0.025, 4.5 * dt_nom)
         if abs(err) > reanchor_cap:
             self.t_est = float(perf_t); self.sample_count += n; self.cb_count += 1; self.last_frames = n
             return self.rate_hz
-        err_cap = max(0.015, 3.0 * dt_nom)
+        err_cap = max(0.012, 2.5 * dt_nom)
         if err > err_cap: err = err_cap
         elif err < -err_cap: err = -err_cap
+        p_err_cap = max(0.004, 0.85 * dt_nom)
+        p_err = p_err_cap if err > p_err_cap else (-p_err_cap if err < -p_err_cap else err)
         bw = self.bw_acquire_hz if self._elapsed_s < 4.0 else self.bw_track_hz
         w = 2.0 * math.pi * bw * dt_nom
         b = min(0.85, 1.41421356237 * w); c = min(0.40, w * w)
         self.t_est = t_pred + b * err
-        self.period_est += (c / float(max(1, self.last_frames))) * err
+        self.period_est += (c / float(max(1, self.last_frames))) * p_err
         p_nom = 1.0 / self.nominal_sr
         self.period_est = max(p_nom * (1.0 - 0.0025), min(p_nom * (1.0 + 0.0025), self.period_est))
         self.rate_hz = 1.0 / self.period_est
@@ -103,7 +110,7 @@ class DriftEstimator:
         self.ratio = self.ratio_ff = self.ratio_ema = float(self.initial_ratio)
         self.align_err_ms = self._err_filt_ms = self._pi_int = 0.0
         self._lock_timer_s = self._hold_timer_s = self._last_master_perf = self._last_usb_perf = self._usb_r = 0.0
-        self._master_w = self.xruns = 0; self.enabled = True
+        self._master_w = self.xruns = self.sat_recoveries = 0; self._sat_timer_s = 0.0; self.enabled = True
 
     def _recover_after_xrun(self, usb_perf_t: Optional[float] = None):
         """v089: Re-anchor DLLs & clear PI windup after ring recenter so +89 ms phantom error cannot stick."""
@@ -176,6 +183,25 @@ class DriftEstimator:
         target_ratio = max(lo_r, min(hi_r, self.ratio_ff + p_term + self._pi_int))
         dr = max(-max_slew, min(max_slew, target_ratio - self.ratio))
         self.ratio += dr; self.ratio_ema += 0.03 * (self.ratio - self.ratio_ema)
+
+        # v095 Saturation Auto-Recovery Watchdog: never stay permanently pinned at +-2000 ppm!
+        if abs(self.ratio - 1.0) >= 0.96 * MAX_RATIO_DELTA:
+            self._sat_timer_s += dt
+            if self._sat_timer_s >= 2.5:
+                self._sat_timer_s = 0.0
+                self.sat_recoveries += 1
+                self.master_dll.reanchor(self._last_master_perf)
+                self.usb_dll.reanchor(t)
+                self.master_dll.period_est = 1.0 / self.nominal_sr
+                self.master_dll.rate_hz = self.nominal_sr
+                self.master_dll.ppm = 0.0
+                self.ratio_ff = 0.5 * (self.ratio_ff + 1.0)
+                self._pi_int *= 0.20
+                self.ratio = max(lo_r, min(hi_r, self.ratio_ff + self._pi_int))
+                self.ratio_ema = self.ratio
+                self._err_filt_ms *= 0.25
+        else:
+            self._sat_timer_s = max(0.0, self._sat_timer_s - 2.0 * dt)
 
         if self.state in (STATE_HOLD, STATE_LOST):
             self._hold_timer_s = self._lock_timer_s = 0.0; self.state = STATE_ACQUIRE

@@ -524,7 +524,7 @@ SPATIAL_API void haas_delay8_f32(float *block_8ch, int n, float *ring_8ch, int c
     *w_ptr = w;
 }
 
-SPATIAL_API int spatial_accel_version(void) { return 94; }
+SPATIAL_API int spatial_accel_version(void) { return 95; }
 
 SPATIAL_API void upmix_pae_synth_f32(
     const float *L_re, const float *L_im, const float *R_re, const float *R_im,
@@ -1110,4 +1110,262 @@ SPATIAL_API void spatial_multiband4_steer_8ch_f32(
     filter_state[11] = flush_denorm_f(r_lp9500);
     filter_state[12] = flush_denorm_f(air_z1);
     filter_state[13] = flush_denorm_f(air_z2);
+}
+
+
+/* =========================================================================
+ * Phase F Zero-Overrun GIL-Free Master (v095):
+ *   1. causal_sep_mask_f32 — Model 3 + Model 4 spectral vocal/HPR/Wiener/dereverb
+ *      directly on complex64 (interleaved re,im float32) buffers, releasing GIL!
+ *   2. gcc_phat_erb16_f32  — Model 8 16-ERB sub-band ILD/coherence/DRR/rear
+ *      aggregation in C99, releasing GIL!
+ * ========================================================================= */
+static inline float median7_f32(float a0, float a1, float a2, float a3, float a4, float a5, float a6) {
+    float v[7] = {a0, a1, a2, a3, a4, a5, a6};
+    for (int i = 1; i < 7; ++i) {
+        float key = v[i];
+        int j = i - 1;
+        while (j >= 0 && v[j] > key) {
+            v[j + 1] = v[j];
+            --j;
+        }
+        v[j + 1] = key;
+    }
+    return v[3];
+}
+
+SPATIAL_API void causal_sep_mask_f32(
+    const float *X_2ch_c64,
+    int n_bins,
+    int stems,
+    float dereverb_amt,
+    float v_decay_coeff,
+    const float *w_voc,
+    const float *w_bass,
+    const float *w_drum,
+    float *p_ll,
+    float *p_rr,
+    float *p_lr,
+    float *e_fast,
+    float *e_slow,
+    float *v_env_decay,
+    float *v_derev_g,
+    float *hpr_ring_7xN,
+    int32_t *hpr_idx_io,
+    float *Y_8ch_c64
+) {
+    if (n_bins <= 0 || n_bins > 2048) return;
+    const float a = 0.18f, oma = 0.82f, eps = 1e-12f;
+    const float amt = (dereverb_amt < 0.0f) ? 0.0f : ((dereverb_amt > 1.0f) ? 1.0f : dereverb_amt);
+    const int do_derev = (amt > 1e-3f) ? 1 : 0;
+    const float g_floor = 1.0f - 0.80f * amt;
+
+    float mag_arr[2048];
+    float trans_arr[2048];
+    float reml_re[2048], reml_im[2048];
+    float remr_re[2048], remr_im[2048];
+
+    const float *L_c = X_2ch_c64;
+    const float *R_c = X_2ch_c64 + 2 * n_bins;
+    const int stride = 2 * n_bins;
+
+    for (int k = 0; k < n_bins; ++k) {
+        const float lr_ = L_c[2 * k], li_ = L_c[2 * k + 1];
+        const float rr_ = R_c[2 * k], ri_ = R_c[2 * k + 1];
+        const float ll = lr_ * lr_ + li_ * li_;
+        const float rr = rr_ * rr_ + ri_ * ri_;
+        const float lr = lr_ * rr_ + li_ * ri_;
+
+        const float pll = flush_denorm_f(oma * p_ll[k] + a * ll);
+        const float prr = flush_denorm_f(oma * p_rr[k] + a * rr);
+        const float plr = flush_denorm_f(oma * p_lr[k] + a * lr);
+        p_ll[k] = pll; p_rr[k] = prr; p_lr[k] = plr;
+
+        const float prod = pll * prr;
+        const float den = sqrtf(prod > 0.0f ? prod : 0.0f) + eps;
+        float phi_pos = plr / den;
+        if (phi_pos < 0.0f) phi_pos = 0.0f; else if (phi_pos > 1.0f) phi_pos = 1.0f;
+
+        float abs_psi = fabsf((prr - pll) / (pll + prr + eps));
+        const float mag = sqrtf(0.5f * (pll + prr) + eps);
+        mag_arr[k] = mag;
+
+        const float ef = flush_denorm_f(0.60f * e_fast[k] + 0.40f * mag);
+        const float es = flush_denorm_f(0.95f * e_slow[k] + 0.05f * mag);
+        e_fast[k] = ef; e_slow[k] = es;
+
+        float trans = ((ef - es) / (ef + 1e-7f)) * 2.2f;
+        if (trans < 0.0f) trans = 0.0f; else if (trans > 1.0f) trans = 1.0f;
+        trans_arr[k] = trans;
+
+        float om_psi = 1.0f - abs_psi;
+        if (om_psi < 0.0f) om_psi = 0.0f;
+        float m_voc = phi_pos * phi_pos * powf(om_psi, 1.8f) * w_voc[k] * (1.0f - 0.65f * trans);
+        if (m_voc < 0.0f) m_voc = 0.0f; else if (m_voc > 1.0f) m_voc = 1.0f;
+
+        const float mr = 0.5f * (lr_ + rr_);
+        const float mi = 0.5f * (li_ + ri_);
+        float vr = m_voc * mr;
+        float vi = m_voc * mi;
+
+        reml_re[k] = lr_ - vr; reml_im[k] = li_ - vi;
+        remr_re[k] = rr_ - vr; remr_im[k] = ri_ - vi;
+
+        const float v_mag = sqrtf(vr * vr + vi * vi + eps);
+        const float dec_prev = v_env_decay[k] * v_decay_coeff;
+        const float ved = (v_mag > dec_prev) ? v_mag : dec_prev;
+        v_env_decay[k] = flush_denorm_f(ved);
+
+        if (do_derev) {
+            const float env_ratio = v_mag / (ved + 1e-6f);
+            float tail_w = (0.72f - env_ratio) / 0.45f;
+            if (tail_w < 0.0f) tail_w = 0.0f; else if (tail_w > 1.0f) tail_w = 1.0f;
+            const float diff_boost = 0.55f + 0.45f * (1.0f - phi_pos);
+            float tgt = 1.0f - amt * 0.95f * tail_w * diff_boost;
+            if (tgt < g_floor) tgt = g_floor; else if (tgt > 1.0f) tgt = 1.0f;
+            const float cur_g = v_derev_g[k];
+            const float alpha_g = (tgt > cur_g) ? 0.60f : 0.24f;
+            const float ng = cur_g + alpha_g * (tgt - cur_g);
+            v_derev_g[k] = ng;
+            vr *= ng; vi *= ng;
+        } else {
+            v_derev_g[k] = 1.0f;
+        }
+
+        Y_8ch_c64[0 * stride + 2 * k]     = vr;
+        Y_8ch_c64[0 * stride + 2 * k + 1] = vi;
+        Y_8ch_c64[1 * stride + 2 * k]     = vr;
+        Y_8ch_c64[1 * stride + 2 * k + 1] = vi;
+    }
+
+    if (stems < 4) {
+        for (int k = 0; k < n_bins; ++k) {
+            Y_8ch_c64[2 * stride + 2 * k]     = reml_re[k];
+            Y_8ch_c64[2 * stride + 2 * k + 1] = reml_im[k];
+            Y_8ch_c64[3 * stride + 2 * k]     = remr_re[k];
+            Y_8ch_c64[3 * stride + 2 * k + 1] = remr_im[k];
+            for (int ch = 4; ch < 8; ++ch) {
+                Y_8ch_c64[ch * stride + 2 * k]     = 0.0f;
+                Y_8ch_c64[ch * stride + 2 * k + 1] = 0.0f;
+            }
+        }
+        return;
+    }
+
+    int hidx = hpr_idx_io[0];
+    if (hidx < 0 || hidx >= 7) hidx = 0;
+    float *row_cur = hpr_ring_7xN + hidx * n_bins;
+    for (int k = 0; k < n_bins; ++k) {
+        row_cur[k] = mag_arr[k];
+    }
+    hpr_idx_io[0] = (hidx + 1) % 7;
+
+    const float *r0 = hpr_ring_7xN + 0 * n_bins;
+    const float *r1 = hpr_ring_7xN + 1 * n_bins;
+    const float *r2 = hpr_ring_7xN + 2 * n_bins;
+    const float *r3 = hpr_ring_7xN + 3 * n_bins;
+    const float *r4 = hpr_ring_7xN + 4 * n_bins;
+    const float *r5 = hpr_ring_7xN + 5 * n_bins;
+    const float *r6 = hpr_ring_7xN + 6 * n_bins;
+
+    for (int k = 0; k < n_bins; ++k) {
+        const float h_est = median7_f32(r0[k], r1[k], r2[k], r3[k], r4[k], r5[k], r6[k]);
+        float p_est;
+        if (k >= 2 && k < n_bins - 2) {
+            p_est = 0.15f * mag_arr[k - 2] + 0.22f * mag_arr[k - 1] + 0.26f * mag_arr[k]
+                  + 0.22f * mag_arr[k + 1] + 0.15f * mag_arr[k + 2];
+        } else {
+            p_est = mag_arr[k];
+        }
+        const float hp_p = powf(p_est + 1e-7f, 1.6f);
+        const float hh_p = powf(h_est + 1e-7f, 1.6f);
+        const float wiener_perc = hp_p / (hp_p + hh_p + eps);
+        const float tr = trans_arr[k];
+        float perc_hpr = 0.55f * tr + 0.45f * tr * wiener_perc * 1.6f;
+        if (perc_hpr < 0.0f) perc_hpr = 0.0f; else if (perc_hpr > 1.0f) perc_hpr = 1.0f;
+
+        const float wb = w_bass[k];
+        const float wd = perc_hpr * w_drum[k];
+
+        const float bl_r = wb * reml_re[k], bl_i = wb * reml_im[k];
+        const float br_r = wb * remr_re[k], br_i = wb * remr_im[k];
+        const float r2l_r = reml_re[k] - bl_r, r2l_i = reml_im[k] - bl_i;
+        const float r2r_r = remr_re[k] - br_r, r2r_i = remr_im[k] - br_i;
+        const float dl_r = wd * r2l_r, dl_i = wd * r2l_i;
+        const float dr_r = wd * r2r_r, dr_i = wd * r2r_i;
+
+        Y_8ch_c64[2 * stride + 2 * k]     = r2l_r - dl_r;
+        Y_8ch_c64[2 * stride + 2 * k + 1] = r2l_i - dl_i;
+        Y_8ch_c64[3 * stride + 2 * k]     = r2r_r - dr_r;
+        Y_8ch_c64[3 * stride + 2 * k + 1] = r2r_i - dr_i;
+        Y_8ch_c64[4 * stride + 2 * k]     = dl_r;
+        Y_8ch_c64[4 * stride + 2 * k + 1] = dl_i;
+        Y_8ch_c64[5 * stride + 2 * k]     = dr_r;
+        Y_8ch_c64[5 * stride + 2 * k + 1] = dr_i;
+        Y_8ch_c64[6 * stride + 2 * k]     = bl_r;
+        Y_8ch_c64[6 * stride + 2 * k + 1] = bl_i;
+        Y_8ch_c64[7 * stride + 2 * k]     = br_r;
+        Y_8ch_c64[7 * stride + 2 * k + 1] = br_i;
+    }
+}
+
+/* Model 8: 16-ERB Sub-Band Cross-Spectral EMA, ILD, Coherence (DRR) & Rear Matrix */
+SPATIAL_API void gcc_phat_erb16_f32(
+    const float *p_l,
+    const float *p_r,
+    const float *c_re,
+    const float *c_im,
+    const int32_t *erb_lo,
+    const int32_t *erb_hi,
+    const float *erb_centers,
+    int n_erb,
+    float phat_sin,
+    float phat_conf,
+    float *pl_b,
+    float *pr_b,
+    float *cr_b,
+    float *ci_b,
+    float *erb_lat,
+    float *erb_rear,
+    float *erb_coh,
+    float *erb_eng
+) {
+    if (n_erb <= 0) return;
+    const float a = 0.26f, oma = 0.74f, eps = 1e-12f;
+    for (int i = 0; i < n_erb; ++i) {
+        const int lo = erb_lo[i], hi = erb_hi[i];
+        float pl_i = 0.0f, pr_i = 0.0f, cr_i = 0.0f, ci_i = 0.0f;
+        for (int k = lo; k < hi; ++k) {
+            pl_i += p_l[k]; pr_i += p_r[k]; cr_i += c_re[k]; ci_i += c_im[k];
+        }
+        const float pl_s = flush_denorm_f(oma * pl_b[i] + a * pl_i);
+        const float pr_s = flush_denorm_f(oma * pr_b[i] + a * pr_i);
+        const float cr_s = flush_denorm_f(oma * cr_b[i] + a * cr_i);
+        const float ci_s = flush_denorm_f(oma * ci_b[i] + a * ci_i);
+        pl_b[i] = pl_s; pr_b[i] = pr_s; cr_b[i] = cr_s; ci_b[i] = ci_s;
+
+        const float tot_e = pl_s + pr_s + eps;
+        erb_eng[i] = tot_e;
+        const float ild_i = (pr_s - pl_s) / tot_e;
+        const float prod = pl_s * pr_s;
+        float coh_i = sqrtf(cr_s * cr_s + ci_s * ci_s) / (sqrtf(prod > 0.0f ? prod : 0.0f) + eps);
+        if (coh_i > 1.0f) coh_i = 1.0f;
+        float p_m_i = pl_s + pr_s + 2.0f * cr_s; if (p_m_i < 0.0f) p_m_i = 0.0f;
+        float p_s_i = pl_s + pr_s - 2.0f * cr_s; if (p_s_i < 0.0f) p_s_i = 0.0f;
+        float rear_i = (p_s_i / (p_m_i + p_s_i + eps) - 0.32f) / 0.48f;
+        if (rear_i < 0.0f) rear_i = 0.0f; else if (rear_i > 1.0f) rear_i = 1.0f;
+
+        float lat_i;
+        if (erb_centers[i] <= 1600.0f && phat_conf > 0.25f) {
+            const float w_p = 0.45f * phat_conf;
+            lat_i = (1.0f - w_p) * (ild_i * 1.15f) + w_p * phat_sin;
+        } else {
+            lat_i = ild_i * 1.15f;
+        }
+        if (lat_i < -1.0f) lat_i = -1.0f; else if (lat_i > 1.0f) lat_i = 1.0f;
+
+        erb_lat[i] = lat_i;
+        erb_rear[i] = rear_i;
+        erb_coh[i] = coh_i;
+    }
 }

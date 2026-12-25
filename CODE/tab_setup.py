@@ -100,7 +100,7 @@ class Tab(BaseTab):
         from native import build_native as bn
         kind, cc = bn.find_compiler()
         if getattr(sn, "HAS_UPMIX_NATIVE", False):
-            doa_tag = "+ Phase E C99 (M9 4-Band + LFE + FDN8 v94)" if getattr(sn, "HAS_PRECISION_NATIVE", False) else ("+ Phase D C99 (v93 — rebuild DLL for v94)" if getattr(sn, "HAS_PHASED_NATIVE", False) else "(Rebuild DLL for v94)")
+            doa_tag = "+ Phase F C99 (GIL-Free M3/M8/M9 + LFE + FDN8 v95)" if getattr(sn, "HAS_V95_NATIVE", False) else ("+ Phase E C99 (v94 — rebuild DLL for v95)" if getattr(sn, "HAS_PRECISION_NATIVE", False) else "(Rebuild DLL for v95)")
             self._set_row("c99_native", "PASS", f"ACTIVE v{getattr(sn, 'ACCEL_VERSION', 90)} ({os.path.basename(sn.LIB_PATH or 'native')}) — 2.6x Upmix {doa_tag}"); pass_cnt += 1
         else:
             tip = f"Compiler found ({os.path.basename(cc)}) — click '4. Build C99 Native DLL'!" if cc else "Optimized NumPy fallback active (install MinGW GCC via button below for 2.6x C99 speedup)"

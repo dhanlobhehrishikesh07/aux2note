@@ -55,6 +55,7 @@ DEFAULT_SETTINGS = {
     "live_pc_ratio_cache": {},
     "ai_model_id": "builtin_causal_2stem",
     "ai_threads": 2,
+    "ai_worker_process": False,
     "dh_column_map": "2,3,0,1,5,4",
     "upmix_preset": "off",
     "ai_mode": "off",
@@ -141,7 +142,7 @@ def sanitize(data):
         out["upmix_preset"] = d["upmix_preset"]
     if d.get("ai_mode") in ("off", "conductor_0ms", "hybrid_2stem", "hybrid_4stem"):
         out["ai_mode"] = d["ai_mode"]
-    for bk in ("ai_binaural_decode", "ai_auto_lufs"):
+    for bk in ("ai_binaural_decode", "ai_auto_lufs", "ai_worker_process"):
         if isinstance(d.get(bk), bool): out[bk] = d[bk]
     for fk in ("ai_rear_focus", "ai_height_focus", "ai_lfe_subharm", "ai_room_fdn", "ai_immersive_360"):
         fv = d.get(fk)
