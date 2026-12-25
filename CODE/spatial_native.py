@@ -273,16 +273,19 @@ def _bind_upmix_kernels(lib):
 
 REQUIRED_DOA_ACCEL_VERSION = 92
 REQUIRED_PHASED_ACCEL_VERSION = 93
+REQUIRED_PRECISION_ACCEL_VERSION = 94
 HAS_UPMIX_NATIVE = False
 HAS_DOA_NATIVE = False
 HAS_PHASED_NATIVE = False
+HAS_PRECISION_NATIVE = False
 
 
 def _setup_v9x_bindings(lib):
-    global HAS_UPMIX_NATIVE, HAS_DOA_NATIVE, HAS_PHASED_NATIVE
+    global HAS_UPMIX_NATIVE, HAS_DOA_NATIVE, HAS_PHASED_NATIVE, HAS_PRECISION_NATIVE
     HAS_UPMIX_NATIVE = False
     HAS_DOA_NATIVE = False
     HAS_PHASED_NATIVE = False
+    HAS_PRECISION_NATIVE = False
     if lib is not None and _bind_upmix_kernels(lib):
         lib.schroeder_ap_bank6_f32.argtypes = [_c_float_p, ctypes.c_int, _c_float_p, ctypes.c_int, _c_int32_p, _c_float_p, _c_int32_p]
         lib.schroeder_ap_bank6_f32.restype = None
@@ -316,6 +319,13 @@ def _setup_v9x_bindings(lib):
             ]
             lib.adaptive_fdn8_612_f32.restype = None
             HAS_PHASED_NATIVE = True
+        if ACCEL_VERSION >= REQUIRED_PRECISION_ACCEL_VERSION and hasattr(lib, "spatial_multiband4_steer_8ch_f32"):
+            lib.spatial_multiband4_steer_8ch_f32.argtypes = [
+                _c_float_p, _c_float_p, ctypes.c_int,
+                _c_float_p, _c_float_p, _c_float_p, _c_float_p,
+            ]
+            lib.spatial_multiband4_steer_8ch_f32.restype = None
+            HAS_PRECISION_NATIVE = True
 
 
 if HAS_NATIVE and _LIB is not None:
@@ -387,6 +397,21 @@ def cinema_lfe_subharm(mono_in, sub_out, n, params_7, state_8):
         int(n),
         params_7.ctypes.data_as(_c_float_p),
         state_8.ctypes.data_as(_c_float_p),
+    )
+    return True
+
+
+def spatial_multiband4_steer_8ch(stereo_in, out_8ch, n, gb_cur_32, gb_tgt_32, params_28, filter_state_14):
+    if not HAS_PRECISION_NATIVE:
+        return False
+    _LIB.spatial_multiband4_steer_8ch_f32(
+        stereo_in.ctypes.data_as(_c_float_p),
+        out_8ch.ctypes.data_as(_c_float_p),
+        int(n),
+        gb_cur_32.ctypes.data_as(_c_float_p),
+        gb_tgt_32.ctypes.data_as(_c_float_p),
+        params_28.ctypes.data_as(_c_float_p),
+        filter_state_14.ctypes.data_as(_c_float_p),
     )
     return True
 

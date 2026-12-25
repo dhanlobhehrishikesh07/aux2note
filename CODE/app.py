@@ -79,8 +79,17 @@ class LiveLooperApp:
             ratio_cache=self.settings.get("live_pc_ratio_cache") or {},
         )
         if hasattr(self.engine, "spatial_scene") and hasattr(self.engine.spatial_scene, "params"):
-            self.engine.spatial_scene.params.set("dh612_latency_mode", self.settings.get("dh612_latency_mode", "aligned"), strict=False)
-            self.engine.spatial_scene.params.set("dh612_align_delay_ms", float(self.settings.get("dh612_align_delay_ms", 0.0)), strict=False)
+            _ps0 = self.engine.spatial_scene.params
+            _ps0.set("dh612_latency_mode", self.settings.get("dh612_latency_mode", "aligned"), strict=False)
+            _ps0.set("dh612_align_delay_ms", float(self.settings.get("dh612_align_delay_ms", 0.0)), strict=False)
+            if self.settings.get("dh_column_map"):
+                _ps0.set("dh_column_map", str(self.settings.get("dh_column_map")), strict=False)
+            if self.settings.get("upmix_preset") and self.settings.get("upmix_preset") != "off":
+                import upmix_612 as _u612_init
+                _u612_init.apply_upmix_preset(_ps0, str(self.settings.get("upmix_preset")))
+            for _pk in ("ai_mode", "ai_binaural_decode", "ai_rear_focus", "ai_height_focus", "ai_lfe_subharm", "ai_room_fdn", "ai_auto_lufs", "ai_immersive_360"):
+                if _pk in self.settings:
+                    _ps0.set(_pk, self.settings[_pk], strict=False)
         self.current_project_path = None
         self.export_in_progress = False
         self._last_xruns = 0
@@ -453,6 +462,8 @@ class LiveLooperApp:
             "usb_enabled", "usb_device", "usb_hostapi", "dh612_latency_mode", "dh612_align_delay_ms", "usb_ratio_cache",
             "live_pc_enabled", "live_pc_device", "live_pc_backend", "live_pc_gain_db", "live_pc_ratio_cache",
             "ai_model_id", "ai_threads",
+            "dh_column_map", "upmix_preset", "ai_mode", "ai_binaural_decode",
+            "ai_rear_focus", "ai_height_focus", "ai_lfe_subharm", "ai_room_fdn", "ai_auto_lufs", "ai_immersive_360",
         )
         prev = dict(self.settings) if isinstance(getattr(self, "settings", None), dict) else {}
         data = dict(settings)
@@ -481,6 +492,11 @@ class LiveLooperApp:
                 data["live_pc_gain_db"] = float(lpc_cfg.get("gain_db", 0.0))
             if isinstance(lpc_cfg.get("ratio_cache"), dict) and lpc_cfg["ratio_cache"]:
                 data["live_pc_ratio_cache"] = dict(lpc_cfg["ratio_cache"])
+        if hasattr(self.engine, "spatial_scene") and hasattr(self.engine.spatial_scene, "params"):
+            _psp = self.engine.spatial_scene.params
+            for _pk in ("dh_column_map", "upmix_preset", "ai_mode", "ai_binaural_decode", "ai_rear_focus", "ai_height_focus", "ai_lfe_subharm", "ai_room_fdn", "ai_auto_lufs", "ai_immersive_360"):
+                if _pk not in settings and _pk in _psp:
+                    data[_pk] = _psp[_pk]
         data["ui_scale"] = theme.get_scale()
         self.settings = dict(data)
         return settings_store.save_settings(data)

@@ -524,7 +524,7 @@ SPATIAL_API void haas_delay8_f32(float *block_8ch, int n, float *ring_8ch, int c
     *w_ptr = w;
 }
 
-SPATIAL_API int spatial_accel_version(void) { return 93; }
+SPATIAL_API int spatial_accel_version(void) { return 94; }
 
 SPATIAL_API void upmix_pae_synth_f32(
     const float *L_re, const float *L_im, const float *R_re, const float *R_im,
@@ -960,4 +960,154 @@ SPATIAL_API void adaptive_fdn8_612_f32(
             row[c] = dry_in + wet[c] * y[c];
         }
     }
+}
+
+
+/* =========================================================================
+ * Phase E Precision Master (v094) — Model 9:
+ *   4-Band Independent Multi-Object 6.1.2 Spatializer + Active Rear +
+ *   Vertical Ear Relief + Distance Air-Absorption + Silky Stereo Canopy
+ *
+ *   Zero-delay complementary 4-band split (exact unity sum: b0+b1+b2+b3 == x):
+ *     Band 0: 140 -  650 Hz (warmth / body / low-mid instruments)
+ *     Band 1: 650 - 2400 Hz (mids / foley / voices / guitars)
+ *     Band 2: 2400 - 6500 Hz (presence / directional FX / transients)
+ *     Band 3: 6500 - 14000 Hz (air / rain / overhead canopy / sparkle)
+ * ========================================================================= */
+SPATIAL_API void spatial_multiband4_steer_8ch_f32(
+    const float *stereo_in,
+    float *out_8ch,
+    int n,
+    const float *gb_cur_32,
+    const float *gb_tgt_32,
+    const float *params,
+    float *filter_state
+) {
+    if (n <= 0) return;
+    const float inv_n = 1.0f / (float)n;
+
+    /* params[0..7]: wb_l[0..3], wb_r[0..3] */
+    const float wl0 = params[0], wl1 = params[1], wl2 = params[2], wl3 = params[3];
+    const float wr0 = params[4], wr1 = params[5], wr2 = params[6], wr3 = params[7];
+    /* params[8..19]: fduck0/1, educk0/1, rm0/1, rs0/1, skyl0/1, skyr0/1 */
+    const float fduck0 = params[8],  dfduck = (params[9]  - params[8])  * inv_n;
+    const float educk0 = params[10], deduck = (params[11] - params[10]) * inv_n;
+    const float rm0 = params[12],    drm    = (params[13] - params[12]) * inv_n;
+    const float rs0 = params[14],    drs    = (params[15] - params[14]) * inv_n;
+    const float skyl0 = params[16],  dskyl  = (params[17] - params[16]) * inv_n;
+    const float skyr0 = params[18],  dskyr  = (params[19] - params[18]) * inv_n;
+    /* params[20..27]: a_hp140, a_lp650, a_lp2400, a_lp6500, a_hp320, a_lp9500, a_air, air_mix */
+    const float a_hp140  = params[20], om_hp140  = 1.0f - a_hp140;
+    const float a_lp650  = params[21], om_lp650  = 1.0f - a_lp650;
+    const float a_lp2400 = params[22], om_lp2400 = 1.0f - a_lp2400;
+    const float a_lp6500 = params[23], om_lp6500 = 1.0f - a_lp6500;
+    const float a_hp320  = params[24], om_hp320  = 1.0f - a_hp320;
+    const float a_lp9500 = params[25], om_lp9500 = 1.0f - a_lp9500;
+    const float a_air    = params[26], om_air    = 1.0f - a_air;
+    const float air_mix  = params[27];
+
+    float gb[32], dgb[32];
+    for (int k = 0; k < 32; ++k) {
+        gb[k] = gb_cur_32[k];
+        dgb[k] = (gb_tgt_32[k] - gb_cur_32[k]) * inv_n;
+    }
+
+    /* filter_state[14]: L(hp140, lp650, lp2400, lp6500, hp320, lp9500), R(same 6), air_z1, air_z2 */
+    float l_hp140 = filter_state[0],  l_lp650 = filter_state[1];
+    float l_lp2400 = filter_state[2], l_lp6500 = filter_state[3];
+    float l_hp320 = filter_state[4],  l_lp9500 = filter_state[5];
+    float r_hp140 = filter_state[6],  r_lp650 = filter_state[7];
+    float r_lp2400 = filter_state[8], r_lp6500 = filter_state[9];
+    float r_hp320 = filter_state[10], r_lp9500 = filter_state[11];
+    float air_z1 = filter_state[12],  air_z2 = filter_state[13];
+
+    float fd = fduck0, ed = educk0, rm = rm0, rs = rs0, sl = skyl0, sr = skyr0;
+    for (int i = 0; i < n; ++i) {
+        fd += dfduck; ed += deduck; rm += drm; rs += drs; sl += dskyl; sr += dskyr;
+        const float lin = stereo_in[i * 2];
+        const float rin = stereo_in[i * 2 + 1];
+        const float m = 0.5f * (lin + rin);
+        const float s = 0.5f * (lin - rin);
+
+        /* Zero-delay complementary 4-band split (L and R) */
+        l_hp140  = a_hp140  * l_hp140  + om_hp140  * lin;
+        l_lp650  = a_lp650  * l_lp650  + om_lp650  * lin;
+        l_lp2400 = a_lp2400 * l_lp2400 + om_lp2400 * lin;
+        l_lp6500 = a_lp6500 * l_lp6500 + om_lp6500 * lin;
+
+        r_hp140  = a_hp140  * r_hp140  + om_hp140  * rin;
+        r_lp650  = a_lp650  * r_lp650  + om_lp650  * rin;
+        r_lp2400 = a_lp2400 * r_lp2400 + om_lp2400 * rin;
+        r_lp6500 = a_lp6500 * r_lp6500 + om_lp6500 * rin;
+
+        const float bl0 = l_lp650  - l_hp140;
+        const float bl1 = l_lp2400 - l_lp650;
+        const float bl2 = l_lp6500 - l_lp2400;
+        const float bl3 = lin      - l_lp6500;
+
+        const float br0 = r_lp650  - r_hp140;
+        const float br1 = r_lp2400 - r_lp650;
+        const float br2 = r_lp6500 - r_lp2400;
+        const float br3 = rin      - r_lp6500;
+
+        float sb0 = wl0 * bl0 + wr0 * br0;
+        float sb1 = wl1 * bl1 + wr1 * br1;
+        float sb2 = wl2 * bl2 + wr2 * br2;
+        float sb3 = wl3 * bl3 + wr3 * br3;
+
+        /* Subtle distance air-absorption on presence/air bands when rear-dominant */
+        air_z1 = a_air * air_z1 + om_air * sb2;
+        air_z2 = a_air * air_z2 + om_air * sb3;
+        if (air_mix > 1e-4f) {
+            sb2 = (1.0f - air_mix) * sb2 + air_mix * air_z1;
+            sb3 = (1.0f - air_mix) * sb3 + air_mix * air_z2;
+        }
+
+        /* Silky stereo overhead canopy filter (320 Hz - 9.5 kHz) */
+        l_hp320  = a_hp320  * l_hp320  + om_hp320  * lin;
+        l_lp9500 = a_lp9500 * l_lp9500 + om_lp9500 * (lin - l_hp320);
+        r_hp320  = a_hp320  * r_hp320  + om_hp320  * rin;
+        r_lp9500 = a_lp9500 * r_lp9500 + om_lp9500 * (rin - r_hp320);
+
+        float *row = out_8ch + i * 8;
+        row[0] *= fd;
+        row[1] *= fd;
+        if (ed != 1.0f) {
+            row[2] *= ed; row[3] *= ed; row[4] *= ed; row[5] *= ed;
+        }
+        if (rm > 1e-5f || rs > 1e-5f) {
+            row[4] += rm * m + rs * s;
+            row[5] += rm * m - rs * s;
+        }
+        for (int ch = 0; ch < 8; ++ch) {
+            const int i0 = ch;
+            const int i1 = 8 + ch;
+            const int i2 = 16 + ch;
+            const int i3 = 24 + ch;
+            gb[i0] += dgb[i0];
+            gb[i1] += dgb[i1];
+            gb[i2] += dgb[i2];
+            gb[i3] += dgb[i3];
+            row[ch] += gb[i0] * sb0 + gb[i1] * sb1 + gb[i2] * sb2 + gb[i3] * sb3;
+        }
+        if (sl > 1e-5f || sr > 1e-5f) {
+            row[6] += sl * l_lp9500;
+            row[7] += sr * r_lp9500;
+        }
+    }
+
+    filter_state[0]  = flush_denorm_f(l_hp140);
+    filter_state[1]  = flush_denorm_f(l_lp650);
+    filter_state[2]  = flush_denorm_f(l_lp2400);
+    filter_state[3]  = flush_denorm_f(l_lp6500);
+    filter_state[4]  = flush_denorm_f(l_hp320);
+    filter_state[5]  = flush_denorm_f(l_lp9500);
+    filter_state[6]  = flush_denorm_f(r_hp140);
+    filter_state[7]  = flush_denorm_f(r_lp650);
+    filter_state[8]  = flush_denorm_f(r_lp2400);
+    filter_state[9]  = flush_denorm_f(r_lp6500);
+    filter_state[10] = flush_denorm_f(r_hp320);
+    filter_state[11] = flush_denorm_f(r_lp9500);
+    filter_state[12] = flush_denorm_f(air_z1);
+    filter_state[13] = flush_denorm_f(air_z2);
 }

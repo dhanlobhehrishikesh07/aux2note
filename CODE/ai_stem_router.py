@@ -48,10 +48,12 @@ class StemDomeRouter:
         self._disc_in = np.zeros((self._max_block, 6), dtype=np.float32); self._disc_del = np.zeros((self._max_block, 6), dtype=np.float32)
         self._voc_mono = np.zeros(self._max_block, dtype=np.float32)
         self._sync_delay = _StemSyncDelay(n_ch=6, max_delay=1024, max_block=self._max_block)
+        self._def_voc_gains = np.zeros(8, dtype=np.float32)
+        self._def_voc_active = False
         self.vocal_peak = self.music_peak = self.drum_peak = self.bass_peak = 0.0
 
     def reset(self):
-        self._sync_delay.reset(); self.vocal_peak = self.music_peak = self.drum_peak = self.bass_peak = 0.0
+        self._sync_delay.reset(); self._def_voc_active = False; self.vocal_peak = self.music_peak = self.drum_peak = self.bass_peak = 0.0
 
     def _ensure_cap(self, n: int):
         if n <= self._max_block: return
@@ -61,7 +63,7 @@ class StemDomeRouter:
         self._voc_mono = np.zeros(n, dtype=np.float32); self._sync_delay = _StemSyncDelay(n_ch=6, max_delay=1024, max_block=n)
 
     def route_into(self, stems_8ch: np.ndarray, upmixer, params, out_8ch: np.ndarray, frames: int,
-                   is_4stem: bool = False, preserve_upmixer_params: bool = False):
+                   is_4stem: bool = False, preserve_upmixer_params: bool = False, defer_vocal: bool = False):
         n = int(frames)
         if n <= 0: return
         self._ensure_cap(n)
@@ -99,13 +101,18 @@ class StemDomeRouter:
         disc = self._disc_del[:n]
         self._sync_delay.process(disc_in, disc, n, upmixer.algorithmic_latency_samples if upmix_active else 0)
 
+        self._def_voc_active = False
         if wet > 1e-4:
             vm = self._voc_mono[:n]; np.add(disc[:, 0], disc[:, 1], out=vm)
             np.multiply(vm, np.float32(0.5 * blend * (10.0 ** (voc_db / 20.0))), out=vm)
             self.vocal_peak = float(np.max(np.abs(vm))) if n else 0.0
             vg = _vocal_612_gains(voc_az, voc_el)
-            for ch in range(8):
-                if vg[ch] > 1e-5: out_8ch[:n, ch] += vm * vg[ch]
+            if defer_vocal:
+                np.copyto(self._def_voc_gains, vg)
+                self._def_voc_active = True
+            else:
+                for ch in range(8):
+                    if vg[ch] > 1e-5: out_8ch[:n, ch] += vm * vg[ch]
             if is_4stem:
                 dl = disc[:, 2]; dr = disc[:, 3]; self.drum_peak = float(max(np.max(np.abs(dl)), np.max(np.abs(dr)))) if n else 0.0
                 df = np.float32(blend * (0.85 + 0.18 * drum_punch))
@@ -122,3 +129,15 @@ class StemDomeRouter:
                 self.drum_peak = 0.0; self.bass_peak = 0.0
         else:
             self.vocal_peak = 0.0; self.drum_peak = 0.0; self.bass_peak = 0.0
+
+    def apply_deferred_vocal(self, out_8ch: np.ndarray, frames: int):
+        """v094 Wiring Fix A: Sum protected front vocal bus AFTER 360° steering (zero ducking / zero rear pull)."""
+        n = int(frames)
+        if not self._def_voc_active or n <= 0:
+            return
+        vm = self._voc_mono[:n]
+        vg = self._def_voc_gains
+        for ch in range(8):
+            if vg[ch] > 1e-5:
+                out_8ch[:n, ch] += vm * vg[ch]
+        self._def_voc_active = False

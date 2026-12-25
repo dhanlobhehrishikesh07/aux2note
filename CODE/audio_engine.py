@@ -31,7 +31,7 @@ from live_pc_input import LivePCInputBridge, enumerate_live_pc_sources, find_liv
 from upmix_612 import Upmixer612
 from ai_conductor import AISceneConductor
 from ai_worker import AIStemBridge
-from ai_stem_router import StemDomeRouter
+from ai_stem_router import StemDomeRouter, _StemSyncDelay
 from spatial_doa_decoder import SpatialDOA360
 from spatial_cinema_fx import CinemaLFESubHarmonic, AdaptiveRoomFDN612
 from quad_mixer import (QuadMixer, active_speaker_set, quad_decision, quad_reason,
@@ -192,6 +192,10 @@ class AudioEngine:
         self._doa_360 = SpatialDOA360(sample_rate=int(sample_rate), max_block=max(2048, int(block_size)))
         self._cinema_lfe = CinemaLFESubHarmonic(sample_rate=int(sample_rate), max_block=max(2048, int(block_size)))
         self._room_fdn = AdaptiveRoomFDN612(sample_rate=int(sample_rate))
+        self._doa_pdc = _StemSyncDelay(n_ch=2, max_delay=1024, max_block=max(2048, int(block_size)))
+        self._doa_in_buf = np.zeros((max(2048, int(block_size)), 2), dtype=np.float32)
+        self._doa_aligned_buf = np.zeros((max(2048, int(block_size)), 2), dtype=np.float32)
+        self._idle_silent_blocks = 0
         self._ai_stems_buf = np.zeros((max(2048, int(block_size)), 8), dtype=np.float32)
         self._ai_cfg = {"model_id": "builtin_causal_2stem", "worker_threads": None}
         self._usb_grace_until = 0.0
@@ -484,6 +488,8 @@ class AudioEngine:
             self._doa_360.start()
             self._cinema_lfe.reset()
             self._room_fdn.reset()
+            self._doa_pdc.reset()
+            self._idle_silent_blocks = 0
             # v091: Auto-start Model 3 worker if scene is already in Hybrid 2S/4S mode on mount
             try:
                 _aim0 = str(self.spatial_scene.params["ai_mode"]) if "ai_mode" in self.spatial_scene.params else "off"
@@ -1475,7 +1481,7 @@ class AudioEngine:
         import spatial_native as sn
         ok = sn.reload_native()
         if getattr(self, "_upmixer", None) is not None: self._upmixer.use_native = bool(ok)
-        if getattr(self, "_doa_360", None) is not None: self._doa_360.use_native = bool(getattr(sn, "HAS_PHASED_NATIVE", False) or getattr(sn, "HAS_DOA_NATIVE", False))
+        if getattr(self, "_doa_360", None) is not None: self._doa_360.use_native = bool(getattr(sn, "HAS_PRECISION_NATIVE", False))
         if getattr(self, "_cinema_lfe", None) is not None: self._cinema_lfe.use_native = bool(getattr(sn, "HAS_PHASED_NATIVE", False))
         if getattr(self, "_room_fdn", None) is not None: self._room_fdn.use_native = bool(getattr(sn, "HAS_PHASED_NATIVE", False))
         warn = getattr(sn, "ACCEL_STALE_WARN", "")
@@ -1738,7 +1744,7 @@ class AudioEngine:
         ai_stem_on = (ai_mode in ("hybrid_2stem", "hybrid_4stem")) and self._ai_bridge.is_running and (quad.n_channels >= 6)
         if (upmix_on or ai_stem_on) and (want_lpc or want_plain):
             if not self._upmix_was_on:
-                self._upmixer.reset(); self._ai_router.reset(); self._upmix_was_on = True
+                self._upmixer.reset(); self._ai_router.reset(); self._doa_pdc.reset(); self._upmix_was_on = True
             self._upmixer.update_from_params(ps)
             if self._upmix_in_buf.shape[0] < frames:
                 self._upmix_in_buf = np.zeros((frames, 2), dtype=np.float32); self._upmix_out_8ch = np.zeros((frames, 8), dtype=np.float32)
@@ -1760,25 +1766,56 @@ class AudioEngine:
                 "ring_prob": float(self._ai_conductor.ring_prob),
                 "moving_obj_prob": float(getattr(self._ai_conductor, "moving_obj_prob", 0.0)),
             } if ai_mode != "off" else None
+            # Silence short-circuit: after 48 consecutive silent blocks, zero output cleanly to save Core 0 CPU!
+            in_pk = float(np.max(np.abs(uin))) if frames else 0.0
+            if in_pk < 1e-6:
+                self._idle_silent_blocks += 1
+            else:
+                self._idle_silent_blocks = 0
+            if self._doa_in_buf.shape[0] < frames:
+                self._doa_in_buf = np.zeros((frames, 2), dtype=np.float32)
+                self._doa_aligned_buf = np.zeros((frames, 2), dtype=np.float32)
+            upmix_lat = self._upmixer.algorithmic_latency_samples if upmix_on else 0
             if ai_stem_on:
                 if self._ai_stems_buf.shape[0] < frames: self._ai_stems_buf = np.zeros((frames, 8), dtype=np.float32)
                 derev = float(ps["ai_dialogue_dereverb"]) if "ai_dialogue_dereverb" in ps else 0.0
+                is_4s = (ai_mode == "hybrid_4stem")
                 self._ai_bridge.process_block(uin, self._ai_stems_buf, frames, dereverb=derev)
-                self._ai_router.route_into(self._ai_stems_buf, self._upmixer, ps, uout, frames, is_4stem=(ai_mode == "hybrid_4stem"), preserve_upmixer_params=True)
+                # v094 Wiring Fix A: In normal stereo (Binaural OFF), protect front vocal bus by deferring it AFTER 360° steering!
+                defer_v = (imm_360 > 1e-3) and (not bin_dec)
+                self._ai_router.route_into(self._ai_stems_buf, self._upmixer, ps, uout, frames, is_4stem=is_4s, preserve_upmixer_params=True, defer_vocal=defer_v)
                 room_fdn_amt = float(ps["ai_room_fdn"]) if (ai_mode != "off" and "ai_room_fdn" in ps) else 0.0
                 if imm_360 > 1e-3:
-                    doa_src = uin if bin_dec else self._ai_stems_buf[:frames, 2:4]
-                    self._doa_360.apply_active_360_steering(doa_src, uout, frames, strength=imm_360, binaural_decode=bin_dec, sem_priors=sem_priors, rear_focus=rear_f, height_focus=ht_f)
-                if room_fdn_amt > 1e-3:
+                    doa_in = self._doa_in_buf[:frames]
+                    if bin_dec:
+                        # Reconstruct PDC-locked full-band stereo at bridge_lat (eliminates 37.3 ms Haas hijack!)
+                        np.add(self._ai_stems_buf[:frames, 0:2], self._ai_stems_buf[:frames, 2:4], out=doa_in)
+                        if is_4s:
+                            doa_in += self._ai_stems_buf[:frames, 4:6]
+                            doa_in += self._ai_stems_buf[:frames, 6:8]
+                    else:
+                        np.copyto(doa_in, self._ai_stems_buf[:frames, 2:4])
+                    doa_al = self._doa_aligned_buf[:frames]
+                    self._doa_pdc.process(doa_in, doa_al, frames, upmix_lat)
+                    self._doa_360.apply_active_360_steering(doa_al, uout, frames, strength=imm_360, binaural_decode=bin_dec, sem_priors=sem_priors, rear_focus=rear_f, height_focus=ht_f)
+                if defer_v:
+                    self._ai_router.apply_deferred_vocal(uout, frames)
+                if room_fdn_amt > 1e-3 and self._idle_silent_blocks < 96:
                     self._room_fdn.process_inplace(uout, frames, amount=room_fdn_amt, sem_priors=sem_priors)
-                return uout, (self._upmixer.algorithmic_latency_samples if upmix_on else 0) + self._ai_bridge.total_latency_samples
+                return uout, upmix_lat + self._ai_bridge.total_latency_samples
+            if self._idle_silent_blocks >= 96:
+                uout.fill(0.0)
+                return uout, upmix_lat
             self._upmixer.process_block(uin, uout, frames)
             room_fdn_amt = float(ps["ai_room_fdn"]) if (ai_mode != "off" and "ai_room_fdn" in ps) else 0.0
             if imm_360 > 1e-3:
-                self._doa_360.apply_active_360_steering(uin, uout, frames, strength=imm_360, binaural_decode=bin_dec, sem_priors=sem_priors, rear_focus=rear_f, height_focus=ht_f)
+                # Delay uin by exact upmix_lat (512 samples) so steering aligns +-0 samples with Upmixer612!
+                doa_al = self._doa_aligned_buf[:frames]
+                self._doa_pdc.process(uin, doa_al, frames, upmix_lat)
+                self._doa_360.apply_active_360_steering(doa_al, uout, frames, strength=imm_360, binaural_decode=bin_dec, sem_priors=sem_priors, rear_focus=rear_f, height_focus=ht_f)
             if room_fdn_amt > 1e-3:
                 self._room_fdn.process_inplace(uout, frames, amount=room_fdn_amt, sem_priors=sem_priors)
-            return uout, self._upmixer.algorithmic_latency_samples
+            return uout, upmix_lat
         if self._upmix_was_on:
             self._upmixer.reset()
             self._upmix_was_on = False

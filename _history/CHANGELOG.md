@@ -1,5 +1,11 @@
 # Change log (reconstructed from saved folders)
 
+## M57
+
+v094: ten models; exact delay alignment keeps vocals out of the rear speakers.
+
+[Details](versions/M57.md)
+
 ## M56b
 
 Variant of M56: same code, with differences in documents or data

@@ -32,9 +32,9 @@ class Tab(BaseTab):
 
     def _build_topbar(self, parent):
         p = theme.PALETTE
-        bar = tk.Frame(parent, bg=p["surface1"], highlightbackground=p["border"], highlightthickness=1, padx=10, pady=6)
+        bar = tk.Frame(parent, bg=p["surface1"], highlightbackground=p["border"], highlightthickness=1, padx=10, pady=4)
         bar.grid(row=0, column=0, columnspan=2, sticky="ew", padx=10, pady=(8, 4))
-        tk.Label(bar, text="AI LIVE STUDIO — 7-MODEL PHASE D ENGINE", bg=p["surface1"], fg="#C77DFF", font=theme.font("UI_BOLD")).pack(side="left")
+        tk.Label(bar, text="AI LIVE STUDIO — 10-MODEL PRECISION ENGINE", bg=p["surface1"], fg="#C77DFF", font=theme.font("UI_BOLD")).pack(side="left")
         self.mode_var = tk.StringVar(value=AI_MODES[0][1])
         self.mode_combo = ttk.Combobox(bar, textvariable=self.mode_var, state="readonly", width=23, values=[v for _, v in AI_MODES])
         self.mode_combo.pack(side="left", padx=(12, 8)); self.mode_combo.bind("<<ComboboxSelected>>", self._on_mode_change)
@@ -65,9 +65,9 @@ class Tab(BaseTab):
         p = theme.PALETTE
         strip = tk.Frame(parent, bg=p["bg"]); strip.grid(row=1, column=0, columnspan=2, sticky="ew", padx=10, pady=4)
         self._m_cards = {}
-        for i, (k, cap, col) in enumerate((("m1", "M1: SPEECH GATE", "#00E5FF"), ("m2", "M2: YAMNET 521 BRAIN", "#C77DFF"), ("m3", "M3: CAUSAL 4-STEM", "#00E676"), ("m4", "M4: PER-BIN DEREVERB", "#FFD60A"), ("m5", "M5: 360° HRTF & HEIGHT", "#FF7B00"))):
+        for i, (k, cap, col) in enumerate((("m1", "M1: SPEECH GATE", "#00E5FF"), ("m2", "M2: YAMNET 521 BRAIN", "#C77DFF"), ("m3", "M3: CAUSAL 4-STEM", "#00E676"), ("m4", "M4: PER-BIN DEREVERB", "#FFD60A"), ("m5", "M5/8/10: HRTF + GCC-PHAT + IMM", "#FF7B00"))):
             strip.columnconfigure(i, weight=1, uniform="mcards")
-            box = tk.Frame(strip, bg=p["surface1"], highlightbackground=p["border"], highlightthickness=1, padx=8, pady=6)
+            box = tk.Frame(strip, bg=p["surface1"], highlightbackground=p["border"], highlightthickness=1, padx=8, pady=4)
             box.grid(row=0, column=i, sticky="nsew", padx=(0 if i == 0 else 4, 0))
             tk.Label(box, text=cap, bg=p["surface1"], fg=col, font=theme.font("SMALL"), anchor="w").pack(fill="x")
             v1 = tk.StringVar(value="-"); v2 = tk.StringVar(value="-")
@@ -113,24 +113,24 @@ class Tab(BaseTab):
 
     def _build_visuals(self, parent):
         p = theme.PALETTE
-        left = tk.LabelFrame(parent, text=" LIVE 32-BAND FREQUENCY ROUTING (30 Hz -> 8 kHz) & 4-STEM METERS ", bg=p["surface1"], fg="#00E5FF", font=theme.font("UI_BOLD"), padx=8, pady=6)
+        left = tk.LabelFrame(parent, text=" LIVE 32-BAND FREQUENCY ROUTING (30 Hz -> 8 kHz) & 4-STEM METERS ", bg=p["surface1"], fg="#00E5FF", font=theme.font("UI_BOLD"), padx=8, pady=4)
         left.grid(row=3, column=0, sticky="nsew", padx=(10, 5), pady=4); left.columnconfigure(0, weight=1)
-        self.spec_canvas = tk.Canvas(left, bg="#080B10", highlightthickness=0, height=theme.scaled(190)); self.spec_canvas.grid(row=0, column=0, sticky="ew")
+        self.spec_canvas = tk.Canvas(left, bg="#080B10", highlightthickness=0, height=theme.scaled(136)); self.spec_canvas.grid(row=0, column=0, sticky="ew")
         leg = tk.Frame(left, bg=p["surface1"]); leg.grid(row=1, column=0, sticky="ew", pady=(4, 2))
         for nm, col in (("SUB .1", ZONE_COLORS["sub"]), ("VOCAL/SCREEN", ZONE_COLORS["vocal"]), ("DRUMS", ZONE_COLORS["drum"]), ("360° RING", ZONE_COLORS["ring"]), ("SKY HEIGHTS", ZONE_COLORS["sky"])):
             tk.Label(leg, text=f"■ {nm}", bg=p["surface1"], fg=col, font=theme.font("SMALL")).pack(side="left", padx=(0, 8))
-        self.stems_canvas = tk.Canvas(left, bg="#080B10", highlightthickness=0, height=theme.scaled(74)); self.stems_canvas.grid(row=2, column=0, sticky="ew", pady=(2, 0))
+        self.stems_canvas = tk.Canvas(left, bg="#080B10", highlightthickness=0, height=theme.scaled(58)); self.stems_canvas.grid(row=2, column=0, sticky="ew", pady=(2, 0))
 
-        right = tk.LabelFrame(parent, text=" AI CONDUCTOR BRAIN CURVES, LIVE MODULATION & 6.1.2 DOME ENERGY ", bg=p["surface1"], fg="#C77DFF", font=theme.font("UI_BOLD"), padx=8, pady=6)
+        right = tk.LabelFrame(parent, text=" AI CONDUCTOR BRAIN CURVES, LIVE MODULATION & 6.1.2 DOME ENERGY ", bg=p["surface1"], fg="#C77DFF", font=theme.font("UI_BOLD"), padx=8, pady=4)
         right.grid(row=3, column=1, sticky="nsew", padx=(5, 10), pady=4); right.columnconfigure(0, weight=3); right.columnconfigure(1, weight=2)
-        self.brain_canvas = tk.Canvas(right, bg="#080B10", highlightthickness=0, height=theme.scaled(190)); self.brain_canvas.grid(row=0, column=0, sticky="nsew", padx=(0, 6))
-        self.dome_canvas = tk.Canvas(right, bg="#080B10", highlightthickness=0, height=theme.scaled(190), width=theme.scaled(180)); self.dome_canvas.grid(row=0, column=1, sticky="nsew")
+        self.brain_canvas = tk.Canvas(right, bg="#080B10", highlightthickness=0, height=theme.scaled(136)); self.brain_canvas.grid(row=0, column=0, sticky="nsew", padx=(0, 6))
+        self.dome_canvas = tk.Canvas(right, bg="#080B10", highlightthickness=0, height=theme.scaled(136), width=theme.scaled(180)); self.dome_canvas.grid(row=0, column=1, sticky="nsew")
         self.mod_lbl = tk.Label(right, text="Live Deltas: VocalLock +0.00 | Wrap +0.00 | Height +0.00 | Hall ER +0.00 | Sub +0.0 dB", bg=p["surface1"], fg="#E0AAFF", font=theme.font("MONO"), anchor="w")
         self.mod_lbl.grid(row=1, column=0, columnspan=2, sticky="ew", pady=(6, 0))
 
     def _build_controls(self, parent):
         p = theme.PALETTE
-        box = tk.LabelFrame(parent, text=" FULL 12-PARAMETER PHASE B LIVE CONTROL RACK (MIRRORED WITH MIXER & LAYOUT) ", bg=p["surface1"], fg="#00E676", font=theme.font("UI_BOLD"), padx=8, pady=6)
+        box = tk.LabelFrame(parent, text=" FULL 12-PARAMETER PHASE B LIVE CONTROL RACK (MIRRORED WITH MIXER & LAYOUT) ", bg=p["surface1"], fg="#00E676", font=theme.font("UI_BOLD"), padx=8, pady=4)
         box.grid(row=4, column=0, columnspan=2, sticky="ew", padx=10, pady=(4, 12))
         for c in range(4): box.columnconfigure(c, weight=1, uniform="aictl")
         for idx, (key, label) in enumerate(ALL_AI_SLIDERS):
@@ -246,8 +246,10 @@ class Tab(BaseTab):
         self._m_cards["m4"][1].set("Per-bin late-reverb gate")
         m5_on = str(ps["ai_mode"]) != "off" and float(ps["ai_immersive_360"]) > 0.02
         m5_be = ("C99" if doa.get("native_c99") else "PY") + ("/BG" if doa.get("running") else "")
-        self._m_cards["m5"][0].set(f"[{m5_be}] Az {doa.get('az_deg',0):+.0f}° | El {doa.get('elev_deg',0):+.0f}°" if m5_on else "STANDBY (Off)")
-        self._m_cards["m5"][1].set(f"Rear {doa.get('rear_prob',0)*100:.0f}% | Ht {doa.get('height_prob',0)*100:.0f}% | Psi {doa.get('mean_diffuseness',0):.2f} | {doa.get('infer_ms',0):.2f}ms")
+        imm_m = doa.get("imm_mode", "LOCK")
+        dc_tag = " · VOC-LOCK" if doa.get("dry_center_locked") else ""
+        self._m_cards["m5"][0].set(f"[{m5_be}/{imm_m}] Az {doa.get('az_deg',0):+.0f}° El {doa.get('elev_deg',0):+.0f}°{dc_tag}" if m5_on else "STANDBY (Off)")
+        self._m_cards["m5"][1].set(f"Rear {doa.get('rear_prob',0)*100:.0f}% | Ht {doa.get('height_prob',0)*100:.0f}% | PHAT {doa.get('tau_phat_us',0):+.0f}us")
         cfx = self.engine.cinema_fx_stats() if hasattr(self.engine, "cinema_fx_stats") else {"lfe": {}, "fdn": {}}
         mc = self.engine.multicore_telemetry() if hasattr(self.engine, "multicore_telemetry") else {"c0_rt_pct": cpu_pct, "c1_stems_pct": 0.0, "c2_ai_pct": 0.0, "total_4core_pct": cpu_pct * 0.25}
         ai_on_d = (str(ps["ai_mode"]) != "off")
@@ -262,7 +264,7 @@ class Tab(BaseTab):
         lpc_s = self.engine.live_pc_stats() if hasattr(self.engine, "live_pc_stats") else None
         lufs_s = f" | LUFS {lpc_s.get('auto_gain_db',0):+.1f}dB" if (lpc_s and lpc_s.get("auto_lufs")) else ""
         self._phase_d_cards["mc"][0].set(f"C0:{mc['c0_rt_pct']:.0f}% | C1:{mc['c1_stems_pct']:.0f}% | C2:{mc['c2_ai_pct']:.0f}%{lufs_s}")
-        self._phase_d_cards["mc"][1].set(f"Est 4-Core Total: {mc['total_4core_pct']:.0f}% | 3-Obj CTRV DirAC")
+        self._phase_d_cards["mc"][1].set(f"Est 4-Core: {mc['total_4core_pct']:.0f}% | M9:4-Band C99 + M10:{doa.get('imm_mode','LOCK')}")
 
         str_k = float(ps["ai_conductor_strength"]) if "ai_conductor_strength" in ps else 0.7
         sky_k = float(ps["ai_semantic_height"]) if "ai_semantic_height" in ps else 0.65

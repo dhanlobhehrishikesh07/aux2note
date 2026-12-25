@@ -55,6 +55,16 @@ DEFAULT_SETTINGS = {
     "live_pc_ratio_cache": {},
     "ai_model_id": "builtin_causal_2stem",
     "ai_threads": 2,
+    "dh_column_map": "2,3,0,1,5,4",
+    "upmix_preset": "off",
+    "ai_mode": "off",
+    "ai_binaural_decode": False,
+    "ai_rear_focus": 0.70,
+    "ai_height_focus": 0.75,
+    "ai_lfe_subharm": 0.40,
+    "ai_room_fdn": 0.25,
+    "ai_auto_lufs": False,
+    "ai_immersive_360": 0.75,
 }
 
 
@@ -125,6 +135,18 @@ def sanitize(data):
     at = d.get("ai_threads")
     if isinstance(at, int) and not isinstance(at, bool) and 1 <= at <= 16:
         out["ai_threads"] = at
+    if isinstance(d.get("dh_column_map"), str) and d["dh_column_map"].strip():
+        out["dh_column_map"] = d["dh_column_map"].strip()
+    if d.get("upmix_preset") in ("off", "music_dome", "cinema", "wide_concert", "subtle", "mono_dome"):
+        out["upmix_preset"] = d["upmix_preset"]
+    if d.get("ai_mode") in ("off", "conductor_0ms", "hybrid_2stem", "hybrid_4stem"):
+        out["ai_mode"] = d["ai_mode"]
+    for bk in ("ai_binaural_decode", "ai_auto_lufs"):
+        if isinstance(d.get(bk), bool): out[bk] = d[bk]
+    for fk in ("ai_rear_focus", "ai_height_focus", "ai_lfe_subharm", "ai_room_fdn", "ai_immersive_360"):
+        fv = d.get(fk)
+        if isinstance(fv, (int, float)) and not isinstance(fv, bool) and 0.0 <= float(fv) <= 1.0:
+            out[fk] = round(float(fv), 3)
     return out
 
 

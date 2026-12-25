@@ -1,3 +1,25 @@
+## v094 — Phase E Precision Master: 10-Model Multi-Core Engine, Zero-Rear-Vocal PDC Fix & 4-Band C99 v94 (2026-12-25)
+
+### Critical Wiring & Vocal-Localization Fixes
+* **Exact `±0`-Sample PDC Alignment (`audio_engine.py`, `ai_stem_router.py`):**
+  * Added zero-allocation `_DOAPDCDelay` so `SpatialDOA360` steering input arrives at the **exact same sample** as `uout` across `conductor_0ms`, `hybrid_2stem`, and `hybrid_4stem`, completely eliminating the `37.3 ms / 53.3 ms` Haas Precedence rear-vocal hijack and comb-filtering.
+* **Protected Front Vocal Bus (`ai_stem_router.py`, `audio_engine.py`):**
+  * In normal stereo `Hybrid 2S/4S` mode (`Binaural 3D Decode = OFF`), `StemDomeRouter` defers the separated vocal bus and sums it into `FL/FR` **after** 360° steering runs on the vocal-free music/FX bed — dialogue can no longer be ducked or pulled into `RL/RR`.
+* **True Relative Front/Back Dry-Center Gate (`spatial_doa_decoder.py`):**
+  * Seeded spectral HRTF baselines (`_concha_ema`, `_pinna_el_ema`, `_shadow_ema`) from the first active frames and removed hardcoded warm-voice rear penalties. Dry, centered, in-phase voices (`L ≈ R`) stay rock-solid in `FL/FR` (`Az ≈ 0°`, `RearP = 0%`) even when `Binaural 3D Decode` is ON, while real binaural front→back transitions still lock cleanly onto `RL/RR`.
+
+### 3 New Precision Models (10-Model Architecture) & C99 ABI v94
+* **Model 8 (`spatial_precision_models.py` — `GccPhat16BandEstimator`):** 16-ERB-band GCC-PHAT sub-sample ITD (`±2 µs` precision), IPD, ILD, and DRR estimator driving 4 independent macro spatial bands on Core 2.
+* **Model 9 (`native/spatial_accel.c` v94 — `spatial_multiband4_steer_8ch_f32`):** Zero-delay complementary 4-band crossover (`140–650`, `650–2400`, `2400–6500`, `6500–14000 Hz`) steering 4 independent 6.1.2 VBAP objects simultaneously in one C99 v94 kernel (`1.88e-6` NumPy parity) with zero broadband pumping.
+* **Model 10 (`spatial_precision_models.py` — `IMMCircularTracker`):** Interacting Multiple Model (Stationary `LOCK` vs. Orbital `ORBIT`) Bayes circular tracker + Cubic-Hermite sub-step interpolation for `< 0.5°` stationary lock and silk-smooth 360° arcs.
+
+### System Polish & UX
+* **Idle Silence Short-Circuit (`audio_engine.py`, `spatial_doa_decoder.py`):** Automatically bypasses heavy C99 loops when idle/paused to slash idle Core 0 load and prevent idle `fb` ticks.
+* **Full Settings Persistence (`settings_store.py`, `app.py`):** Persists `dh_column_map`, `upmix_preset`, `ai_mode`, `ai_binaural_decode`, `ai_rear_focus`, `ai_height_focus`, `ai_lfe_subharm`, `ai_room_fdn`, `ai_auto_lufs`, and `ai_immersive_360` across restarts.
+* **Compact `1366×768` `AI Live` Layout (`tab_ai_live.py`, `tab_setup.py`):** Tightened vertical geometry so all 10-model readouts (`M8 PHAT`, `M9 4-Band`, `M10 IMM`) and all 12 rack sliders fit cleanly on `1366×768` without clipping.
+
+---
+
 ## v093 — Phase D Master: 7-Model Multi-Core 6.1.2 Engine (DirAC 3-Obj + Multi-Scale HPR + Cinema LFE + Adaptive 8ch FDN + Auto-LUFS) (2026-12-24)
 
 ### Research-Grade 7-Model DSP & C99 ABI v93 Upgrades
