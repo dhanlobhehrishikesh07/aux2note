@@ -107,3 +107,7 @@ I (the owner) built the setup, ran every measurement on my PC, set the goals and
 ## Author
 
 Dhanlobhe Hrishikesh Manojkumar, CSE, IIIT Raichur · [LinkedIn](https://www.linkedin.com/in/dhanlobhe-hrishikesh-manojkumar-5830a3390/) · cs25b1014@iiitr.ac.in
+
+## Version history
+
+See [_history/README.md](_history/README.md).
