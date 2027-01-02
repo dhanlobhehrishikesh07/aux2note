@@ -88,6 +88,13 @@ Resonance Lab brings together art and CSE. Help is welcome from:
 
 Open an issue to say hello.
 
+## Documentation
+
+- [Documentation front page](docs/README.md)
+- [Journey](docs/JOURNEY.md): the story from the first looper to M58
+- [Changelog](CHANGELOG.md): every version in a few lines
+- [Known issues](docs/KNOWN_ISSUES.md)
+
 ## Repository layout
 
 | Folder | What is in it |
